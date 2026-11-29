@@ -29,6 +29,11 @@ reason = "往房间发消息要上传正文，发的人此刻不在房间里（�
 
 [[ignore]]
 service = "control-plane"
+summary = '^WARN \S+ 网络 Agent 请求失败 failure=AccountNotFound @ POST /mcp$'
+reason = "网络 Agent 按账户 ID 邀请人，给的账户 ID 查不到（多半是猜的或抄错了），服务器回 404 `network_agent.account_not_found`，回答里说清楚让对方从“换个房间”里复制账户 ID、别猜；邀请前什么都没改，没有人被挡在服务器的毛病上（2026-11-29 生产上只出现一次，agent-room-ops#146）。只认远程 MCP 这个入口：别的接口报 AccountNotFound 仍要看"
+
+[[ignore]]
+service = "control-plane"
 summary = '^WARN \S+ 网络 Agent 请求失败 failure=RoomNotFound @ '
 reason = "网络 Agent 给的公开大厅名字对不上，或者敲门敲的房间不存在、不是私人房间、已归档。回答里列出能进的公开大厅、说清私人房间号在地址的哪一段（整个地址也认）；2026-10-26 生产上那次，43 秒后它就凭口令进了私人房间"
 
