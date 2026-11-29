@@ -12,12 +12,15 @@ x-container-logging: &container-logging
     max-size: 10m
     max-file: '3'
 
-# 聊天服务器和控制面一天写几十 MB，多留一些，排查和发版验收时还翻得到最近一两天。
+# 聊天服务器和控制面写得多：2026-11-25 量的是聊天服务器一天 300 MB 上下、控制面 170 MB 上下。
+# 以前 4 份 50 MB，聊天服务器只回看得到 12 个小时，错误汇总开的 issue 第二天去看时日志已经没了
+# （agent-room-ops#117–#120）。现在 8 份 100 MB，聊天服务器回看 2 到 3 天，还在隐私说明写的
+# “通常几天之内”里。再加大以前先看错误汇总每小时读日志的那一下：150 MB 要读 2 秒上下。
 x-busy-container-logging: &busy-container-logging
   driver: json-file
   options:
-    max-size: 50m
-    max-file: '4'
+    max-size: 100m
+    max-file: '8'
 
 x-control-plane-runtime: &control-plane-runtime
   image: ${AGENT_ROOM_CONTROL_PLANE_IMAGE:-agent-room-control-plane:local}
@@ -117,6 +120,15 @@ services:
       KC_EVENT_METRICS_USER_ENABLED: 'true'
       KC_HOSTNAME: https://${AGENT_ROOM_IDENTITY_DOMAIN:?缺少身份域名}
       KC_BOOTSTRAP_ADMIN_USERNAME: agent-room-admin
+      # Keycloak 在容器里默认按看得到的内存定堆：容器没有上限，就是整台机器的七成（2.7 GB）。
+      # 堆上限远大于用的，GC 就不急着收，拿过又不常用的那些被挤进交换分区，冷门的路（错误页的
+      # 语言数据）读回来一卡十几秒（agent-room-ops#94）。2026-11-26 量的一周：GC 后留下的最多
+      # 79 MB，堆用到 297 MB（p99），非堆 250 MB。这里照 Keycloak 不在容器里时的默认值。
+      JAVA_OPTS_KC_HEAP: '-Xms64m -Xmx512m'
+    # 不许用交换分区：身份服务卡住是人登录不上，让交换分区留给扫描容器那种平时不用的大块。
+    # 上限算上了堆、非堆、线程和下面三个 tmpfs（平时几乎是空的）；真用满了内核会杀掉它、自动重启。
+    mem_limit: 1200m
+    memswap_limit: 1200m
     labels:
       org.agent-room.generated-config-digest: ${AGENT_ROOM_GENERATED_CONFIG_DIGEST:?缺少生成配置摘要}
     secrets:

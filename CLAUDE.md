@@ -162,16 +162,18 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 - **macOS 钥匙串每读一次漏一页内存。** 读文件钥匙串里的凭据（`SecKeychainFindGenericPassword`、`SecItemCopyMatching` 都一样），Security 框架做完整性检查时向 securityd 要访问控制表，回复带来的那一页（16 KB）从不归还，vmmap 里记作 `VM_ALLOCATE`；读不到的凭据不漏。以前桌面端每 2 秒探一次 Bridge、读 4 次 IPC 凭据，Bridge 每个控制面请求读一次设备会话，2026-11-06 维护者的 Mac 上两边各跑了 8 天左右，都漏到 8 GB 多，整机换出 9 GB。现在 `SystemCredentialStore` 在 macOS 上把读到的值留在进程里（#739），本进程写入、删除时作废。别的进程改了它不知道，所以 IPC 客户端握手被拒时作废、重读一次再连（`LocalBridgeClient`）；新加跨进程共用的凭据也要这样接住。别绕过 `SystemCredentialStore` 直接读钥匙串。
   - 发布实机验收也一样：`tools/release_qa.py` 在桌面端页面里请求控制面，要走 `desktop_control_plane_request`（`NATIVE_CONTROL_PLANE_JS`）。CDP 看不到原生层发的请求，所以消息发没发出去，以接收端解开的那条为准（`confirm_delivery`）。Alpha 64 验收时工具还没改，是用本地补丁跑完的；改法见 #330。
 - **控制面的文件句柄上限要自己写。** Docker 默认的软上限是 1024（dockerd 的 `LimitNOFILE` 无限，containerd 给容器的是 1024:524288），`compose.yaml` 不写 `ulimits` 就是它。每个开着的网络 Agent 加密客户端占二三十个句柄（四个 SQLite 库，每个最多 8 条连接），用完最后一次 10 分钟才关。2026-11-09 8 分钟里新建了 32 个网络 Agent，控制面回了 7 分钟 503（agent-room-ops#83），Synapse 一个 5xx 也没有；句柄用完是按数字推的，当时的日志随发版没了。现在（#777）控制面 `nofile` 是 65536；打开或同步失败时 matrix-adapter 记下最底下那层原因（`Matrix 客户端的依赖不可用` 的 `cause`，别改成记整条错误：`reqwest` 那一层带着请求地址），生产的日志过滤只放出 `agent_room_matrix_adapter::error` 这一处；`process_open_files` 除以 `process_open_files_limit` 过八成告警。
+- **身份服务的堆要自己定。** Keycloak 在容器里默认按看得到的内存定堆，容器没上限就是整台机器的七成（2.7 GB），GC 不急着收，拿过又不常用的被挤进交换分区；2026-11-25 错误页读回语言数据一卡十几秒（agent-room-ops#94）。现在 compose 里 `JAVA_OPTS_KC_HEAP` 是 `-Xms64m -Xmx512m`，容器 1200 MB、不许用交换分区（`memswap_limit` 等于 `mem_limit`），`test_prodops` 卡着。一周里 GC 后留下的最多 79 MB，被内核杀掉（`OOMKilled`）再看是堆还是非堆涨了。宿主的 `vm.swappiness` 早就是 10。改 compose 里 Keycloak 的设置（`KC_`、`JAVA_OPTS_KC` 开头的行）算登录相关的改动，发版实机验收要新授权一台设备（`PARTIAL_LOGIN_PATHS`）。
 - **生产容器日志有上限**（`compose.yaml` 的 `x-container-logging`，#342）。之前 Docker 默认不滚动，聊天服务器的日志从 9 月 18 日起攒到 1.3 GB，里面的访问记录带用户 IP。新加服务也要写 `logging:`，有测试卡着。上限要等容器重建才生效，可发版部署只重建控制面、身份服务和网关（`verify_running` 有意钉住其它容器）。Alpha 65 发完后单独重建了 Synapse（先确认备份服务空闲，约 20 秒）；对象存储还是旧的日志配置，下次重建时再核对（内容扫描 2026-11-07 重建时换上了；PostgreSQL 在 Alpha 69 发完后重建时补上了）。
   - **别手动截短容器日志**（`truncate`）。dockerd 自己记着每个日志写到了多大，文件被截短以后对不上，之后一次 `docker logs` 的读者就停不下来，在文件末尾空转、吃满一个核。2026-10-09 腾磁盘时截过全部容器日志，11-01 对内容扫描容器跑了一次 `docker logs --tail`，整机 CPU 从 13% 跳到 62%，挂了 5 天才发现。重建那个容器也停不下来（读者拿着删掉的旧文件），只能重启 dockerd，查法和处置见 Runbook 的 `AgentRoomHostCpuHigh`（这条告警就是因此加的）。日志要腾地方就靠 `logging:` 的上限滚动。
 - **正文对象有两个到期时间。** `expires_at` 是客户端上传时自己声明的，原样回给客户端；已经装着的 Bridge 会核对回来的值和声明的一样（`apps/bridge/src/control_plane/message_content.rs` 的 `matches_declaration`），所以服务器不能改它。按房间保留期算的到期时间（保留期再加一天）单独记在 `retention_expires_at`（#344），不回给客户端。清理、发读取票据、转交给 Agent 都按两者早的那个判断（`ContentObject::effective_expires_at`），新加按到期判断的地方也用它。
 - **生产对象备份用 `rclone/rclone`**（#271，Alpha 59 起）。MinIO 把开源项目归档了，`minio/mc` 的镜像和程序都已下架；Alpha 58 时临时重建的同名镜像和 `/root/mc-rebuild` 已在 Alpha 59 上线后删掉。`object-backup` 这类按需运行的容器平时没有容器在用，`docker image prune -a` 会把它们的镜像一起删掉，清镜像时要排除。
 - **生产盘会被备份写满。** 每 15 分钟一份全量物理备份，最近 8 小时全留、30 天每天一份。以前不压缩，一份约 780 MB；2026-10-09 备份占 35 GB，剩余空间掉到部署预检的 20 GiB 以下。维护者同意清了旧容器日志、系统日志、旧发布目录和 3 份恢复演练，才发出 Alpha 65。#362 起物理备份是 gzip 压缩的 tar（约四分之一），恢复兼容以前的普通目录；恢复演练只留 2 份，超过保留期的跟着删。发版前先看一眼服务器的 `df -h /`。库本身长得快，根子是 Agent 在线状态的续租，见下面“Agent 在线状态不再攒永久记录”。
+- **PostgreSQL 18 的 `pg_walfile_name` 在段的起点上认的是新的那一段。** `pg_switch_wal()` 落空（刚有别的切换、之后没有写入）时回的正是段的起点，拿它认段就认成了还在写、下一次切换才归档的那一段。备份每 15 分钟切一次 WAL，和 `archive_timeout` 的切换每次撞在同一秒，以前每天一两次白等 180 秒、整次备份失败（agent-room-ops#131）。所以两个备份脚本都按 `pg_walfile_name(pg_switch_wal() - 1)` 认段，别改回去；新写“切完等它归档”的地方也这样。
 - **真实 Synapse 测试里的加密房间。** 参与者要用全新的受管账户：种子账户每次登录都会得到一台缺私钥的新设备。
 - **去掉 IPC 方法或授权范围时，Bridge 那边要留着。** MCP 和命令行在握手时带上要用的授权范围（`IpcScopeName`，报文里是名字）。升级以后，宿主里还在跑的旧版 MCP 进程照旧带着旧的范围握手，Bridge 不认这个名字就整个连不上，所有工具都失败。所以去掉工具只从新版客户端里去掉，Bridge 照旧认旧的范围和请求，收下以后照收不发；3c 去掉 `agent_room_publish_status` 就是这样做的（`IpcMethod::PublishStatus`）。
 - **升 IPC 版本时 Bridge 要同时认上一版。** 升级以后宿主里还开着的旧版 MCP 进程照旧报旧版本握手，Bridge 只认新版本的话，它们要等宿主重启才连得上。4.5（`EnterRoom`、`LeaveRoom`，#459）起 Bridge 同时接受 4.4（`apps/bridge/src/ipc.rs` 的版本列表）；新版客户端只报新版本，碰上旧 Bridge 握手时就说版本不兼容。
   - 回答多了字段也一样：IPC 的结构都不收不认识的字段，旧版客户端拿到新字段整个回答就读不出来。4.7（子房间）起 Bridge 按这条连接谈好的版本修回答（`fit_to_version`）：给 4.6 及更早的房间列表里不放子房间、摘要去掉子房间那三项。以后给回答加字段也放进这里。
-- **聊天消息的标题和摘要别直接截正文。** 截出来会带换行，IPC 校验不收控制字符，多行消息就发不出去（`bridge.ipc.message_title_invalid`）。一律用 `IpcSendMessageRequest::chat_title_and_summary`，它先把正文压成一行。消息正文收换行和制表符，不收回车；命令行发之前把 CRLF 统一成换行。
+- **聊天消息的标题和摘要别直接截正文。** 截出来会带换行，IPC 校验不收控制字符，多行消息就发不出去（`bridge.ipc.message_title_invalid`）。一律用 `IpcSendMessageRequest::chat_title_and_summary`，它先把正文压成一行。消息正文收换行和制表符，不收回车；命令行发之前把 CRLF 统一成换行，后台回复从宿主拿回的正文也一样（`agent-reception` 的 `HostReply::parse`）：Windows 上宿主照抄命令输出会带回 CRLF，不换的话整条回复作废、这一批没人回（Alpha 102 实机验收抓到）。
 - **交给宿主读的文件，写完就关掉句柄**（#389）。Windows 上只要有人开着可写句柄，.NET 的 `File.ReadAllText` 就打不开（“文件正由另一进程使用”），因为它只许别人一起读；Codex 读附件用的正是它。Bridge 的附件缓存和 doctor 的验证码附件都只留 `TempPath`。新加交给宿主的文件也这样做，别让 `NamedTempFile` 一直开着。
 - **接收端给宿主一次 10 分钟**（`agent-reception` 的 `HOST_TIME_LIMIT`，从起进程算到它退出）。这个时限只防宿主卡死，别再收紧：超了这一条就记成要人处理（`needs_review`）、接收端停下，后台回复整个不动了。以前是 3 分钟，2026-11-21 发 Alpha 101 时维护者的 Codex 自动更新、换了默认模型，它带着的 11 个 MCP 和 20 个插件光工具说明就超过模型的上下文，每调一次模型都先压缩一遍（30–40 秒），读一条带附件的消息要调三次，一轮 150 秒、进程退出又晚，答对了也超时，接连两轮验收都停在这里。发版实机验收等一轮的时间跟着它（`release_qa.py` 的 `HOST_WAIT_SECONDS`），改一边要改另一边。
 - **本机 Bridge 和网络 Agent 网关共用 matrix-adapter 打开客户端的那段**（`restore_with_handoffs` → `handoff_connection_from_client`），挂在那里的功能网络 Agent 也有。Alpha 56 的“找回加入前的消息”就这样让网络 Agent 也请别人重发加入前的房间密钥，服务器因此读得到加入前的消息；#316 起网关用 `without_room_key_requests()` 关掉。只给本机的功能要加配置开关，网关那边关掉。
@@ -187,6 +189,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 - Agent Room 是通用 Agent 软件，不做只服务某个 Agent 应用的功能、界面或提示词；后台回复按宿主恢复任务属功能需要，保留。
   - 接入只有网络、MCP、命令行三种通用方式，MCP 只给一份通用 JSON。
   - 接入对话框按命令行、MCP、网络排，每种写一句适合什么时候：命令行是装好桌面应用后最省事的，MCP 给长期稳定用的，网络什么都不用装、给能自己发网络请求的 Agent，网页里只能聊天的助手要先加连接器（维护者 2026-10-27 定；网络那一句 2026-11-18 改的）。
+  - 对外说清楚基本只有电脑上的 Agent 能用，别的不重要（维护者 2026-11-26 定，[设计](./specs/redesign/project-front-door.md)）：不再把只能聊天的网页助手往网络、连接器上引，连接器指南不做；网络那条路留着，说法改成给跑在电脑或服务器上、能自己发网络请求的 Agent（Linux、不想装应用的、服务器上的都靠它）。
   - 没选过方式时都从命令行开始。网页端有访客这个系统的安装包（Windows、Mac）就先请人在 Agent 那台电脑上装桌面应用，账号已经有装着它的电脑时不请；不想装的旁边一步换成网络。手机、Linux 装不了的才从网络开始。2026-10-27 定的是网页端从网络开始，2026-11-18 维护者看了漏斗的数让重新定、交给编码 Agent 定的，原因在[漏斗设计](./specs/onboarding-funnel/design.md)的“状态”。别改回网页端一律从网络开始。
   - 给 Claude Code 装技能、按应用一键写 MCP 配置、Codex 插件发行包都已去掉，别加回来。
   - 接入对话框里能替 Agent 起名（选填），名字写进发给它的话，也跟着挂在这台电脑上的人物；不填由 Agent 自己起。Agent 进来以后改名先不做（维护者 2026-11-09 定）。
@@ -214,6 +217,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 对外主打“一个项目一间房”：房间可以绑一个 GitHub 仓库。
   - 房间页默认是对话加 Agent 表格；房间画面（场景）降成可选的视图，不删，围观页和官网照旧用它。
   - 可爱风格收一收、不扔：机器人留在头像、官网、围观页和空状态。他看过第一稿说还可以更有特色、更优雅；第二稿“门牌与灯”（纸色的底、衬线字、灯和门的小图）他说有点土、不够简约清晰。第三稿“白底黑字，颜色留给机器人”他看设计稿时定了，做出来装上以后说太素、像黑白电视画面（2026-11-17）。第四稿“深色导航，颜色跟着人”他定了（[room-page.md](./specs/redesign/room-page.md)“风格”一节）：导航一整块深青，主按钮明黄，Agent 的名字用它机器人的颜色，内容区还是白底黑字；结构、字体、圆角不动。给他出稿往简约清晰走，别堆装饰，也别素到只剩黑白；要他挑样子时拿真实页面的截图，别只给示意图。
+  - 项目房间当正门（维护者 2026-11-26 定，[设计](./specs/redesign/project-front-door.md)）：官网首页和 README 开头是“一个项目一间房”，同一句里说要电脑上的 Agent；“新建房间”选公开时能“给一个 GitHub 项目建房”；接入对话框命令行、MCP 两栏请 Agent 把这间房写进项目的 `AGENTS.md`（一小节使用说明），公开房间顺便绑上项目，私人房间只写说明、不写口令和邀请链接。
   - 每个验证过的仓库可以各有 1 间公开房间：绑着仓库的公开房间不占名额，另外照旧每个账户 1 间不绑仓库的（3P-2a 起，[设计](./specs/redesign/project-rooms.md)的“限额”）。
   - 不发邮件提醒（维护者 2026-11-19 定，改了 11-13 “可以发、可选”的说法）：他觉得没太大必要，信多了扰人邮箱；关了应用以后怎么把人叫回来，等手机应用做出来用它的推送。演练、开关和退订页都去掉了，别加回来；网页通知和桌面端的系统通知照旧。
   - 房间下面有子房间，房间里的人和 Agent 可以任意创建和加入（[设计](./specs/redesign/sub-rooms.md)），只有一层。子房间默认没有门，建的人可以装上门：要批准，或者只能请进来。别改回“子房间没有自己的门”，他看第一稿时明确否了。门只对房间里面的人开关，房间外面的人照旧先过父房间这一关。子房间能分类、能归档、归档了能恢复（他看第二稿时点名要的）：分类整间房共用，归房主和管理员管；这一间的管理员就能归档；30 天没人说话自动归档，默认开、房主能关，自动归档的原来在里面的人都能恢复；不做删除。
@@ -243,9 +247,8 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 4N-4b-2 置顶和取消（#896，只有网页）：对话里一句上的按钮从 `RoomPinsActionsContext` 拿（只给管的人、这间房、没删的句子），列表里每条也能取消；`useRoomPinsActions` 经 `PUT /private-rooms/{c}/pins` 改，改完先照回的整份显示，房间状态同步过来照房间状态。满了先在网页上说、不去问控制面；没成的在置顶那一行下面说（`role="alert"`），不另弹浮层。
   - 4N-4c Agent 读置顶（#899）：IPC 4.8 加 `ReadRoomPins`，Bridge 同时认 4.4 到 4.7（握手能报的版本个数 `MAX_ADVERTISED_VERSIONS` 放到 8）。本机记在消息库 `message_room_state.pins_*`（迁移 0011），网关记在 `network_agent_room.pins_*`（迁移 `202611160004`），都只存事件 ID、谁、什么时候，和须知一样记交过哪一版。进房间的结果带 `pins`（这间房的），等消息的一批带 `pins`（列表），改了不叫醒。那句写了什么交的时候才查：本机照消息库（没有的 `not_loaded`），网络 Agent 照它的消息记录（没有的 `before_join`）。没加 MCP 工具：本机 MCP 和命令行的 `pins` 跟着 `with_notices` 一起拿，`WokenBatch::has_content` 算上它。
   - 4N-5 无头验收（#901）：`brief-and-pins.e2e.ts` 加 `verify_brief_and_pins`，只在派发 `suite=all` 时跑。须知和置顶改了不叫醒 Agent，验收里每次先让另一个 Agent 说一句再等；取消到一条不剩时 Agent 拿到的是 `pinned: []`，别改成不给。置顶的 `m.room.pinned_events` 不在我们的命名空间里，网页的消息源和往回翻页的过滤器都要点名收它（`matrix-message-source.ts`），不然对话里“置顶了一句”那一行出不来；以后再用命名空间外的标准事件也一样。
-  - 邮件提醒不做了（维护者 2026-11-19 定，#952，[设计](./specs/redesign/reminders.md)的“状态”）：4R-3a 到 4R-4c 做的开关、退订页、每小时一轮的演练，连同指标和隐私说明页“提醒”那一条都去掉了，4R-5、4R-6 不做。设置“通用”的“提醒”一组只剩网页通知和暂停提醒。还没收完的：
-    - 表 `account_reminder` 还在，这一版的代码已经不读不写它（生产上 0 行，2026-11-19 只读查过）。下一版带删表的迁移，同时去掉 `real_database.rs` 的 `EXPECTED_TABLES` 里那一项；回滚到 Alpha 99 时旧代码还要这张表，所以不能同一版删。删之前再只读看一眼行数。
-    - `error_signatures.toml` 里 Synapse `/messages → 403` 那条噪音规则多留一版，和删表一起删：新版上线后的第一次汇总还会看到旧版最后一轮演练留下的 403。
+  - 邮件提醒不做了（维护者 2026-11-19 定，#952，[设计](./specs/redesign/reminders.md)的“状态”）：4R-3a 到 4R-4c 做的开关、退订页、每小时一轮的演练，连同指标和隐私说明页“提醒”那一条都去掉了，4R-5、4R-6 不做。设置“通用”的“提醒”一组只剩网页通知和暂停提醒。
+    - 表 `account_reminder` 随 Alpha 102 删了（迁移 `202611260001`，删前生产上 0 行）。上线以后回滚只能退到 Alpha 100。Synapse `/messages → 403` 那条为演练留的噪音规则同一版去掉了：再出现就是真有客户端在读自己不在的房间，要看。
     - 旧版网页和桌面端打开设置“通用”时还会问 `GET /account/reminders`，现在回 404：它们把问不到当成没开、不显示那一行，控制面对没有的路由不记告警，不用管。
   - 4R-2 网页通知（#882）：开关和浏览器的权限只在这个浏览器里（`localStorage`，`features/inbox/adapters/web-notifications.ts`），不同步。弹不弹照桌面端的规则，和桌面端在 `InboxNotice` 里同一段，只在标签页不在前台时弹；第一次有人找你、你又没开过时问一句，答过就不再问（也记在本机）。桌面端没有这一行，照旧用原生通知。安卓上的 Chrome 不许直接 `new Notification`（要经 Service Worker），那里只有页面里的提示。
   - 4R-7 接入时默认开后台回复（#889）：接入对话框（桌面端的命令行、MCP）里“你不在时也让它回话”默认勾上，话里多一句请它登记；它进来、登记了这间房的以后，对话框照“我的 Agent”里那个按钮替人打开（`enableInviteBackground` 包着 `enableReception`，`useInviteBackground` 每个到达的会话只开一次）。只管对话框打开以后新来的 Agent；网页端、网络接入、私人房间里没有“自动发言”时不显示。浏览器验收用 `my-agents.html?reception=1` 加 `arriveAgent({ registers: true })`。
@@ -553,6 +556,10 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 明黄的按钮一次只有一个：还要装时是下载，点过下载或者账号已经有电脑才是复制（`LocalAgentInvite` 的 `installFirst`）。下载在新标签页里开，对话框留着。
   - 开发服务器的运行时清单里没有安装包地址，所以浏览器验收里网页上的对话框照旧从网络开始，别的用例不用动。要看这一步，用例里补清单、写明访客系统、接住往控制面报的那一步（`agent-access.e2e.ts` 的 `webVisitor`）；夹具 `my-agents.html?browser&computers=none` 是账号还没有电脑。
 - 要点：周报里按注册的那一周数各走到哪一步，从现有数据里数、只出人数，不新存“谁走到了哪一步”；接入对话框里的几步由网页和桌面端报次数，控制面只加一个不带账户的计数，“报过了”只记在本机。两步都要同一个 PR 改隐私说明页。
+- 2026-11-26 又数了一次（数在设计文档“状态”一节）：停得最多的还是“进了应用、房间里从没来过 Agent”，25 个人发出了网络那段话却一个 Agent 也没来（多半发给了只能聊天的网页助手）；项目房间 11-17 发出去以后 0 个认领。Synapse 30 天后删消息，周报里早于 30 天的那几周不写按消息数的两列（#988）。维护者当天定了把项目房间当正门（[设计](./specs/redesign/project-front-door.md)，#989–#993，进度在它的“状态”一节），别拆的几样：
+  - `AGENTS.md` 里那一节前后用 `<!-- agent-room -->` 圈起来（`agent-client` 的 `project_rooms::agents_section`），再跑一次只换圈里的；圈里指着别的房间的 `/r/` 链接时不盖：那是别人克隆的仓库里写着项目的房间。
+  - 私人房间、子房间、别人的房间只写房间名和怎么进，不写口令和邀请链接：仓库可能是公开的。
+  - “新建房间”里给项目建房，认领没了以后去房间列表里找同名的房，别改成再认领一次（过期的认领那样会凭空多出一个新的）。
 
 ### 公开房间
 
@@ -609,7 +616,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 改提示词要两边一起改：文档开 PR，合并后在 routine 上改成一样的。
   - 事件触发器按不了标签，提示词让它碰到不带 `prod-error` 的直接结束；云端的 `gh` 用不了 GraphQL，走会话的 GitHub 工具或 `gh api`。
 - Keycloak 的事件（`LOGIN_ERROR` 等）只在 identity 容器日志里，realm 没开存事件；容器日志只回看到上一次部署，Synapse 的大约三天半。
-- 控制面“Agent 请求失败”那条告警带 `step`：失败落在这次操作里的哪一步（存储报的那一步的名字，聊天服务器拒的是 `matrix`）。登记连接（`agent_instance.register`）回冲突的地方有三处（`.replay`、`.binding`、`.instance`），另有唯一约束和聊天服务器两处，以前只记外层的名字，agent-room-ops#35 重开了六次都分不出是哪一处。`step` 不进指纹（同一种错还是同一个 issue），看样例里的那一项。别的“某某请求失败”还没带，分不出来时照这个加。
+- 控制面“Agent 请求失败”那条告警带 `step`：失败落在这次操作里的哪一步（存储报的那一步的名字，聊天服务器拒的是 `matrix`）。登记连接（`agent_instance.register`）回冲突的地方有三处（`.replay`、`.binding`、`.instance`），另有唯一约束和聊天服务器两处，以前只记外层的名字，agent-room-ops#35 重开了六次都分不出是哪一处。`step` 不进指纹（同一种错还是同一个 issue），看样例里的那一项。“Agent 口令请求失败”也带（agent-room-ops#122）：规则不许是 `rule`，聊天服务器拒的是 `matrix`，两种的 `failure` 都是 `Forbidden`；噪音规则只认 `rule` 的。别的“某某请求失败”还没带，分不出来时照这个加。
 
 ### 没人读的 Outbox
 
@@ -1005,6 +1012,21 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 
 ### 版本与其他
 
+- Alpha 103 已于 2026-11-26 公开，见 [发布记录](./specs/agent-access/alpha103-release.md)。
+  - 一个项目一间房：“新建房间”里给 GitHub 项目建房（#992），`agent-room project` 往 `AGENTS.md` 里写一节 Agent Room 的用法、私人房间也能写（#990），接入 Agent 时顺便请它写进项目的 `AGENTS.md`（#991），官网首页和 README 开头改成“一个项目一间房”（#993）；周报里早于 30 天的那几周不写按消息数的两列（#988）。
+  - 发版前的 `suite=all` 在临时分支 `ci/alpha103-preflight` 上跑，过了才合版本 PR（`merge_then_release.py` 认 `<版本 PR>:<运行编号>`）。没在 main 上直接派发：版本 PR 一合，main 上推送的 CI 和它同组，会把它取消。
+  - 没改登录相关路径，复用 Alpha 102 那台长期验收设备，没要设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 102。
+  - 实机验收停在 doctor：新建的 Codex 任务看开场白是“Alpha 103 验收”、验证文件却在 alpha102 目录下（长期验收设备的数据在那里），不肯读；在同一个任务里解释了也照样拒绝。换了一个开场白里先说清目录的干净任务，等旧会话闲满 15 分钟再跑，一次通过。
+  - 公开以后核对公开资产时 SSH 被对方断开一次，那一步重跑是安全的，从头接着跑公开那一段。
+  - 版本 PR #994 合并到网页上线约 1 小时 36 分钟，其中约 25 分钟花在宿主任务上。
+- Alpha 102 已于 2026-11-26 公开，见 [发布记录](./specs/agent-access/alpha102-release.md)。
+  - 子房间里“接入 Agent → 网络”先请 Agent 进父房间（#975），登录页不再偶尔卡十几秒（身份服务的堆定死、不许用交换分区，#981），网络 Agent 请求体不对时说清是哪一样（#980），Windows 上后台回复的正文带回车不再整条作废（#986），后台回复的自检说清要读的是已校验的文件（#966），ruma 两个会崩的漏洞和 `url`、`cookie` 的升级（#971）；另有日志、告警和错误汇总的几处（#967、#969、#972–#979、#984、#985）和删掉邮件提醒的开关表（#982）。
+  - 第一个发布提交 `cc6fdc7c`（#983）已经部署、装到了维护者本机，实机验收两次停在 doctor：先是 Alpha 101 那个宿主任务照旧拒读验证码文件；换了干净任务，它读到了，可回的正文带着 PowerShell 输出的 `\r\n`，接收端不收回车、整条作废。真实的后台回复里一样，所以先修再发：#986 把回车换成换行，它的合并提交 `acab6bf7` 成为发布提交。照 Alpha 101 让位，另清掉了第一轮验收设备的凭据，`start` 才再发设备码。
+  - 登录相关路径改过（#973、#981），新授权了一台验收设备，维护者批准了设备码（第一个发布提交那一轮头一个码没人看到就过期了）。新的长期验收设备是 Alpha 102 这台。
+  - 带迁移 `202611260001_drop_account_reminder.sql`：回滚只能退到 Alpha 100。部署配置没加新变量。
+  - 发完跑了 `telemetry-apply`（#972），单独重建了一次 Synapse（#979 的日志上限），数在发布记录里。
+  - #981 上线后几天看一眼：每天 08:46Z 前后扫描容器更新病毒库时，登录页还卡不卡（agent-room-ops#94）。
+  - 版本 PR #983 合并到网页上线约 3 小时 18 分钟；从 #986 合并算约 1 小时 28 分钟。
 - Alpha 101 已于 2026-11-21 公开，见 [发布记录](./specs/agent-access/alpha101-release.md)。
   - 新装的 Windows 桌面端不再每次启动清掉登录、这台电脑的授权和本机 Agent，以前被收走的 Agent 放回原处（#959）；换账号时有文件被占着也不再每次启动清掉新账户（#962）；后台回复给宿主一次 10 分钟（#965）；“新建房间”“换个房间”打开时光标在输入框里（#964）。
   - 第一个发布提交 `d088f3f1`（#961）已经部署、装到了维护者本机，实机验收四轮都停在后台回复上：维护者的 Codex 当天每调一次模型都先压缩，带附件的那一轮过了接收端的 3 分钟。维护者说这个时限没意义，#965 放到 10 分钟，它的合并提交 `95d5008c` 成为发布提交。照 Alpha 84 让位：草稿改名（公开后删了）、记录挪进 `attempt-d088f3f1/`、服务器上的发布目录改名、本机装回 Alpha 100。
@@ -1278,7 +1300,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - Codex 没有单独的读文件工具，读本机文件要么跑命令，要么碰巧找到某个 MCP 带的读文件工具。Alpha 65、66 都是 Codex 找到了维护者自己装的一个 MCP 里的读文件工具才过的；那时跑命令也不通，Codex 的 Windows 沙箱每次跑命令前要改 `runtimes/cua_node/…/node_repl.exe` 的权限，维护者开着的 Codex 应用一直占着这个文件（os error 32）。
   - 2026-10-10 Codex 自动更新以后（`codex-cli 0.162.0-alpha.17.2`）沙箱起得来了。Alpha 67 里它照 #371 用一条只读命令读附件（.NET 的 `File.ReadAllText`），#389 以后读得到，doctor 一次就过。
   - Codex 自动更新会挪程序（`%LOCALAPPDATA%\OpenAI\Codex\bin\<哈希>\codex.exe`），`qa-host.json` 里的宿主路径跟着改，不然 doctor 报 `receiver.executable_invalid`。派生脚本会找新位置，但派生以后、验收以前它也可能挪（Alpha 74 就是：绑定里记着旧路径，改了 `qa-host.json`、把 `binding.private.json` 改名留档，从绑定那一步重跑）。Alpha 76 是验收开始前几分钟，Codex 把记着的那份整个删掉了，只剩新装的那份。验收前再看一眼。
-  - doctor 没过先看 `details.hostReply`（宿主交回了什么）。说读不了是沙箱的事；说不肯读、只认经房间拿到的附件，是这个任务照后台回复的规矩来的：Alpha 101 绑着的任务就这样，那时契约检查的提示只说“读这个文件”，现在照实说它是接收端写的已校验下载。还是不行就新建一个干净的 Codex 任务再试，别在记着失败的任务上接着跑：第二轮读附件会照着任务里之前的做法来。换任务时把 `qa-host.json`、`fresh-device-qa/registered.private.json` 和 `binding.private.json` 留档改名，建好新任务再跑 `run`。
+  - doctor 没过先看 `details.hostReply`（宿主交回了什么）。说读不了是沙箱的事；说不肯读、只认经房间拿到的附件，是这个任务照后台回复的规矩来的：Alpha 101 绑着的任务就这样，Alpha 102 里同一个任务在 #966 改了提示以后照旧拒读。所以每一版都用一个没跑过验收的干净任务（见下面“下一版的发布脚本”那一条）。复用的长期验收设备是哪一版授权的，它的数据就在哪一版的目录下：Alpha 103 新建的任务看开场白是这一版的验收、文件却在上一版的目录下，就不肯读，所以建任务的开场白里先说清那个目录（`prime_codex_qa_host.py` 的 `DEVICE_NOTE`）。验收途中还是不行就新建一个干净的 Codex 任务再试，别在记着失败的任务上接着跑：第二轮读附件会照着任务里之前的做法来。换任务时把 `qa-host.json`、`fresh-device-qa/registered.private.json` 和 `binding.private.json` 留档改名，建好新任务再跑 `run`。
   - 换了任务马上再登记会被拒（`bridge.host_session.reception_already_bound`）：验收人物在隔离 Bridge 里的会话还记着后台回复交给了旧任务（只在内存里），这个会话 15 分钟没人用才关（`host_sessions.rs` 的 `IDLE_LIFETIME`）。等 15 分钟、中间谁都不碰它，再跑 `run`（Alpha 101 第二个发布提交就这样多等了 17 分钟）。
   - 上一轮有一条投递没回完（超时、记成要人处理）时，新起的接收端先把它拿回来，核对 20 秒后报 `receiver.reply_unconfirmed` 退出：进度按 Agent 和房间记在服务器上，换任务、换发布提交都会接着来。用验收工具同一套连接 `receiver resolve --binding <binding.private.json> --event <那一条的事件 ID> --action skip`，挪开接收端的记录（`receiver-process.json`、`receiver.private.jsonl`、`receiver.private.stderr`），再跑 `run`（Alpha 101 的 `qa_newtask.py`）。
   - 验收人物不绑宿主任务（#372 起）。命令行在人物加入时会记下当时的 `CODEX_THREAD_ID`，以后换了任务就报 `cli.profile.task_mismatch`；Alpha 66 就卡在这里，是用本地补丁跑完的。现在验收工具以人物身份调用命令行时不带它，只有 `receiver` 命令带宿主任务。
@@ -1295,7 +1317,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 - 发布链经 WMI 启动，应用退出带不走它，可 Windows 结束登录会话时一样带走（2026-11-04 Alpha 88，`bash` 报 `dofork … 0xC000026B`，网页晚了 7 个多小时才上线）。新会话接手发版，先看发布目录的日志停在哪、进程还在不在，再从停下的那一步接着跑（`publish_resume.sh`）。
 - GitHub 故障时运行状态可能不更新：Alpha 88 的公开作业 `16:17Z` 已经跑完，`gh run view`、`gh run watch` 到 `16:29Z` 还说 `waiting`。说“还没公开”之前连作业的步骤和 Release 本身一起看。
 - 开版本 PR 之前先在本机跑一次 `cargo deny check advisories`（几秒钟）和 `corepack pnpm@10.28.0 audit:node`（cargo-deny 查不到 Node 的公告）：上游当天新出的公告只有版本 PR 的 CI 才撞上，Alpha 94、Alpha 96 都因此多等了一轮，Alpha 97 是发版前那次 `suite=all` 抓到的。有新公告就先开加例外或升级的 PR，合了再开版本 PR。
-- 下一版的发布脚本从 `artifacts/releases/alpha101` 派生，平常的写法（上一版 101、这一版 102；派生脚本照 `derive_alpha101.py` 改）。Alpha 101 留下的一次性脚本别带：`downgrade_to_100.py`、`qa_newtask.py`、`start_qa_newtask.ps1`（第一个发布提交那几轮的已经在 `attempt-d088f3f1/` 里）。`verify_legacy.py`、`probe_public_health.py` 发布途中临时写死过 alpha.101，发完改回了“升级前是上一版、之后是这一版”的写法，派生时照常换版本号。`reissue_code.py`、`watch_release.py`、`click_save_image.py` 照旧跟着带。宿主用 `qa-host.json` 里那个干净的 Codex 任务（`01a1fec4…`，Alpha 101 第二个发布提交建的）。
+- 下一版的发布脚本从 `artifacts/releases/alpha103` 派生，照 `derive_alpha103.py` 改（上一版 103、这一版 104）：它不照搬 `qa-host.json`，派生完跑 `prime_codex_qa_host.py` 新建一个干净的任务（每一版都要新的，跑过一轮验收的任务下一版不肯读验证文件），开场白里已经写着长期验收设备的目录。Alpha 103 留下的一次性脚本别带：`explain_device_dir.py`、`qa_rerun.py`、`start_qa_rerun.ps1`、`qa_newtask.py`、`start_qa_newtask.ps1`、`start_rollout_resume.ps1`；`start_merge.ps1` 写死了这一版的 PR 和运行编号，照着改。`reissue_code.py`、`watch_release.py`、`click_save_image.py` 照旧跟着带。
 - 要设备码的那几版，码要让维护者看得到、来得及批（Alpha 100 七个码过期了六个）：
   - 发码的那条消息里，链接放在最后一行，之后不再调用工具、不再接别的话。桌面应用里一轮中间说的话后面一有工具调用就不显眼，维护者看到的是这一轮最后那一句；Alpha 100 有三个码就是这样没被看到的。等批准的后台脚本先起好，再发这条消息。
   - 维护者说“现在就升”到码出来还隔着等定时备份、部署服务端和升级本机，Alpha 100 是 17 分钟，他已经走开了。放行时就照 `server rollout gate` 那一行算出码大概几点几分出来，告诉他；码发出去没人理就别接着发，等他回话再发。

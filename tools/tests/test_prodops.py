@@ -25,6 +25,7 @@ from tools.prodops.config import (
     load_deployment_config,
 )
 from tools.prodops.network_agents import NetworkAgentTargetError, disable_statement
+from tools.prodops.onboarding_funnel import CHAT_RETENTION
 from tools.prodops.render import (
     APP_PAGE_PATHS,
     CONTAINER_CONFIG_DIRECTORY_MODE,
@@ -175,6 +176,15 @@ class ProductionConfigTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertIn('[ "$(stat -c %s "$archive/$file")" = "$segment_size" ]', script)
         self.assertIn('[ "$file" \\> "$wal_file" ] || rm -f "$path"', script)
+
+    def test_switched_segment_is_named_one_byte_before_the_switch_position(self) -> None:
+        # 切换落空时 pg_switch_wal() 回的是新一段的起点，PostgreSQL 18 的 pg_walfile_name 在那里认的是还在写的
+        # 新一段，等它归档要等到下一次切换（agent-room-ops#131）。“生产备份实跑”用生产同款镜像核对这一点。
+        for name in ("postgres-wal-archive.sh", "postgres-base-backup.sh"):
+            script = (ROOT / "infra" / "production" / name).read_text(encoding="utf-8")
+            with self.subTest(script=name):
+                self.assertIn("pg_walfile_name(pg_switch_wal() - 1)", script)
+                self.assertNotIn("pg_walfile_name(pg_switch_wal())", script)
 
     @unittest.skipUnless(shutil.which("sh"), "需要 sh")
     def test_wal_archive_computes_segment_names_like_postgres(self) -> None:
@@ -749,6 +759,8 @@ class ProductionRenderingTests(unittest.TestCase):
             f"sso:\n  client_whitelist:\n    - \"{self.config.public.app_origin}/\"\n", homeserver
         )
         self.assertIn("max_lifetime: 30d", homeserver)
+        # 周报“新用户走到哪一步”照这个时长把早于它的那几周按消息数的列写成“—”，改了一起改。
+        self.assertIn(f"max_lifetime: {CHAT_RETENTION.days}d", homeserver)
         self.assertFalse(realm["registrationAllowed"])
         self.assertTrue(realm["verifyEmail"])
         self.assertTrue(realm["registrationEmailAsUsername"])
@@ -1608,6 +1620,16 @@ class ProductionRenderingTests(unittest.TestCase):
                 services[current] = True
         self.assertGreater(len(services), 20)
         self.assertEqual([name for name, limited in services.items() if not limited], [])
+
+    def test_身份服务的堆定死_不许用交换分区(self) -> None:
+        compose = ROOT.joinpath("infra", "production", "compose.yaml").read_text(encoding="utf-8")
+        block = compose.split("\n  identity:\n", 1)[1].split("\n\n", 1)[0]
+        # 不写的话 Keycloak 按整台机器的内存定堆，用不着的被挤进交换分区，读回来一卡十几秒（agent-room-ops#94）。
+        self.assertIn("      JAVA_OPTS_KC_HEAP: '-Xms64m -Xmx512m'\n", block)
+        limit = [line.split(": ", 1)[1] for line in block.splitlines() if line.startswith("    mem_limit: ")]
+        swap = [line.split(": ", 1)[1] for line in block.splitlines() if line.startswith("    memswap_limit: ")]
+        self.assertEqual(len(limit), 1)
+        self.assertEqual(swap, limit)
 
     def test_控制面的句柄上限不是_docker_默认的_1024_日志放出依赖不可用的原因(self) -> None:
         compose = ROOT.joinpath("infra", "production", "compose.yaml").read_text(encoding="utf-8")

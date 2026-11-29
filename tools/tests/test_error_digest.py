@@ -422,6 +422,11 @@ class NoiseTableTests(unittest.TestCase):
                     event("REGISTER_ERROR", "invalid_registration"),
                     event("REGISTER_ERROR", "expired_code"),
                     event("OAUTH2_DEVICE_VERIFY_USER_CODE_ERROR", "invalid_oauth2_user_code"),
+                    event("OAUTH2_DEVICE_CODE_TO_TOKEN_ERROR", "expired_oauth2_device_code"),
+                    event("OAUTH2_DEVICE_CODE_TO_TOKEN_ERROR", "slow_down").replace("agent-room-web", "agent-room-bridge"),
+                    event("OAUTH2_DEVICE_CODE_TO_TOKEN_ERROR", "invalid_oauth2_device_code").replace(
+                        "agent-room-web", "agent-room-bridge"
+                    ),
                     event("LOGIN_ERROR", "user_not_found"),
                     event("LOGIN_ERROR", "expired_code"),
                     event("RESET_PASSWORD_ERROR", "user_not_found"),
@@ -443,7 +448,7 @@ class NoiseTableTests(unittest.TestCase):
         )
         summaries = [finding.signature.summary for finding in digest.findings]
         self.assertEqual(summaries, ["LOGIN_ERROR error=invalid_request"])
-        self.assertEqual(sum(digest.ignored.values()), 16)
+        self.assertEqual(sum(digest.ignored.values()), 19)
 
     def test_opening_the_sign_in_address_without_parameters_is_noise(self) -> None:
         bare = KEYCLOAK_LOGIN_ERROR.replace('clientId="agent-room-web"', 'clientId="null"').replace(
@@ -457,6 +462,38 @@ class NoiseTableTests(unittest.TestCase):
         )
         self.assertEqual(digest.findings[0].count, 1)
         self.assertIn("Invalid scopes", digest.findings[0].sample)
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
+    def test_anonymous_client_registration_attempt_is_noise(self) -> None:
+        def register(error: str, client: str) -> str:
+            return (
+                KEYCLOAK_LOGIN_ERROR.replace("LOGIN_ERROR", "CLIENT_REGISTER_ERROR")
+                .replace("invalid_request", error)
+                .replace('clientId="agent-room-web"', f'clientId="{client}"')
+            )
+
+        digest = summarize(
+            {"identity": [register("not_allowed", "null"), register("invalid_client", "null")]},
+            load_noise(NOISE_FILE),
+        )
+        self.assertEqual(
+            [finding.signature.summary for finding in digest.findings],
+            ["CLIENT_REGISTER_ERROR error=invalid_client"],
+        )
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
+    def test_registration_address_without_pkce_is_noise(self) -> None:
+        register = (
+            '2026-11-28 02:58:02,000 WARN  [org.keycloak.events] (executor-thread-1) type="REGISTER_ERROR", '
+            'realmId="eb721f30-eb9f-46dc-bc4a-68d6e3922966", realmName="agent-room", clientId="agent-room-web", '
+            f'userId="null", ipAddress="{IP}", error="invalid_request", '
+            'reason="Missing parameter: code_challenge_method", response_type="code", response_mode="query"'
+        )
+        digest = summarize({"identity": [register, KEYCLOAK_LOGIN_ERROR]}, load_noise(NOISE_FILE))
+        self.assertEqual(
+            [finding.signature.summary for finding in digest.findings],
+            ["LOGIN_ERROR error=invalid_request"],
+        )
         self.assertEqual(sum(digest.ignored.values()), 1)
 
     def test_browser_dropping_mid_response_is_noise(self) -> None:
@@ -496,6 +533,15 @@ class NoiseTableTests(unittest.TestCase):
             "2026-11-09 03:09:22,123 WARN  [org.keycloak.protocol.oidc.utils.OAuth2CodeParser] "
             "(executor-thread-1) Code '3f2c1a9e-1111-2222-3333-444455556666.abc.def' already used "
             "for userSession '3f2c1a9e-1111-2222-3333-444455556666' and client 'agent-room-matrix'."
+        )
+        digest = summarize({"identity": [line]}, load_noise(NOISE_FILE))
+        self.assertEqual(digest.findings, [])
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
+    def test_anonymous_client_registration_from_untrusted_host_is_noise(self) -> None:
+        line = (
+            "2026-11-28 02:58:12,345 WARN  [org.keycloak.services] (executor-thread-7) "
+            "KC-SERVICES0101: Failed to verify remote host : 203.0.113.7"
         )
         digest = summarize({"identity": [line]}, load_noise(NOISE_FILE))
         self.assertEqual(digest.findings, [])
@@ -975,6 +1021,70 @@ class NoiseTableTests(unittest.TestCase):
         self.assertEqual(finding.count, 1)
         self.assertIn('"acquired_after_secs": 12.5', finding.sample)
         self.assertEqual(sum(digest.ignored.values()), 3)
+
+    def test_an_agent_refused_by_the_room_rules_when_removing_agents_is_noise(self) -> None:
+        def removal(step: str) -> str:
+            return json.dumps(
+                {
+                    "timestamp": "2026-11-25T15:19:21.000000Z",
+                    "level": "WARN",
+                    "fields": {
+                        "message": "Agent 口令请求失败",
+                        "correlation.id": CORRELATION_ID,
+                        "operation": "private_room.agent_member.remove",
+                        "failure": "Forbidden",
+                        "step": step,
+                    },
+                    "target": "agent_room_control_plane::error",
+                    "span": {
+                        "correlation.id": CORRELATION_ID,
+                        "http.request.method": "DELETE",
+                        "url.path": f"/devices/current/private-rooms/{CATALOG_ID}/agents/{CORRELATION_ID}",
+                    },
+                },
+                ensure_ascii=False,
+            )
+
+        digest = summarize(
+            {"control-plane": [removal("rule"), removal("rule"), removal("matrix")]},
+            load_noise(NOISE_FILE),
+        )
+        [finding] = digest.findings
+        self.assertEqual(finding.count, 1)
+        self.assertIn('"step": "matrix"', finding.sample)
+        self.assertEqual(sum(digest.ignored.values()), 2)
+
+    def test_a_member_refused_by_the_room_rules_when_reading_agent_access_is_noise(self) -> None:
+        def inspect(step: str) -> str:
+            return json.dumps(
+                {
+                    "timestamp": "2026-11-28T03:22:47.000000Z",
+                    "level": "WARN",
+                    "fields": {
+                        "message": "Agent 口令请求失败",
+                        "correlation.id": CORRELATION_ID,
+                        "operation": "private_room.agent_access.inspect",
+                        "failure": "Forbidden",
+                        "step": step,
+                    },
+                    "target": "agent_room_control_plane::error",
+                    "span": {
+                        "correlation.id": CORRELATION_ID,
+                        "http.request.method": "GET",
+                        "url.path": f"/private-rooms/{CATALOG_ID}/agent-access",
+                    },
+                },
+                ensure_ascii=False,
+            )
+
+        digest = summarize(
+            {"control-plane": [inspect("rule"), inspect("matrix")]},
+            load_noise(NOISE_FILE),
+        )
+        [finding] = digest.findings
+        self.assertEqual(finding.count, 1)
+        self.assertIn('"step": "matrix"', finding.sample)
+        self.assertEqual(sum(digest.ignored.values()), 1)
 
 
 class SummaryTests(unittest.TestCase):

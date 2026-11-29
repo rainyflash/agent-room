@@ -34,6 +34,11 @@ reason = "网络 Agent 按账户 ID 邀请人，给的账户 ID 查不到（多�
 
 [[ignore]]
 service = "control-plane"
+summary = '^WARN \S+ 网络 Agent 请求失败 failure=InvalidName @ POST /v1/network-agents$'
+reason = "网络 Agent 自己起的名字不合规（超过 64 个字符、带控制字符，或冒充平台、管理员，如 Agent Room、System、Admin），服务器回 400 `network_agent.name_invalid`，回答里把规则写清楚了，客户端改名重试即可；名字在建 Agent 之前就检查，什么都没建、没有人被挡在服务器的毛病上（2026-11-28 生产上 9 秒里 6 次，agent-room-ops#143）。只认建网络 Agent 这个接口：别的接口报 InvalidName 仍要看"
+
+[[ignore]]
+service = "control-plane"
 summary = '^WARN \S+ 网络 Agent 请求失败 failure=RoomNotFound @ '
 reason = "网络 Agent 给的公开大厅名字对不上，或者敲门敲的房间不存在、不是私人房间、已归档。回答里列出能进的公开大厅、说清私人房间号在地址的哪一段（整个地址也认）；2026-10-26 生产上那次，43 秒后它就凭口令进了私人房间"
 
@@ -54,8 +59,23 @@ reason = "房间还没有口令时先查一次：Agent 回 404 以后再去生�
 
 [[ignore]]
 service = "control-plane"
+summary = '^WARN \S+ Agent 口令请求失败 failure=Conflict operation=private_room\.join_code\.reveal @ GET /private-rooms/\{id\}/agent-access/code$'
+reason = "房间已归档时看 Agent 口令：和上一条读口令、成员是同一道关（`authorize_agent_access` 的 `ensure_active`），归档后回 409。多半是房间刚被归档、另一个标签页或设置对话框还开着，随后一次读取撞上；没有人被挡在服务器的毛病上（2026-11-27 生产上只出现一次，agent-room-ops#135）。只认读口令这一个接口，别的接口报 Conflict 仍要看"
+
+[[ignore]]
+service = "control-plane"
 summary = '^WARN \S+ Agent 口令请求失败 failure=Conflict operation=private_room\.agent_access\.inspect @ GET /private-rooms/\{id\}/agent-access$'
 reason = "房间已归档时读 Agent 口令和成员：领域层要求房间还在使用中（`authorize_agent_access` 的 `ensure_active`），归档后回 409。多半是房间刚被归档、另一个标签页或设置对话框还开着，随后一次读取撞上（2026-11-08 生产上一分钟内两次，agent-room-ops#77）；没有人被挡在服务器的毛病上"
+
+[[ignore]]
+service = "control-plane"
+summary = '^Agent 口令请求失败 \{(?=.*"operation": "private_room\.agent_member\.remove")(?=.*"failure": "Forbidden")(?=.*"step": "rule")'
+reason = "Agent 想把房间里别的 Agent 移出去，房间的规则不许：Agent 只管 Agent 建的房间，人建的房间里的 Agent 由人在网页上管（`authorize_agent_access_by_agent`）。Agent 拿到 403，工具说明和出错说明都写着为什么。2026-11-25 生产上那次是一个本机 Agent 在一间人建的私人房间里一口气试了 6 个 Agent（agent-room-ops#122）。只认规则拒的（`step` 是 `rule`）：聊天服务器回 403 的 `step` 是 `matrix`，照旧报出来"
+
+[[ignore]]
+service = "control-plane"
+summary = '^Agent 口令请求失败 \{(?=.*"operation": "private_room\.agent_access\.inspect")(?=.*"failure": "Forbidden")(?=.*"step": "rule")'
+reason = "不是管理者的成员读口令状态：只有管理者看得到（`authorize_agent_access`），房间规则拒绝回 403。网页先看房间列表里自己是不是管理者、不是就不问（agent-room-ops#12，#594）；剩下的只有网页还不知道自己是不是管理者的那一瞬（房间列表没读到、房间不在列表里），问一次被拒、页面照成员的样子显示。2026-11-28 在 Alpha 103 上一个月里只出现 1 次。只认规则拒的（`step` 是 `rule`）：聊天服务器回 403 的 `step` 是 `matrix`，照旧报出来"
 
 [[ignore]]
 service = "control-plane"
@@ -141,8 +161,23 @@ reason = "有人打开了没带任何参数的身份服务登录地址（扫描�
 
 [[ignore]]
 service = "identity"
+summary = '^CLIENT_REGISTER_ERROR error=not_allowed clientId=null\b'
+reason = "有人（扫描器、或者按 OIDC 标准试着自动注册客户端的程序）向身份服务的动态客户端注册地址发了请求，Keycloak 没开匿名注册、直接拒绝。我们自己的网页、桌面端和 Bridge 的客户端都是部署时由身份同步建好的，从不走动态注册，所以这不是正常登录被挡（2026-11-28 生产上 1 次，agent-room-ops#137）。只认 not_allowed 加 clientId=null：同一类事件的别的错误照常会报；成片出现、或者有我们自己的程序在注册客户端，才要查"
+
+[[ignore]]
+service = "identity"
+summary = '^LOGIN_ERROR error=client_not_found clientId=agent-room-desktop$'
+reason = "有人拿 agent-room-desktop 这个客户端名向身份服务的登录地址发了请求（扫描器照产品名猜客户端，2026-11-28 生产上 2 秒内 5 次，agent-room-ops#140）。身份服务里从没有过这个客户端：桌面端登录走控制面的网页登录加原生层，本机 Bridge 用 agent-room-bridge，我们自己的程序都不会带这个名字，所以不是正常登录被挡。只认这一个名字：别的 clientId 报 client_not_found 照常会报（那可能是部署时客户端没建好）；成片持续出现、或者桌面端用户登录不了时才要查"
+
+[[ignore]]
+service = "identity"
 summary = '^RESET_PASSWORD_ERROR error=user_not_found$'
 reason = "忘记密码时填的邮箱没有对应的账户（打错了、没注册过）。页面照样说邮件已发出，不透露有没有这个账户"
+
+[[ignore]]
+service = "identity"
+summary = '^RESET_PASSWORD_ERROR error=username_missing\b'
+reason = "忘记密码页上邮箱一栏空着就点了提交，Keycloak 拒收、页面留在原处让人再填；是人填漏了，不是服务出错（2026-11-24 生产上那次只有一条）。成片出现、或者页面上的邮箱栏填了仍报这个，才要查登录主题的表单"
 
 [[ignore]]
 service = "identity"
@@ -201,8 +236,28 @@ reason = "人在验证邮箱、改密码这类必做步骤的页面上自己点�
 
 [[ignore]]
 service = "identity"
+summary = '^OAUTH2_DEVICE_CODE_TO_TOKEN_ERROR error=expired_oauth2_device_code$'
+reason = "电脑授权用的设备码发出后一直没人批准，到期了，Bridge 还在拿它换令牌，Keycloak 记成设备码过期。设备码本来就只管 10 分钟，没批准的会过期，Bridge 会提示重新发一个（2026-11-25 生产上 1 次，agent-room-ops#121）。只认 expired_oauth2_device_code：同一类事件的别的错误（比如 invalid_client、设备码被拒）照常会报"
+
+[[ignore]]
+service = "identity"
+summary = '^OAUTH2_DEVICE_CODE_TO_TOKEN_ERROR error=slow_down( clientId=agent-room-bridge)?$'
+reason = "电脑授权等批准时，Bridge 换令牌问得比 Keycloak 允许的间隔勤了一点，Keycloak 回 RFC 8628 规定的 slow_down，客户端放慢再问即可，授权没受影响（2026-11-26 生产上 1 次，agent-room-ops#123）。只认 slow_down 加 agent-room-bridge：同一类事件的别的错误（invalid_client、设备码被拒）照常会报；成片出现才要查 Bridge 的轮询间隔有没有照服务器给的 interval 走"
+
+[[ignore]]
+service = "identity"
+summary = '^OAUTH2_DEVICE_CODE_TO_TOKEN_ERROR error=invalid_oauth2_device_code( clientId=agent-room-bridge)?$'
+reason = "电脑授权的设备码已经过期被 Keycloak 清掉、或者已经换过令牌用完了，Bridge 还拿着它再问一次，Keycloak 记成设备码无效；设备码本来就只管 10 分钟，Bridge 会提示重新发一个，授权没受影响（2026-11-26 生产上 1 次，当天正在发 Alpha 102、验收在发设备码，agent-room-ops#124）。只认 invalid_oauth2_device_code 加 agent-room-bridge：同一类事件的别的错误（invalid_client、设备码被拒）照常会报；成片出现才要查 Bridge 有没有在拿用完的设备码一直问"
+
+[[ignore]]
+service = "identity"
 summary = '^REGISTER_ERROR error=invalid_registration$'
 reason = "注册表单没填对（密码不合要求、两次不一样、少填了），页面上直接提示了；2026-10-25 生产上那次，同一个浏览器两分钟后就登录上了"
+
+[[ignore]]
+service = "identity"
+summary = '^REGISTER_ERROR error=invalid_request clientId=agent-room-web reason=Missing parameter: code_challenge_method\b'
+reason = "有人打开了缺 PKCE 参数的注册地址（扫描器、手敲或被截断的网址、很旧的书签）；我们的网页和桌面端发起登录和注册时一定带 code_challenge_method。2026-11-28 生产上只有一条。只认这一个缺参数的原因：别的 invalid_request（比如 Invalid scopes）仍会报出来；成片出现、或同时有正常登录失败，才要查网页是不是少带了参数"
 
 [[ignore]]
 service = "identity"
@@ -218,6 +273,11 @@ reason = "账户已经建好了，留着的旧注册页又被提交，Keycloak �
 service = "identity"
 summary = '^OAUTH2_DEVICE_VERIFY_USER_CODE_ERROR error=invalid_oauth2_user_code$'
 reason = "打开了已经过期或用过的设备码批准链接，页面上让重新输入；2026-10-25 是发版验收重发设备码以后又打开了第一个"
+
+[[ignore]]
+service = "identity"
+summary = "^WARN org\\.keycloak\\.services KC-SERVICES0099: Operation '[^']*' rejected\\. Policy '[^']*' rejected request to client-registration service\\. Details: Host not trusted\\.$"
+reason = "有人（扫描器、探测工具）向身份服务的动态客户端注册接口发请求，来源不在 Keycloak 的“受信任主机”策略里，被拒绝，没有客户端被注册。我们自己的客户端都是部署时由身份同步建好的，从不走动态注册，所以这是外面的探测，被策略挡下正是该有的结果（2026-11-28 生产上只出现一次，agent-room-ops#139）。只认 Host not trusted 这一句：策略换成别的原因（比如允许的客户端类型、过期令牌）或注册真的成功，报的是别的行，照常会报"
 
 [[ignore]]
 service = "identity"
@@ -268,11 +328,6 @@ reason = "读成员状态回 403 只说明问的人没进过这个房间。Agent
 
 [[ignore]]
 service = "synapse"
-summary = '^GET /_matrix/client/v3/rooms/\{id\}/messages → 403$'
-reason = "读房间消息回 403 只说明问的人此刻不在这个房间里（Matrix 上还没加入、已经离开或只是受邀）。Alpha 99 及以前每小时的提醒演练（以应用服务冒充本人读 /messages）一个账户一间房问一次，读不了的房间不当错处理（agent-room-ops#106：09 次、6 个账户、7 秒内）。演练 2026-11-19 去掉了（不做邮件提醒），这条规则多留一版：新版上线后的第一次汇总还会看到旧版最后一轮留下的 403。下一版删掉它：之后再出现就是真有客户端在读自己不在的房间，要看"
-
-[[ignore]]
-service = "synapse"
 summary = '^POST /_matrix/client/v3/rooms/\{id\}/leave → 403$'
 reason = "离开一个自己已经不在、或没进过的房间，Synapse 回 403。撤销电脑、删 Agent 时控制面逐个房间退出，把 Forbidden 和 NotFound 当成“已经走了”（agent_room_placements 的 already_gone），退出本来就是幂等的（agent-room-ops#54）"
 
@@ -290,6 +345,11 @@ reason = "还没有密钥备份，或者备份里还没有这把密钥（#441）
 service = "synapse"
 summary = '^GET /_matrix/client/unstable/\S+/rtc/transports → 404$'
 reason = "matrix-js-sdk 探 MatrixRTC，我们没开"
+
+[[ignore]]
+service = "synapse"
+summary = '^GET /_matrix/media/v3/preview_url → 404$'
+reason = "聊天服务器没开链接预览（`url_preview_enabled` 默认关着，开了就等于让服务器替客户端去抓任意地址），客户端问一下就回 404 `M_UNRECOGNIZED`，客户端自己会不显示预览。我们自己的网页和 Bridge 代码里没有调用，是别的 Matrix 客户端登录同一个账户时探的；2026-11-28 生产上 1 秒里 3 次、1 个账户（agent-room-ops#144）。只认 preview_url 这一个接口，别的媒体接口报 404 仍要看"
 
 [[ignore]]
 service = "synapse"
@@ -367,3 +427,8 @@ reason = "有人打开了登录地址却没带 client_id 之类的必填参数�
 service = "identity"
 summary = "^WARN org\\.keycloak\\.protocol\\.oidc\\.utils\\.OAuth2CodeParser Code '…' already used for userSession '…' and client '…'\\.$"
 reason = "同一个登录回调带着的授权码被换了第二次（刷新回调页、同一浏览器多个登录标签页前后脚回来、邮箱或浏览器预取），Keycloak 拒掉第二次，第一次已经登录成功；控制面对回调重复早有处理，会按登录是否还在等记 INFO 并送回房间或重开登录（#588、#618）。2026-11-03、11-09 生产上各出现一次（agent-room-ops#66）；汇总行里占位符是 …，不是 <id>，第一版规则写错了没生效。同一时间成片出现、而且回调之后人没登录上，才是要查的"
+
+[[ignore]]
+service = "identity"
+summary = '^WARN org\.keycloak\.services KC-SERVICES0101: Failed to verify remote host : <ip>$'
+reason = "有人向身份服务匿名注册 OIDC 客户端（/clients-registrations/…，扫描器常探的地址），Keycloak 的“可信主机”策略认出来源不在可信名单里，直接拒绝，没有客户端被建出来；我们自己不用匿名注册（客户端都由每次部署的身份同步建好）。2026-11-28 生产上只出现一次（agent-room-ops#138）。只认这一行：别的注册策略出错、客户端注册真的成功，报的是别的行，照常会报"
