@@ -372,6 +372,17 @@ class NoiseTableTests(unittest.TestCase):
         digest = summarize({"control-plane": [], "identity": [], "synapse": [line], "gateway": []}, load_noise(NOISE_FILE))
         self.assertEqual([], [f.signature.summary for f in digest.findings])
 
+    def test_synapse_startup_banner_is_noise(self) -> None:
+        lines = [
+            "2026-12-01 07:27:13,001 WARNING synapse.config.logger ***** STARTING SERVER *****",
+            "2026-12-01 07:27:13,002 WARNING synapse.config.logger Server /usr/local/lib/python3.12/site-packages/synapse/app/homeserver.py version 1.159.0",
+            "2026-12-01 07:27:13,003 WARNING synapse.config.logger Copyright (c) 2023 New Vector, Inc",
+            "2026-12-01 07:27:13,004 WARNING synapse.config.logger something else went wrong",
+        ]
+        digest = summarize({"control-plane": [], "identity": [], "synapse": lines, "gateway": []}, load_noise(NOISE_FILE))
+        self.assertEqual(len(digest.findings), 1)
+        self.assertIn("something else", digest.findings[0].signature.summary)
+
     def test_known_noise_is_not_reported_but_real_problems_are(self) -> None:
         presence_429 = SYNAPSE_ACCESS_403.replace(" 77B 403 ", " 77B 429 ").replace('"GET ', '"PUT ')
         account_data_404 = SYNAPSE_ACCESS_403.replace(" 77B 403 ", " 77B 404 ").replace(
