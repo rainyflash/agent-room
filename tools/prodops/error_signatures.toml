@@ -358,6 +358,11 @@ reason = "聊天服务器没开链接预览（`url_preview_enabled` 默认关着
 
 [[ignore]]
 service = "synapse"
+summary = '^WARNING synapse\.config\.logger (\*{5} STARTING SERVER \*{5}|Server \S+ version N\.N|Copyright \(c\) N New Vector, Inc)$'
+reason = "Synapse 每次启动都用 WARNING 级别打这三行开机横幅（STARTING SERVER、版本号、版权），只是为了让它在日志里显眼，不是出错。重建或重启 Synapse 时必出现（2026-12-01 发 Alpha 105 单独重建 Synapse，agent-room-ops#151–#153）。只认这三行的写法，别的 synapse.config.logger 警告照旧会报"
+
+[[ignore]]
+service = "synapse"
 summary = '^WARNING synapse\.storage\.database Starting db (txn .* from sentinel context|connection from sentinel context)'
 reason = "Synapse 后台任务的指标提示，不影响功能"
 
