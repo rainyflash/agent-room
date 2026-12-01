@@ -1030,6 +1030,10 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 
 ### 版本与其他
 
+- Alpha 106 正在发布（2026-12-01）：电脑睡醒、手机从后台回来以后消息自己再连，不再停在“消息没连上”等人点（#1031）；桌面端探 Bridge 时本机连接半路断开一次不再停机（#1032）；另有错误汇总的一条噪音规则（#1029）。
+  - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha106-preflight`，跑完就删）；`corepack pnpm@10.28.0 audit:node` 干净，`cargo deny check advisories` 在发布机上跑。
+  - 没改登录相关路径，复用 Alpha 105 那台长期验收设备，不用设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 105。
+  - 实机验收的宿主照规矩新建一个 Cursor 对话。
 - Alpha 105 正在发布（2026-12-01）：iOS 推送（#1018–#1024，[iOS 客户端](./specs/ios-app/design.md)、[推送设计](./specs/ios-app/push.md)）：控制面的推送设备、推送网关和 APNs，网页、Bridge 和网络 Agent 发完消息报“点了谁”、给每台手机封存正文，iOS 应用的通知扩展；另有 glob 升到 14.0.6（#1025）。
   - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha105-preflight`，跑完就删）；`cargo deny check advisories`、`corepack pnpm@10.28.0 audit:node` 都干净。
   - 改了 `tools/prodops/render.py`（推送的部署配置），实机验收要新授权一台设备，维护者批设备码。带迁移 `202611300001_push_device.sql`（只加一张表）。部署配置没加必填的新变量：`push` 不写就是没开。没改告警规则。
