@@ -64,11 +64,6 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: Take a photo to send in a room.
         NSPhotoLibraryUsageDescription: Choose photos to send in a room.
         NSPhotoLibraryAddUsageDescription: Save images from rooms to your photos.
@@ -79,7 +74,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.agent-room.ios
         PRODUCT_NAME: AgentRoom
-        TARGETED_DEVICE_FAMILY: '1,2'
+        # 只上 iPhone（specs/ios-app/app-store.md 第 1 步）：iPad 上照样能装，按 iPhone 的样子放大。
+        TARGETED_DEVICE_FAMILY: '1'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_CFBundleDisplayName: Agent Room
@@ -113,7 +109,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.agent-room.ios.notifications
         PRODUCT_NAME: AgentRoomNotificationService
-        TARGETED_DEVICE_FAMILY: '1,2'
+        TARGETED_DEVICE_FAMILY: '1'
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
   AgentRoomTests:
