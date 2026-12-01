@@ -27,6 +27,7 @@ it('连接正常时可以主动退出，而不必先进入故障状态', () => {
   const context: SessionContext = {
     authenticationMode: 'automatic',
     authenticationTarget: 'control',
+    automaticRetries: 0,
     connection: {
       deviceId: 'TESTDEVICE',
       disconnect: () => undefined,
@@ -94,6 +95,7 @@ it('等待浏览器登录时可以重新开始，而不是干等 15 分钟', () 
   const context: SessionContext = {
     authenticationMode: 'interactive',
     authenticationTarget: 'control',
+    automaticRetries: 0,
     connection: null,
     controlStatus: 'unavailable',
     failure: null,
@@ -123,6 +125,7 @@ it('没登录时停在“你的账户”是在等人点按钮：图标不转，�
   const context: SessionContext = {
     authenticationMode: 'interactive',
     authenticationTarget: 'control',
+    automaticRetries: 0,
     connection: null,
     controlStatus: 'unavailable',
     failure: null,

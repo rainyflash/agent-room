@@ -1,4 +1,8 @@
-import type { SessionContext } from '@/features/session/domain/session-machine';
+import {
+  QUIET_AUTOMATIC_RETRIES,
+  retriesAutomatically,
+  type SessionContext,
+} from '@/features/session/domain/session-machine';
 import type { TranslationKey } from '@/shared/i18n/resources';
 import { connectionViewModel, type SessionStateName } from '@/features/session/ui/connection-model';
 
@@ -51,6 +55,14 @@ export function matrixConnectionNotice(
   // 控制面出错而消息还连着时，房间照常能用，不算消息没连上。
   if (context.connection !== null && context.failure?.boundary !== 'matrix') {
     return null;
+  }
+  // 过一会儿能好的那几种会话自己在再连：头几次照“正在连接”说，别一睡醒就摆出错误和按钮。
+  if (
+    state === 'degraded' &&
+    retriesAutomatically(context.failure) &&
+    context.automaticRetries < QUIET_AUTOMATIC_RETRIES
+  ) {
+    return { kind: 'connecting' };
   }
   const view = connectionViewModel(state, context);
   const action = view.action === 'login' || view.action === 'retry' ? view.action : null;

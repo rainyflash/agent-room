@@ -23,9 +23,43 @@ export type AuthenticationTarget = 'control' | 'matrix';
 export const RECENT_AUTHENTICATION_WINDOW_MS = 5 * 60 * 1_000;
 const RECENT_AUTHENTICATION_EXPIRY = 'recent-authentication-expiry';
 
+/**
+ * 消息没连上、又是过一会儿能好的那几种（多半是电脑睡醒、手机从后台回来时网络还没通），
+ * 会话自己再连，不等人点“重新连接”。只认下面这几个：别的可重试的错（登录换不成、退出没完成、
+ * 想不到的异常）再连也多半一样，或者会去走登录，照旧等人。
+ */
+const AUTOMATIC_RETRY_CODES: ReadonlySet<string> = new Set([
+  'matrix.crypto_initialization_failed',
+  'matrix.desktop_session_unreachable',
+  'matrix.initial_sync_failed',
+  'matrix.initial_sync_timeout',
+  'matrix.restore_failed',
+  'matrix.restore_stuck',
+  'matrix_session.rate_limited',
+  'matrix_session.unavailable',
+]);
+
+/** 第几次自己再连之前等多久；用完以后一直按最后一个。 */
+export const AUTOMATIC_RETRY_DELAYS_MS: readonly number[] = [2_000, 5_000, 10_000, 30_000, 60_000];
+
+/** 头几次自己再连时界面照“正在连接”说，过了这几次才把错和按钮摆出来（后台照样接着连）。 */
+export const QUIET_AUTOMATIC_RETRIES = 3;
+
+/** 这个错会话自己会再连。 */
+export function retriesAutomatically(failure: SessionFailure | null): boolean {
+  return (
+    failure !== null &&
+    failure.boundary === 'matrix' &&
+    failure.retryable &&
+    AUTOMATIC_RETRY_CODES.has(failure.code)
+  );
+}
+
 export type SessionContext = {
   readonly authenticationMode: AuthenticationMode;
   readonly authenticationTarget: AuthenticationTarget;
+  /** 上次连上以后自己再连了几次；连上、人点了“重新连接”都从零算。 */
+  readonly automaticRetries: number;
   readonly connection: MatrixConnection | null;
   readonly controlStatus: 'checking' | 'ready' | 'unavailable' | 'unauthenticated';
   readonly failure: SessionFailure | null;
@@ -50,7 +84,9 @@ export type SessionEvent =
   | { readonly type: 'ONLINE' }
   | { readonly type: 'RECENT_AUTHENTICATION_EXPIRED' }
   | { readonly type: 'RETRY' }
-  | { readonly type: 'SWITCH_ACCOUNT' };
+  | { readonly type: 'SWITCH_ACCOUNT' }
+  /** 窗口回到前台、页面又看得见了：自己再连的那几种不用等下一次，马上再连。 */
+  | { readonly type: 'WAKE' };
 
 type ControlSessionOutcome =
   | { readonly kind: 'authenticated'; readonly session: WebSession }
@@ -151,6 +187,10 @@ export function createSessionMachine(dependencies: SessionDependencies) {
         }
       }),
       automaticAuthentication: assign({ authenticationMode: 'automatic' }),
+      countAutomaticRetry: assign({
+        automaticRetries: ({ context }) => context.automaticRetries + 1,
+      }),
+      resetAutomaticRetries: assign({ automaticRetries: 0 }),
       interactiveAuthentication: assign({ authenticationMode: 'interactive' }),
       clearFailure: assign({ failure: null }),
       clearPrivateState: () => {
@@ -196,12 +236,23 @@ export function createSessionMachine(dependencies: SessionDependencies) {
       }),
       setUnexpectedFailure: assign({ failure: unexpectedFailure }),
     },
+    guards: {
+      retriesAutomatically: ({ context }) =>
+        context.principal !== null && retriesAutomatically(context.failure),
+    },
+    delays: {
+      automaticRetry: ({ context }) =>
+        AUTOMATIC_RETRY_DELAYS_MS[
+          Math.min(context.automaticRetries, AUTOMATIC_RETRY_DELAYS_MS.length - 1)
+        ] ?? 60_000,
+    },
   }).createMachine({
     id: 'web-session',
     initial: dependencies.browser.isOnline() ? 'booting' : 'offline',
     context: {
       authenticationMode: 'automatic',
       authenticationTarget: 'control',
+      automaticRetries: 0,
       connection: null,
       controlStatus: 'checking',
       failure: null,
@@ -456,6 +507,7 @@ export function createSessionMachine(dependencies: SessionDependencies) {
           'resumeRequestedRoute',
           'clearResumePath',
           'automaticAuthentication',
+          'resetAutomaticRetries',
         ],
         on: {
           CONTROL_DEGRADED: { target: 'degraded', actions: 'setControlFailure' },
@@ -465,6 +517,16 @@ export function createSessionMachine(dependencies: SessionDependencies) {
         },
       },
       degraded: {
+        // 电脑睡醒、手机从后台回来时第一次再连常常赶在网络通之前，以前就停在这里等人点
+        // “重新连接”。过一会儿能好的那几种自己再连：越往后等得越久，窗口回到前台、网络
+        // 回来了马上再连。走 booting 而不是直接 restoring：先核对一遍账户登录还在。
+        after: {
+          automaticRetry: {
+            guard: 'retriesAutomatically',
+            target: 'booting',
+            actions: ['automaticAuthentication', 'countAutomaticRetry'],
+          },
+        },
         on: {
           CONTROL_HEALTHY: [
             {
@@ -478,7 +540,20 @@ export function createSessionMachine(dependencies: SessionDependencies) {
           },
           MATRIX_INTERRUPTED: 'reconnecting',
           OFFLINE: 'offline',
-          RETRY: { target: 'booting', actions: 'interactiveAuthentication' },
+          ONLINE: {
+            guard: 'retriesAutomatically',
+            target: 'booting',
+            actions: ['automaticAuthentication', 'countAutomaticRetry'],
+          },
+          RETRY: {
+            target: 'booting',
+            actions: ['interactiveAuthentication', 'resetAutomaticRetries'],
+          },
+          WAKE: {
+            guard: 'retriesAutomatically',
+            target: 'booting',
+            actions: ['automaticAuthentication', 'countAutomaticRetry'],
+          },
         },
       },
       reconnecting: {
