@@ -58,7 +58,10 @@ export function retriesAutomatically(failure: SessionFailure | null): boolean {
 export type SessionContext = {
   readonly authenticationMode: AuthenticationMode;
   readonly authenticationTarget: AuthenticationTarget;
-  /** 上次连上以后自己再连了几次；连上、人点了“重新连接”都从零算。 */
+  /**
+   * 上次连上以后自己再连了几次，连上就从零算。人点了“重新连接”至少记成
+   * {@link QUIET_AUTOMATIC_RETRIES} 次：他正看着，再没连上就直接说，不再装作正在连接。
+   */
   readonly automaticRetries: number;
   readonly connection: MatrixConnection | null;
   readonly controlStatus: 'checking' | 'ready' | 'unavailable' | 'unauthenticated';
@@ -191,6 +194,10 @@ export function createSessionMachine(dependencies: SessionDependencies) {
         automaticRetries: ({ context }) => context.automaticRetries + 1,
       }),
       resetAutomaticRetries: assign({ automaticRetries: 0 }),
+      markManualRetry: assign({
+        automaticRetries: ({ context }) =>
+          Math.max(context.automaticRetries, QUIET_AUTOMATIC_RETRIES),
+      }),
       interactiveAuthentication: assign({ authenticationMode: 'interactive' }),
       clearFailure: assign({ failure: null }),
       clearPrivateState: () => {
@@ -547,7 +554,7 @@ export function createSessionMachine(dependencies: SessionDependencies) {
           },
           RETRY: {
             target: 'booting',
-            actions: ['interactiveAuthentication', 'resetAutomaticRetries'],
+            actions: ['interactiveAuthentication', 'markManualRetry'],
           },
           WAKE: {
             guard: 'retriesAutomatically',

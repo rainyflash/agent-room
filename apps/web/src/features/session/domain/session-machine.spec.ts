@@ -13,6 +13,7 @@ import type {
 import {
   AUTOMATIC_RETRY_DELAYS_MS,
   createSessionMachine,
+  QUIET_AUTOMATIC_RETRIES,
   RECENT_AUTHENTICATION_WINDOW_MS,
 } from './session-machine';
 import { err, ok } from '@/shared/result';
@@ -685,6 +686,29 @@ describe('Web 会话状态机', () => {
     actor.send({ type: 'WAKE' });
     await waitFor(actor, (snapshot) => snapshot.matches('ready'));
     expect(restore).toHaveBeenCalledTimes(2);
+    actor.stop();
+  });
+
+  it('人点了“重新连接”又没连上：直接算过了安静的那几次，不再装作正在连接', async () => {
+    const restore = vi.fn<MatrixGateway['restore']>().mockResolvedValue(
+      err({
+        boundary: 'matrix',
+        code: 'matrix.restore_failed',
+        offline: false,
+        retryable: true,
+      }),
+    );
+    const runtime = dependencies({ matrix: { restore } });
+    const actor = createActor(createSessionMachine(runtime.value)).start();
+    await waitFor(actor, (snapshot) => snapshot.matches('degraded'));
+    expect(actor.getSnapshot().context.automaticRetries).toBe(0);
+
+    actor.send({ type: 'RETRY' });
+    await waitFor(
+      actor,
+      (snapshot) => snapshot.matches('degraded') && restore.mock.calls.length === 2,
+    );
+    expect(actor.getSnapshot().context.automaticRetries).toBe(QUIET_AUTOMATIC_RETRIES);
     actor.stop();
   });
 
