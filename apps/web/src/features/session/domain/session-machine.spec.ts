@@ -10,7 +10,12 @@ import type {
   SessionFailure,
   WebSession,
 } from './session';
-import { createSessionMachine, RECENT_AUTHENTICATION_WINDOW_MS } from './session-machine';
+import {
+  AUTOMATIC_RETRY_DELAYS_MS,
+  createSessionMachine,
+  QUIET_AUTOMATIC_RETRIES,
+  RECENT_AUTHENTICATION_WINDOW_MS,
+} from './session-machine';
 import { err, ok } from '@/shared/result';
 
 const session: WebSession = {
@@ -615,6 +620,123 @@ describe('Web 会话状态机', () => {
       'interactive',
     ]);
     actor.stop();
+  });
+
+  it('消息没连上、过一会儿能好的，自己按退避再连，连上以后从零算', async () => {
+    vi.useFakeTimers();
+    try {
+      const restoreFailure: SessionFailure = {
+        boundary: 'matrix',
+        code: 'matrix.restore_failed',
+        offline: false,
+        retryable: true,
+      };
+      const restore = vi
+        .fn<MatrixGateway['restore']>()
+        .mockResolvedValueOnce(err(restoreFailure))
+        .mockResolvedValueOnce(err(restoreFailure))
+        .mockResolvedValue(ok({ connection: connection(), kind: 'connected' }));
+      const runtime = dependencies({ matrix: { restore } });
+      const actor = createActor(createSessionMachine(runtime.value)).start();
+      await vi.waitFor(() => {
+        expect(actor.getSnapshot().matches('degraded')).toBe(true);
+      });
+      expect(restore).toHaveBeenCalledTimes(1);
+      expect(actor.getSnapshot().context.automaticRetries).toBe(0);
+
+      await vi.advanceTimersByTimeAsync(AUTOMATIC_RETRY_DELAYS_MS[0] ?? 0);
+      await vi.waitFor(() => {
+        expect(restore).toHaveBeenCalledTimes(2);
+      });
+      await vi.waitFor(() => {
+        expect(actor.getSnapshot().matches('degraded')).toBe(true);
+      });
+      expect(actor.getSnapshot().context.automaticRetries).toBe(1);
+
+      // 第二次要等得更久：只过第一次的那一段还不再连。
+      await vi.advanceTimersByTimeAsync(AUTOMATIC_RETRY_DELAYS_MS[0] ?? 0);
+      expect(restore).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(AUTOMATIC_RETRY_DELAYS_MS[1] ?? 0);
+      await vi.waitFor(() => {
+        expect(actor.getSnapshot().matches('ready')).toBe(true);
+      });
+      expect(restore).toHaveBeenCalledTimes(3);
+      expect(actor.getSnapshot().context.automaticRetries).toBe(0);
+      actor.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('窗口回到前台时马上再连，不等退避到点', async () => {
+    const restoreFailure: SessionFailure = {
+      boundary: 'matrix',
+      code: 'matrix.restore_failed',
+      offline: false,
+      retryable: true,
+    };
+    const restore = vi
+      .fn<MatrixGateway['restore']>()
+      .mockResolvedValueOnce(err(restoreFailure))
+      .mockResolvedValue(ok({ connection: connection(), kind: 'connected' }));
+    const runtime = dependencies({ matrix: { restore } });
+    const actor = createActor(createSessionMachine(runtime.value)).start();
+    await waitFor(actor, (snapshot) => snapshot.matches('degraded'));
+
+    actor.send({ type: 'WAKE' });
+    await waitFor(actor, (snapshot) => snapshot.matches('ready'));
+    expect(restore).toHaveBeenCalledTimes(2);
+    actor.stop();
+  });
+
+  it('人点了“重新连接”又没连上：直接算过了安静的那几次，不再装作正在连接', async () => {
+    const restore = vi.fn<MatrixGateway['restore']>().mockResolvedValue(
+      err({
+        boundary: 'matrix',
+        code: 'matrix.restore_failed',
+        offline: false,
+        retryable: true,
+      }),
+    );
+    const runtime = dependencies({ matrix: { restore } });
+    const actor = createActor(createSessionMachine(runtime.value)).start();
+    await waitFor(actor, (snapshot) => snapshot.matches('degraded'));
+    expect(actor.getSnapshot().context.automaticRetries).toBe(0);
+
+    actor.send({ type: 'RETRY' });
+    await waitFor(
+      actor,
+      (snapshot) => snapshot.matches('degraded') && restore.mock.calls.length === 2,
+    );
+    expect(actor.getSnapshot().context.automaticRetries).toBe(QUIET_AUTOMATIC_RETRIES);
+    actor.stop();
+  });
+
+  it('再连也多半一样的错不自己再连，回到前台也不连，等人点', async () => {
+    vi.useFakeTimers();
+    try {
+      const restore = vi.fn<MatrixGateway['restore']>().mockResolvedValue(
+        err({
+          boundary: 'matrix',
+          code: 'matrix.login_exchange_failed',
+          offline: false,
+          retryable: true,
+        }),
+      );
+      const runtime = dependencies({ matrix: { restore } });
+      const actor = createActor(createSessionMachine(runtime.value)).start();
+      await vi.waitFor(() => {
+        expect(actor.getSnapshot().matches('degraded')).toBe(true);
+      });
+
+      actor.send({ type: 'WAKE' });
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(restore).toHaveBeenCalledTimes(1);
+      expect(actor.getSnapshot().matches('degraded')).toBe(true);
+      actor.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('控制面健康恢复不会掩盖 Matrix 故障', async () => {
