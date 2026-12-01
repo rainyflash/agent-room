@@ -11,6 +11,7 @@
 		0FB37B2B259143949A426126 /* SharedStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FC527806882EFE7744B0AC6 /* SharedStorage.swift */; };
 		0FE3F760CB34535216F9B98A /* ShellViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D96792796B6C1836E2299F /* ShellViewController.swift */; };
 		1287093857FF3D6D4D951FFE /* ShellScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = E623A444F16B303012AC451D /* ShellScreens.swift */; };
+		15846005E9843519C0FB5B20 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F7058E4643A43A20EBF924CC /* PrivacyInfo.xcprivacy */; };
 		204F7104A69EB4673A4BE39D /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 58E498BF8849D8651906A4EA /* InfoPlist.xcstrings */; };
 		226689C04C9E9B1876808067 /* PushPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E88E6E81FABBAA2D2C6116C /* PushPreview.swift */; };
 		3F449490D909A5CC764B879B /* PushedPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7444D260E8BE9A124E8831DE /* PushedPage.swift */; };
@@ -32,6 +33,7 @@
 		A8A8A8F04D48B075149C23B1 /* PushPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 521F8B32E82487A0798133DD /* PushPreviewTests.swift */; };
 		ACC9CFAFDE1206DCDA15D643 /* NavigationPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28845BF7AD0C1734392800F5 /* NavigationPolicyTests.swift */; };
 		CB1B19A0EE2868F8AA406D7F /* ServerConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705A9B8D0727CB646CB65F1E /* ServerConfiguration.swift */; };
+		CFAFCA5E7789F0A8A684700E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8E1FD17266D95C07836DAC63 /* PrivacyInfo.xcprivacy */; };
 		DB820289FB05B1AC28022B8E /* ScriptBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC625B2FC35DD17FBD8383D8 /* ScriptBridge.swift */; };
 		DC06D2C25D96550051757694 /* EdgeColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E16603E279940E92E7D0E8 /* EdgeColor.swift */; };
 		DF3692D32829DE6E4F8F58DC /* SharedStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FC527806882EFE7744B0AC6 /* SharedStorage.swift */; };
@@ -99,6 +101,7 @@
 		7FC527806882EFE7744B0AC6 /* SharedStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedStorage.swift; sourceTree = "<group>"; };
 		838E3D2022EA86BB8BC4577C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		840D6246BBEDA3FECAB8D7A8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8E1FD17266D95C07836DAC63 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9A42E72C5A75225E94D52185 /* ServerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerStore.swift; sourceTree = "<group>"; };
 		A2237697B21318E5C05D4311 /* AgentRoomNotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AgentRoomNotificationService.entitlements; sourceTree = "<group>"; };
 		C4D96792796B6C1836E2299F /* ShellViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellViewController.swift; sourceTree = "<group>"; };
@@ -108,6 +111,7 @@
 		D425145186FC9152244F950C /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		E623A444F16B303012AC451D /* ShellScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellScreens.swift; sourceTree = "<group>"; };
 		F492556F1A9DE5695B84038B /* PushPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushPayload.swift; sourceTree = "<group>"; };
+		F7058E4643A43A20EBF924CC /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F8FAE5B484D83BA443D5AB48 /* UnreadBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnreadBadge.swift; sourceTree = "<group>"; };
 		FC7164523CF70233FA5D8E45 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -194,6 +198,7 @@
 				58E498BF8849D8651906A4EA /* InfoPlist.xcstrings */,
 				FC7164523CF70233FA5D8E45 /* Localizable.xcstrings */,
 				2C5DFEC171BD544D7F7BFC71 /* NativeBridge.js */,
+				F7058E4643A43A20EBF924CC /* PrivacyInfo.xcprivacy */,
 				4FBF4717218C4FF76021F3DB /* Settings.bundle */,
 			);
 			path = Resources;
@@ -238,6 +243,7 @@
 				A2237697B21318E5C05D4311 /* AgentRoomNotificationService.entitlements */,
 				838E3D2022EA86BB8BC4577C /* Info.plist */,
 				D425145186FC9152244F950C /* NotificationService.swift */,
+				8E1FD17266D95C07836DAC63 /* PrivacyInfo.xcprivacy */,
 				25576B71385353861B67211A /* Push.xcstrings */,
 			);
 			path = AgentRoomNotificationService;
@@ -357,6 +363,7 @@
 				204F7104A69EB4673A4BE39D /* InfoPlist.xcstrings in Resources */,
 				764521A8121364AB7F78A784 /* Localizable.xcstrings in Resources */,
 				63D9CCEC535637A1AF161809 /* NativeBridge.js in Resources */,
+				15846005E9843519C0FB5B20 /* PrivacyInfo.xcprivacy in Resources */,
 				A3AAD3DE1AADDC94ED2790FD /* Settings.bundle in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -365,6 +372,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CFAFCA5E7789F0A8A684700E /* PrivacyInfo.xcprivacy in Resources */,
 				F617CFEA13905B03A0E5516E /* Push.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -529,7 +537,7 @@
 				PRODUCT_NAME = AgentRoomNotificationService;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -583,7 +591,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "dev.agent-room.ios";
 				PRODUCT_NAME = AgentRoom;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -602,7 +610,7 @@
 				PRODUCT_NAME = AgentRoomNotificationService;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -687,7 +695,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "dev.agent-room.ios";
 				PRODUCT_NAME = AgentRoom;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};

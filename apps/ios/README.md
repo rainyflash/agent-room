@@ -1,6 +1,6 @@
 # Agent Room iOS
 
-iPhone 和 iPad 上的 Agent Room。原生外壳里打开网页端（`https://app.agentroom.chat/`），补上系统通知、推送、角标、存文件、系统分享、外链和换服务器。为什么这样做、补了哪几样，见 [设计](../../specs/ios-app/design.md)；推送见 [推送的设计](../../specs/ios-app/push.md)。
+iPhone 上的 Agent Room（只上 iPhone，iPad 上按 iPhone 的样子放大，见 [上架准备](../../specs/ios-app/app-store.md)）。原生外壳里打开网页端（`https://app.agentroom.chat/`），补上系统通知、推送、角标、存文件、系统分享、外链和换服务器。为什么这样做、补了哪几样，见 [设计](../../specs/ios-app/design.md)；推送见 [推送的设计](../../specs/ios-app/push.md)。
 
 ## 要什么
 
@@ -78,6 +78,7 @@ xcrun simctl spawn booted log stream --predicate 'subsystem == "dev.agent-room.i
 
 - 应用图标和启动画面的标志照 `apps/web/public/agent-room-mark.svg` 画，换标志时一起换 `Assets.xcassets` 里的几张图。
 - 通知扩展里解开的名字和正文不进日志；日志只记“解不开”“没有钥匙”这样的话。
+- 应用和通知扩展各有一份隐私清单（`PrivacyInfo.xcprivacy`）：新用到要写理由的接口（`UserDefaults`、文件时间、开机时间、剩余空间这类）就在用到它的那一份里加上理由，不然交审核会被打回来；收的数据变了，应用那一份和 App Store Connect 里的“App 隐私”一起改，照隐私说明页。
 
 ## 在模拟器里发一条推送
 
