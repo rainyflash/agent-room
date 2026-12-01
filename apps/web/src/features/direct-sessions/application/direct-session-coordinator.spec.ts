@@ -72,6 +72,35 @@ describe('DirectSessionCoordinator', () => {
     expect(setIgnored).toHaveBeenCalledWith(target.matrixUserId, true);
   });
 
+  it('屏蔽一个人只动忽略名单，不去问服务器；认不认得出看的也是忽略名单', async () => {
+    const ignored: string[] = [];
+    const setIgnored = vi.fn().mockImplementation((userId: string, value: boolean) => {
+      if (value) ignored.push(userId);
+      else ignored.splice(ignored.indexOf(userId), 1);
+      return Promise.resolve(ok(undefined));
+    });
+    const setBlocked = vi.fn();
+    const coordinator = new DirectSessionCoordinator(
+      controlPlane({ setBlocked }),
+      matrix({
+        ignoredUsers: () => ignored.map((matrixUserId) => ({ displayName: null, matrixUserId })),
+        setIgnored,
+      }),
+      localBlocks(),
+    );
+    const person = '@user-0123456789abcdef:matrix.agent-room.test';
+
+    await expect(coordinator.setPersonBlocked(person, true)).resolves.toEqual(ok(undefined));
+    expect(coordinator.ignores(person)).toBe(true);
+    await coordinator.setPersonBlocked(person, false);
+    expect(coordinator.ignores(person)).toBe(false);
+    expect(setIgnored.mock.calls).toEqual([
+      [person, true],
+      [person, false],
+    ]);
+    expect(setBlocked).not.toHaveBeenCalled();
+  });
+
   it('别的设备上屏蔽的（只在忽略名单里）也算屏蔽着', () => {
     const target = session().target;
     const coordinator = new DirectSessionCoordinator(

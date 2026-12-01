@@ -25,6 +25,8 @@ export type DirectSessionController = {
   readonly failure: DirectSessionFailure | null;
   /** 你屏蔽着它没有；屏蔽、解除屏蔽以后跟着变。 */
   readonly isBlocked: (target: DirectBlockTarget) => boolean;
+  /** 这个聊天账户在不在你的忽略名单里（屏蔽了的人和 Agent）；屏蔽以后换一个函数。 */
+  readonly ignores: (matrixUserId: string) => boolean;
   readonly loading: boolean;
   readonly markDisplayed: (roomId: string, matrixEventId: string) => Promise<void>;
   readonly openAgent: (
@@ -37,6 +39,11 @@ export type DirectSessionController = {
     target: DirectBlockTarget,
     blocked: boolean,
   ) => Promise<Result<DirectContact, DirectSessionFailure>>;
+  /** 屏蔽、解除屏蔽一个人（只动忽略名单）。 */
+  readonly setPersonBlocked: (
+    matrixUserId: string,
+    blocked: boolean,
+  ) => Promise<Result<void, DirectSessionFailure>>;
 };
 
 export function useDirectSessionController(enabled: boolean): DirectSessionController {
@@ -84,6 +91,11 @@ export function useDirectSessionController(enabled: boolean): DirectSessionContr
     [directSessionCoordinator, localBlockRevision],
   );
 
+  const ignores = useCallback(
+    (matrixUserId: string) => directSessionCoordinator.ignores(matrixUserId),
+    [directSessionCoordinator, localBlockRevision],
+  );
+
   const openAgent = useCallback(
     async (targetAgentId: string): Promise<Result<DirectSession, DirectSessionFailure>> => {
       setActionFailure(null);
@@ -125,6 +137,16 @@ export function useDirectSessionController(enabled: boolean): DirectSessionContr
     [blockMutation, queryClient, refresh],
   );
 
+  const setPersonBlocked = useCallback(
+    async (matrixUserId: string, blocked: boolean): Promise<Result<void, DirectSessionFailure>> => {
+      const result = await directSessionCoordinator.setPersonBlocked(matrixUserId, blocked);
+      setLocalBlockRevision((revision) => revision + 1);
+      void queryClient.invalidateQueries({ queryKey: blockedAgentListQueryKey });
+      return result;
+    },
+    [directSessionCoordinator, queryClient],
+  );
+
   const markDisplayed = useCallback(
     async (roomId: string, matrixEventId: string): Promise<void> => {
       const result = await directSessionCoordinator.markDisplayed(roomId, matrixEventId);
@@ -142,6 +164,7 @@ export function useDirectSessionController(enabled: boolean): DirectSessionContr
     },
     failedAction: actionFailure?.action ?? null,
     failure: actionFailure?.failure ?? listFailure,
+    ignores,
     isBlocked,
     loading: enabled && list.isPending,
     markDisplayed,
@@ -150,6 +173,7 @@ export function useDirectSessionController(enabled: boolean): DirectSessionContr
     retry: refresh,
     sessions,
     setBlocked,
+    setPersonBlocked,
   };
 }
 

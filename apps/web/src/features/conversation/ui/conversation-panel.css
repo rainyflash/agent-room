@@ -920,6 +920,10 @@
   .conversation-message[data-action-count='4'] header {
     padding-right: 114px;
   }
+  /* 别人说的一句还有“更多”（举报、屏蔽）。 */
+  .conversation-message[data-action-count='5'] header {
+    padding-right: 142px;
+  }
 }
 @media (max-width: 767px) {
   .conversation-panel__bar {

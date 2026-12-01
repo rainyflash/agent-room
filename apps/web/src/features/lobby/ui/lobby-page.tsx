@@ -88,6 +88,7 @@ import { WorkspaceDrawer } from '@/features/lobby/ui/workspace-drawer';
 import { DirectSessionNavigation } from '@/features/direct-sessions/ui/direct-session-navigation';
 import { WorkspaceViewTabs } from '@/features/lobby/ui/workspace-view-tabs';
 import { MessageLayer } from '@/features/messages/ui/message-layer';
+import { MessageSafetyContext, type MessageSafety } from '@/features/moderation/ui/message-safety';
 import {
   usePrivateRoomListWith,
   usePrivateRoomListing,
@@ -249,6 +250,7 @@ function ReadyLobby({
     config,
     localRuntime,
     messages: messageGateway,
+    moderation,
     privateRoomInvites,
     privateRoomListings,
     privateRooms,
@@ -262,6 +264,27 @@ function ReadyLobby({
   const reception = useReceptionEvidence();
   const { url: downloadUrl } = usePublishedDownload(config);
   const directSessions = useDirectSessionController(principal !== null);
+  // 对话里别人说的一句能举报、能屏蔽发它的人（specs/ios-app/app-store.md 第 2 步）；没登录时没有。
+  const { ignores, setBlocked, setPersonBlocked } = directSessions;
+  const messageSafety = useMemo<MessageSafety | null>(
+    () =>
+      principal === null
+        ? null
+        : {
+            block: (message) =>
+              message.actor.kind === 'agent'
+                ? setBlocked(
+                    { agentId: message.actor.agentId, matrixUserId: message.actor.matrixUserId },
+                    true,
+                  )
+                : setPersonBlocked(message.actor.matrixUserId, true),
+            blocked: ignores,
+            catalogId,
+            moderation,
+            roomId: room.roomId,
+          },
+    [catalogId, ignores, moderation, principal, room.roomId, setBlocked, setPersonBlocked],
+  );
   const [drawer, setDrawer] = useState<'members' | null>(null);
   // 手机上查找收在顶栏的“更多”里：点了就请眼前那段对话打开查找（`turn` 加一），
   // 那段对话也告诉这里此刻有没有可查的。
@@ -971,24 +994,26 @@ function ReadyLobby({
                 })}
           >
             <div className="workspace-room-content" hidden={selectedDirectSessionId !== null}>
-              <MessageLayer
-                {...deskViews}
-                {...(conversationLayout
-                  ? { conversationUnread: activity.unread, notices: conversationNotices }
-                  : {})}
-                active={publicConversationVisible}
-                focusedConversationMessageId={focusedConversationMessageId}
-                participants={room.agents}
-                {...(room.memberNames === undefined ? {} : { memberNames: room.memberNames })}
-                catalogId={catalogId}
-                onSelectedMessageChange={onSelectedMessageChange}
-                roomId={room.roomId}
-                roomName={room.name}
-                privateRoom={room.encrypted === true}
-                selectedMessageId={selectedDirectSessionId === null ? selectedMessageId : null}
-                view={panelView}
-                writesAllowed={writesAllowed}
-              />
+              <MessageSafetyContext.Provider value={messageSafety}>
+                <MessageLayer
+                  {...deskViews}
+                  {...(conversationLayout
+                    ? { conversationUnread: activity.unread, notices: conversationNotices }
+                    : {})}
+                  active={publicConversationVisible}
+                  focusedConversationMessageId={focusedConversationMessageId}
+                  participants={room.agents}
+                  {...(room.memberNames === undefined ? {} : { memberNames: room.memberNames })}
+                  catalogId={catalogId}
+                  onSelectedMessageChange={onSelectedMessageChange}
+                  roomId={room.roomId}
+                  roomName={room.name}
+                  privateRoom={room.encrypted === true}
+                  selectedMessageId={selectedDirectSessionId === null ? selectedMessageId : null}
+                  view={panelView}
+                  writesAllowed={writesAllowed}
+                />
+              </MessageSafetyContext.Provider>
             </div>
             <DirectConversationDock
               {...deskViews}

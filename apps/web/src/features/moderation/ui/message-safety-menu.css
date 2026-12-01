@@ -1,0 +1,43 @@
+/* 对话里一句后面的“更多”：菜单本身是 `room-desk-menu`，这里只管“屏蔽前问一句”那一屏。 */
+.message-safety-menu {
+  display: grid;
+  gap: 4px;
+}
+
+.message-safety-menu__confirm {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px 6px;
+}
+
+.message-safety-menu__confirm > strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.message-safety-menu__confirm > p {
+  margin: 0;
+  color: var(--ar-ink-72);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.message-safety-menu__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.message-safety-menu__confirm > .message-safety-menu__failure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--color-alert);
+}
+
+.message-safety-menu__failure > code {
+  color: var(--ar-muted);
+  font-size: 0.75rem;
+}
