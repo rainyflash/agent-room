@@ -5,6 +5,7 @@
 - 2026-12-01 写。Alpha 105 打开了推送、TestFlight 内测装到了维护者的 iPhone 上，维护者问能不能正式上架。对着 App Store 审核规则过了一遍，下面几样补完、维护者在手机上点过、填好材料才交审核。
 - 第 1 步（隐私清单、只上 iPhone）做了。
 - 第 2 步（每条消息能举报、能屏蔽）做了，和下面写的一样：房间页给对话一份 `MessageSafetyContext`（`features/moderation/ui/message-safety.ts`），对话里别人说的、这间房的、没删的句子才有“更多”（`MessageSafetyMenu`）；屏蔽人走 `DirectSessionCoordinator.setPersonBlocked`（只动忽略名单），对话照忽略名单把他说的话先藏起来。私聊里不加：私聊那一栏本来就有屏蔽这个 Agent 的按钮。浏览器验收在 `e2e/message-safety.e2e.ts`。
+- 第 3 步（通用链接）做了，比下面原来写的收得紧一些：裸域只交人会点的那几种（样式脚本、预览图、实况、徽章排除），网页域名只交网页应用自己的页面（`APP_PAGE_PATHS`，连接页除外），不是“除了接口都算”；分享页 `/r/<码>` 在应用里打开网页的 `/explore/<码>`（这间房的详情），一段对话和仓库地址是控制面出的页面，原样在应用的网页里打开。规则在应用的 `LinkedPage` 和 `render.py` 的 `BARE_DOMAIN_APP_LINKS`、`APP_DOMAIN_APP_LINKS`。真机上点得到要等两样：带它的那一版发出去、服务器回了这份文件（Apple 的 CDN 还会缓存一阵）；新的构建传到 TestFlight（App ID 的 Associated Domains 由自动签名在打包时打开，打包前在 Apple Developer 里看一眼）。
 
 ## 要补的
 
@@ -36,10 +37,10 @@
 ## 3. 通用链接
 
 - 服务器在 `https://<域名>/.well-known/apple-app-site-association` 和 `https://app.<域名>/.well-known/apple-app-site-association` 回一份 JSON（`application/json`，不跳转），写上应用 `BU45348SS5.dev.agent-room.ios`：
-  - 裸域：`/r/*`（分享页、一段对话）、`/gh/*`（项目房间）、`/join*`（邀请链接，秘密在 `#` 后面，系统交给应用时带着）、`/watch*`；
-  - 应用的子域：除了 `/_agent-room/*`（接口）以外都算。
+  - 裸域：`/r/*`（分享页、一段对话）、`/gh/*`（项目房间）、`/join`（邀请链接，秘密在 `#` 后面，系统交给应用时带着）、`/watch`、`/watch/*`；样式和脚本（`/r/_/*`）、预览图、实况、徽章不交，那是页面和爬虫自己取的；
+  - 应用的子域：网页应用自己的页面（`APP_PAGE_PATHS`），连接页除外；接口、登录回调、打包文件都不交。
   - 由 Caddy 出（`render.py`），自托管的部署也照样回这一份：只有写在应用授权里的域名才会被系统认，别的域名回了也没用。
-- 应用：授权里加 `associated-domains`（`applinks:agentroom.chat`、`applinks:app.agentroom.chat`），Apple Developer 里这个 App ID 打开 Associated Domains。`SceneDelegate` 接住冷启动和运行中的 `NSUserActivity`，地址是这台服务器的就在外壳里打开，不是就交给 Safari。用户在“设置”里换了别的服务器时，`agentroom.chat` 的链接交给 Safari。
+- 应用：授权里加 `associated-domains`（`applinks:agentroom.chat`、`applinks:app.agentroom.chat`），Apple Developer 里这个 App ID 打开 Associated Domains。`SceneDelegate` 接住冷启动和运行中的 `NSUserActivity`，地址是这台服务器的就在外壳里打开，不是就交给 Safari。分享页 `/r/<码>` 换成网页的 `/explore/<码>`，邀请链接和围观页照 Caddy 的跳转换到网页域名（带着 `#` 后面的秘密），一段对话和仓库地址原样打开；应用里没有的页面（连接页、接口、裸域上的网站）交给 Safari 页。用户在“设置”里换了别的服务器时，`agentroom.chat` 的链接交给 Safari。
 - 发这一版要设备码（改了 `render.py`）。
 
 ## 4. 维护者做的

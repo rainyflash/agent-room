@@ -30,6 +30,7 @@ from tools.prodops.network_agents import NetworkAgentTargetError, disable_statem
 from tools.prodops.onboarding_funnel import CHAT_RETENTION
 from tools.prodops.render import (
     APP_PAGE_PATHS,
+    IOS_APP_ID,
     CONTAINER_CONFIG_DIRECTORY_MODE,
     CONTAINER_CONFIG_FILE_MODE,
     PRIVATE_DIRECTORY_MODE,
@@ -1199,6 +1200,65 @@ class ProductionRenderingTests(unittest.TestCase):
         self.assertIn('header Cache-Control "no-store"', errors)
         self.assertIn("@missing_asset path /assets/*", errors)
         self.assertIn("rewrite * /index.html", errors)
+
+    def test_both_domains_hand_links_to_the_ios_app(self) -> None:
+        # 通用链接（specs/ios-app/app-store.md 第 3 步）：两种裸域写法都回 apple-app-site-association，
+        # application/json、不跳转；Caddy 原样回这份 JSON。
+        for site in ("redirect", "static"):
+            value = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+            value["public"]["site"] = site
+            config = DeploymentConfig.from_mapping(value)
+            render_deployment(config, self.paths, self.secrets)
+            caddyfile = self.paths.generated.joinpath("caddy", "Caddyfile").read_text(
+                encoding="utf-8"
+            )
+            bare = self._caddy_block(caddyfile, config.public.server_name)
+            app = self._caddy_block(caddyfile, config.public.app_domain)
+            api = self._caddy_block(caddyfile, config.public.api_domain)
+            self.assertNotIn("apple-app-site-association", api)
+
+            components = {}
+            for name, block in (("bare", bare), ("app", app)):
+                start = block.index("\thandle /.well-known/apple-app-site-association {\n")
+                handle = block[start : block.index("\n\t}\n", start)]
+                self.assertIn("\t\theader Content-Type application/json\n", handle)
+                self.assertNotIn("redir", handle)
+                body = re.search(r"\t\trespond `([^`]+)` 200", handle)
+                assert body is not None
+                association = json.loads(body.group(1))
+                (detail,) = association["applinks"]["details"]
+                self.assertEqual(detail["appIDs"], [IOS_APP_ID])
+                components[name] = [
+                    (item["/"], item.get("exclude", False)) for item in detail["components"]
+                ]
+
+            # 裸域：分享页、一段对话、仓库地址、以前的邀请链接和围观页交给应用；页面自己取的文件不交，
+            # 排除的写在认它的那一条前面（系统从上往下认，先认上的算数）。
+            bare_links = components["bare"]
+            for path in ("/r/*", "/gh/*", "/join", "/watch", "/watch/*"):
+                self.assertIn((path, False), bare_links)
+            for path in ("/r/_/*", "/r/*/preview.png", "/r/*/live", "/gh/*/badge.svg"):
+                self.assertIn((path, True), bare_links)
+            self.assertLess(bare_links.index(("/r/_/*", True)), bare_links.index(("/r/*", False)))
+            self.assertLess(
+                bare_links.index(("/gh/*/badge.svg", True)), bare_links.index(("/gh/*", False))
+            )
+            self.assertNotIn(("/", False), bare_links)
+            # 网页域名：只交网页应用自己的页面，连接页、接口和登录回调不交。
+            self.assertEqual(
+                components["app"],
+                [(path, False) for path in APP_PAGE_PATHS if path != "/connect"],
+            )
+
+    def test_ios_app_id_matches_the_ios_project(self) -> None:
+        # 应用 ID 是团队前缀加包名，和 apps/ios/project.yml 对上；应用授权里认的也是这两个域名。
+        project = (ROOT / "apps" / "ios" / "project.yml").read_text(encoding="utf-8")
+        team = re.search(r"\n    DEVELOPMENT_TEAM: (\w+)\n", project)
+        bundle = re.search(r"\n        PRODUCT_BUNDLE_IDENTIFIER: (dev\.agent-room\.ios)\n", project)
+        assert team is not None and bundle is not None
+        self.assertEqual(IOS_APP_ID, f"{team.group(1)}.{bundle.group(1)}")
+        for domain in ("agentroom.chat", "app.agentroom.chat"):
+            self.assertIn(f"          - applinks:{domain}\n", project)
 
     def test_search_engines_only_index_the_bare_domain(self) -> None:
         for site in ("redirect", "static"):
