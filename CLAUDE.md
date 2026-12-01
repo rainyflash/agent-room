@@ -1021,7 +1021,10 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 控制面自己就是推送网关（`POST /_matrix/push/v1/notify`），只在内部网络 `push` 上；API 域名和应用域名上 Caddy 回 404。pusher 和“提到我”的规则由控制面以应用服务冒充本人登记，退出登录不会自动删，`DELETE /push/devices/…` 和 APNs 说令牌没了时由控制面删。
   - 提示、批次、节流都只在一个控制面的内存里，开了推送时部署配置不许多个控制面副本；要多副本先把它们挪进库里。
   - 服务器不存谁被提到、正文、推了什么；日志只记推没推成。
-- 上线（P8）是维护者的：Apple Developer 里给两个 App ID 开推送和 App Group、建 APNs 钥匙，导入服务器（`infra/production/README.md`“打开 iOS 推送”），再单独重建一次 Synapse；TestFlight 装到真机上收一条。
+- 上线（P8）2026-12-01 做完（维护者让编码 Agent 在他登录好的 Chrome 里做，经过在 [Alpha 105 发布记录](./specs/agent-access/alpha105-release.md)）：两个 App ID、App Group、APNs 钥匙（Key ID `T724GV85V4`，只能下载一次，服务器和维护者 Mac 的 `~/.config/agent-room/apns/` 各一份），生产开了推送，TestFlight 内部测试群组“Agent Room 内测”，维护者的 iPhone 收到过一条解开了正文的推送。
+  - 给别的 Apple ID 内测：先在 App Store Connect“用户和访问”里加成用户（最小的“营销”、只给 Agent Room），他接受邀请以后才进得了内部群组的可选名单；加进群组以后他还要接受 TestFlight 那封邀请（或在 TestFlight 里输邮件里的兑换码），手机上才看得到应用。编码 Agent 看不到兑换码。
+  - 新的构建版本照 `apps/ios/README.md`“传到 TestFlight”传，`CURRENT_PROJECT_VERSION` 每次加一。
+  - 手机上开着 Clash 之类的代理时，应用可能停在“暂时无法验证你的账户登录状态”（服务器照常回了，回答没按时到页面），先关掉代理再试。
 
 ### 版本与其他
 
@@ -1030,6 +1033,13 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 改了 `tools/prodops/render.py`（推送的部署配置），实机验收要新授权一台设备，维护者批设备码。带迁移 `202611300001_push_device.sql`（只加一张表）。部署配置没加必填的新变量：`push` 不写就是没开。没改告警规则。
   - 推送默认关。这一版部署以后照 `infra/production/README.md`“打开 iOS 推送”打开：APNs 钥匙（Key ID `T724GV85V4`）已经放在服务器的 `/etc/agent-room/AuthKey_T724GV85V4.p8`；部署配置加 `push.apns`、跑 `control-plane-reload`、单独重建一次 Synapse。Apple Developer 里两个 App ID、App Group 已建好，TestFlight 的内部测试群组“Agent Room 内测”里有维护者。
   - 实机验收的宿主照规矩新建一个 Cursor 对话。
+- Alpha 105 已于 2026-12-01 公开，见 [发布记录](./specs/agent-access/alpha105-release.md)。
+  - iOS 推送的服务器、网页、桌面端和 Bridge 这边（#1018–#1024），glob、cross-spawn 各消掉一条公告（#1025、#1027）。公开以后照 `infra/production/README.md` 打开了推送，TestFlight 装到维护者的 iPhone 上收到了一条带正文的推送。
+  - 版本 PR #1026 的合并提交上，完整 CI 红在当天新出的 cross-spawn 严重公告（GHSA-ghv9-86vm-4v8m）上，公告出在预检以后。#1027 升到 7.1.0，它的合并提交 `f4db864f` 当发布提交；被取代那一轮的记录在发布目录的 `attempt-63e1b23\`。
+  - 改了 `render.py`，新授权了一台验收设备，维护者两分钟就批了设备码。新的长期验收设备是 Alpha 105 这台，Alpha 102 那台的凭据清掉了。
+  - 带迁移 `202611300001_push_device.sql`（只加表），回滚可以退到 Alpha 104。部署配置多了可选的 `push`，没改告警规则。
+  - 全程从维护者的 Mac 经 SSH 操作 Windows 发布机，发布链用一次性计划任务起（见下面“发布”一节）。
+  - 版本 PR #1026 合并到网页上线约 1 小时 36 分钟；从 #1027 合并算约 1 小时 13 分钟。
 - Alpha 104 正在发布（2026-11-30）：停用的网络 Agent 删了钥匙以后不再被还开着的等消息请求重新生成（#998），定时备份不再偶尔白等 180 秒、整次失败（#999），刚进公共大厅还没同步到时房间页不再去问私人房间的接口（#997）；另有错误汇总的几条噪音规则（#996、#1000–#1009）、测试夹具零点刚过也折得起来（#1010），以及 RUSTSEC-2026-0620 的精确例外（#1012，跟踪 #1011）。
   - 发版前的 `suite=all` 照 Alpha 99 的办法在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha104-preflight`，跑完就删）；本机 `cargo deny check`、`corepack pnpm@10.28.0 audit:node` 都干净（`cargo deny` 是加了 #1012 的例外以后）。
   - 没改登录相关路径，复用 Alpha 102 那台长期验收设备，不用设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 103。
@@ -1345,9 +1355,11 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 - 公开的版本发成正式 Release 并标为 Latest（版本号照旧带 alpha）；`channel-testing` 只给应用自动更新读，是预发布。2026-10-09 以前所有版本都是预发布，GitHub 的 Latest 一直落在通道指针上，维护者看着像漏了最新版。
 - 生产上我们自己的镜像每版多 3 个（控制面、网页、身份服务），2026-11-01 攒到 105 个、13.7 GiB。维护者同意后只留当前和上一版（回滚用），删了 99 个、腾出 8.6 GB。发布目录的 `cleanup_old_images.py` 做这件事：按部署目录里的 `compose.images.json` 认当前和上一版，只删我们自己的，第三方的一个不碰（`alpine`、`rclone`、`golang` 平时没容器在用，别用 `docker image prune -a`）。派生发布脚本时带上，发完和 `cleanup_old_releases.py` 一起跑。
 - 发布链经 WMI 启动，应用退出带不走它，可 Windows 结束登录会话时一样带走（2026-11-04 Alpha 88，`bash` 报 `dofork … 0xC000026B`，网页晚了 7 个多小时才上线）。新会话接手发版，先看发布目录的日志停在哪、进程还在不在，再从停下的那一步接着跑（`publish_resume.sh`）。
+- 从别的电脑经 SSH 操作 Windows 发布机时（Alpha 105），SSH 登进去的是没有 DPAPI 的会话，`gh` 和凭据管理器都用不了：发布链用一次性的计划任务放进维护者登录的会话里起（`schtasks /create /tn <名> /tr <命令> /sc once /st 23:59 /sd 31/12/2099 /it /f`，再 `/run`、跑起来以后 `/delete`；日期要写成日/月/年），发布目录的 `run_starts.cmd`、`run_merge.cmd` 就是这样用的。SSH 里 `timeout /t` 也用不了。发布机上 `py` 默认的 3.12 指到一个已经删掉的 Actions runner 临时目录，不报错也不出东西，手动跑脚本用 uv 的 `cpython-3.12.10`（发布脚本本来就用它）；`cargo deny` 经 SSH 跑要把 `CARGO` 设成 rustup 工具链里的真实路径，不然报 os error 448。
 - GitHub 故障时运行状态可能不更新：Alpha 88 的公开作业 `16:17Z` 已经跑完，`gh run view`、`gh run watch` 到 `16:29Z` 还说 `waiting`。说“还没公开”之前连作业的步骤和 Release 本身一起看。
-- 开版本 PR 之前先在本机跑一次 `cargo deny check advisories`（几秒钟）和 `corepack pnpm@10.28.0 audit:node`（cargo-deny 查不到 Node 的公告）：上游当天新出的公告只有版本 PR 的 CI 才撞上，Alpha 94、Alpha 96 都因此多等了一轮，Alpha 97 是发版前那次 `suite=all` 抓到的。有新公告就先开加例外或升级的 PR，合了再开版本 PR。
-- 下一版的发布脚本从 `artifacts/releases/alpha104` 派生，照 `derive_alpha104.py` 改（上一版 104、这一版 105）：它不照搬 `qa-host.json`，派生完跑 `prime_cursor_qa_host.py` 新建一个干净的 Cursor 对话（每一版都要新的），开场白里写着长期验收设备的目录。Alpha 104 留下的一次性脚本别带：`resume_dispatch.py`、`publish_resume.sh`，没用上的 `prime_codex_qa_host.py`、`qa-host.task-01a2181b.json` 也别带；`start_merge.ps1` 写死了这一版的 PR 和运行编号，照着改。`reissue_code.py`、`watch_release.py`、`click_save_image.py` 照旧跟着带。
+- 开版本 PR 之前先在本机跑一次 `cargo deny check advisories`（几秒钟）和 `corepack pnpm@10.28.0 audit:node`（cargo-deny 查不到 Node 的公告）：上游当天新出的公告只有版本 PR 的 CI 才撞上，Alpha 94、Alpha 96 都因此多等了一轮，Alpha 97 是发版前那次 `suite=all` 抓到的。有新公告就先开加例外或升级的 PR，合了再开版本 PR。预检过了以后才出的公告照样会挡发布提交（Alpha 105 的 cross-spawn）：那时先修，修的 PR 的合并提交当发布提交，取消旧提交上还在跑的 CI 和签名候选、记录挪进 `attempt-<旧提交>\`，改 `version-pr.txt` 和 `start_merge.ps1` 以后重新起链。
+- 维护者的 Mac 上 npm 的源是 npmmirror，它缺一些平台包（比如 cdxgen 的 darwin-arm64），在 Mac 上改 `pnpm-lock.yaml` 要带 `--registry=https://registry.npmjs.org/`，不然锁文件里少东西。`tools/license_inventory.py` 要 Node 24.11 以上（Babel 8 的 engines），Node 版本低了它报错。
+- 下一版的发布脚本从 `artifacts/releases/alpha105` 派生，照 `derive_alpha105.py` 改（上一版 105、这一版 106）：它不照搬 `qa-host.json`，派生完跑 `prime_cursor_qa_host.py` 新建一个干净的 Cursor 对话（每一版都要新的），开场白里写着长期验收设备的目录：`derive_alpha105.py` 的 `DEVICE_NOTE` 写的是这一版要新授权，下一版不改登录相关路径时改回复用，长期验收设备是 Alpha 105 那台、数据在 `alpha105` 下。`attempt-63e1b23\` 别带；`start_merge.ps1` 写死了这一版的 PR 和运行编号，照着改。`run_starts.cmd`、`run_merge.cmd`（经 SSH 起发布链）、`push_test.py`（临时网络 Agent 点名维护者，看真机推送）、`reissue_code.py`、`watch_release.py`、`click_save_image.py` 照旧跟着带。
 - 要设备码的那几版，码要让维护者看得到、来得及批（Alpha 100 七个码过期了六个）：
   - 发码的那条消息里，链接放在最后一行，之后不再调用工具、不再接别的话。桌面应用里一轮中间说的话后面一有工具调用就不显眼，维护者看到的是这一轮最后那一句；Alpha 100 有三个码就是这样没被看到的。等批准的后台脚本先起好，再发这条消息。
   - 维护者说“现在就升”到码出来还隔着等定时备份、部署服务端和升级本机，Alpha 100 是 17 分钟，他已经走开了。放行时就照 `server rollout gate` 那一行算出码大概几点几分出来，告诉他；码发出去没人理就别接着发，等他回话再发。

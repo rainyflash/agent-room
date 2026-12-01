@@ -32,6 +32,22 @@ xcodebuild -project AgentRoom.xcodeproj -scheme AgentRoom -destination 'platform
 - 外壳：推送（`aps-environment`，调试版 `development`、发布版 `production`，来自构建设置 `APS_ENVIRONMENT`）、钥匙串分组 `<团队前缀>dev.agent-room.ios.shared`、App Group `group.dev.agent-room.ios`。
 - 通知扩展：同一个钥匙串分组和 App Group。预览私钥在钥匙串里两边共用，推送攒下的角标条数和安装编号在 App Group 里。
 
+## 传到 TestFlight
+
+App Store Connect 里的应用是“Agent Room”（`dev.agent-room.ios`），内部测试群组“Agent Room 内测”开着自动分发，传上去处理完就到了群组里的人手上。每次传之前把 `project.yml` 的 `CURRENT_PROJECT_VERSION` 加一（同一个版本号不能传两次），再 `xcodegen generate`。
+
+```bash
+xcodebuild -project AgentRoom.xcodeproj -scheme AgentRoom -configuration Release -destination generic/platform=iOS -archivePath build/AgentRoom.xcarchive -allowProvisioningUpdates archive
+```
+
+```bash
+xcodebuild -exportArchive -archivePath build/AgentRoom.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export -allowProvisioningUpdates
+```
+
+`ExportOptions.plist` 不入库，写上 `method` 为 `app-store-connect`、`destination` 为 `upload`、`teamID` 为 `BU45348SS5`、`signingStyle` 为 `automatic`。签名报 “login details were rejected” 而 Xcode 的 Apple 账户里团队是空的，是账户的登录过期了：在 Xcode → Settings → Apple Accounts 里退出再登录一次。上传偶尔卡着不动，停掉重传就好。
+
+内测的人要先是 App Store Connect 里的用户、接受了邀请，才加得进内部群组；加进去以后还要在手机上接受 TestFlight 的邀请（邮件里的链接，或在 TestFlight 里输兑换码），才看得到应用。
+
 ## 目录
 
 | 路径                                  | 管什么                                                                                                 |
