@@ -156,7 +156,7 @@ iOS 应用关着时，控制面经苹果的 APNs 把“有人找你”推到手�
 
    ```bash
    docker exec "$(docker ps -q --filter label=com.docker.compose.project=agent-room --filter label=com.docker.compose.service=synapse)" \
-     python -c 'import urllib.request as u, json; body = json.dumps({"notification": {"room_id": "!check:example.org", "type": "m.room.message", "event_id": "$check", "devices": [{"pushkey": "check"}]}}).encode(); print(u.urlopen(u.Request("http://10.231.218.2:8090/_matrix/push/v1/notify", data=body, headers={"Content-Type": "application/json"}), timeout=5).read())'
+     python -c 'import urllib.request as u, json; body = json.dumps({"notification": {"room_id": "!check:localhost", "type": "m.room.message", "event_id": "$check", "devices": [{"pushkey": "check"}]}}).encode(); print(u.urlopen(u.Request("http://10.231.218.2:8090/_matrix/push/v1/notify", data=body, headers={"Content-Type": "application/json"}), timeout=5).read())'
    ```
 
 钥匙不对时控制面起不来，`control-plane-reload` 等健康检查会失败：把 `push` 删掉再跑一次 `control-plane-reload` 就回到没开的样子。关掉推送也是这样；Synapse 下次重建前还接在 `push` 上，不碍事。
