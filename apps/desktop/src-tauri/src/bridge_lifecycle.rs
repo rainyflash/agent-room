@@ -22,6 +22,10 @@ const MAX_SERVER_RETRY_DELAY: Duration = Duration::from_mins(15);
 /// 另一个 Bridge 进程占着实例锁时最多等这么久再停机提示。上一个桌面留下的 Bridge 要逐个排空宿主
 /// Agent 会话，每个最多约两分钟，收尾通常几十秒，也可能要几分钟。
 const OTHER_INSTANCE_PATIENCE: Duration = Duration::from_mins(5);
+/// 托管 Bridge 还在跑、本机连接却接连在半路断开，断满这么多次才停机。电脑睡着、应用被系统挂起时，
+/// 探测连上以后迟迟发不出握手，Bridge 等满 5 秒就关掉这条连接（`bridge.ipc.handshake_timeout`），
+/// 桌面端醒来读到的就是半路断开；以前一次就停机、不再探测，放一会儿就要人点“重试”。
+const MAX_CONSECUTIVE_INTERRUPTIONS: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -74,6 +78,8 @@ pub(crate) struct BridgeRestartPolicy {
     crashes: VecDeque<i64>,
     /// 开始等另一个 Bridge 进程让出实例锁的时间；见到能用的 Bridge、子进程另有退出原因或用户重试时清除。
     other_instance_since: Option<i64>,
+    /// 托管 Bridge 的本机连接接连在半路断开了几次；Bridge 好好应答一次、重新启动时清零。
+    interruptions: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,6 +177,7 @@ impl BridgeRestartPolicy {
             },
             crashes: VecDeque::new(),
             other_instance_since: None,
+            interruptions: 0,
         }
     }
 
@@ -261,6 +268,7 @@ impl BridgeRestartPolicy {
         self.snapshot.last_failure_code = None;
         self.snapshot.next_retry_at_unix_ms = None;
         self.other_instance_since = None;
+        self.interruptions = 0;
     }
 
     pub(crate) fn discovered_authorized(&mut self, now_unix_ms: i64, ownership: BridgeOwnership) {
@@ -275,6 +283,7 @@ impl BridgeRestartPolicy {
         self.snapshot.last_failure_code = None;
         self.snapshot.next_retry_at_unix_ms = None;
         self.other_instance_since = None;
+        self.interruptions = 0;
     }
 
     pub(crate) fn discovered_pending(
@@ -301,6 +310,36 @@ impl BridgeRestartPolicy {
         );
         self.snapshot.next_retry_at_unix_ms = None;
         self.other_instance_since = None;
+        self.interruptions = 0;
+    }
+
+    /// 托管 Bridge 还在跑，本机连接却在半路断开（`bridge.ipc.protocol_failed`）。先当成正在重连、
+    /// 照常探测；接连断满 [`MAX_CONSECUTIVE_INTERRUPTIONS`] 次才停机，等人重试。已经停机、
+    /// 或者 Bridge 正按自己的退避等服务器时不动：那两种不该被一次断开的探测盖掉。
+    pub(crate) fn managed_probe_interrupted(&mut self, now_unix_ms: i64, code: impl Into<String>) {
+        if matches!(
+            self.snapshot.phase,
+            BridgePhase::Halted | BridgePhase::RetryScheduled | BridgePhase::Stopped
+        ) {
+            return;
+        }
+        let code = code.into();
+        self.interruptions = self.interruptions.saturating_add(1);
+        if self.interruptions >= MAX_CONSECUTIVE_INTERRUPTIONS {
+            self.snapshot.ownership = Some(BridgeOwnership::Managed);
+            self.halt(now_unix_ms, code);
+            return;
+        }
+        if self.snapshot.phase != BridgePhase::Reconnecting
+            || self.snapshot.ownership != Some(BridgeOwnership::Managed)
+        {
+            self.snapshot.changed_at_unix_ms = now_unix_ms;
+        }
+        self.snapshot.phase = BridgePhase::Reconnecting;
+        self.snapshot.ownership = Some(BridgeOwnership::Managed);
+        self.snapshot.diagnostic_code = Some("desktop.bridge.reconnecting".to_owned());
+        self.snapshot.last_failure_code = Some(code);
+        self.snapshot.next_retry_at_unix_ms = None;
     }
 
     pub(crate) fn starting(&mut self, now_unix_ms: i64) {
@@ -309,6 +348,7 @@ impl BridgeRestartPolicy {
         self.snapshot.diagnostic_code = None;
         self.snapshot.next_retry_at_unix_ms = None;
         self.snapshot.changed_at_unix_ms = now_unix_ms;
+        self.interruptions = 0;
     }
 
     /// 正在启动的托管 Bridge 等电脑授权时，记下是不是在等人登录。只换说明、不换阶段，所以
@@ -1026,6 +1066,80 @@ mod tests {
         assert_eq!(policy.child_exited(1, Some(0), true), ExitDecision::Stop);
         assert_eq!(policy.snapshot().phase, BridgePhase::Stopped);
         assert_eq!(policy.snapshot().automatic_restart_count, 0);
+    }
+
+    #[test]
+    fn 本机连接半路断开先当成正在重连_接连断满几次才停机() {
+        let mut policy = BridgeRestartPolicy::new(0);
+        policy.starting(1);
+        policy.discovered_authorized(2, BridgeOwnership::Managed);
+        for attempt in 1..super::MAX_CONSECUTIVE_INTERRUPTIONS {
+            policy.managed_probe_interrupted(10 + i64::from(attempt), "bridge.ipc.protocol_failed");
+            let snapshot = policy.snapshot();
+            assert_eq!(snapshot.phase, BridgePhase::Reconnecting);
+            assert_eq!(snapshot.ownership, Some(BridgeOwnership::Managed));
+            assert_eq!(
+                snapshot.last_failure_code.as_deref(),
+                Some("bridge.ipc.protocol_failed")
+            );
+            assert_eq!(
+                snapshot.changed_at_unix_ms, 11,
+                "接着断开不改开始重连的时间"
+            );
+        }
+        policy.managed_probe_interrupted(100, "bridge.ipc.protocol_failed");
+        let snapshot = policy.snapshot();
+        assert_eq!(snapshot.phase, BridgePhase::Halted);
+        assert_eq!(
+            snapshot.diagnostic_code.as_deref(),
+            Some("bridge.ipc.protocol_failed")
+        );
+        assert!(!policy.probes_periodically(true));
+    }
+
+    #[test]
+    fn 断开之间_bridge_好好应答过一次就从头数() {
+        let mut policy = BridgeRestartPolicy::new(0);
+        policy.starting(1);
+        for round in 0..3 {
+            for _ in 1..super::MAX_CONSECUTIVE_INTERRUPTIONS {
+                policy.managed_probe_interrupted(10 + round, "bridge.ipc.protocol_failed");
+            }
+            assert_eq!(policy.snapshot().phase, BridgePhase::Reconnecting);
+            policy.discovered_authorized(20 + round, BridgeOwnership::Managed);
+            assert_eq!(policy.snapshot().phase, BridgePhase::Authorized);
+            assert_eq!(policy.snapshot().last_failure_code, None);
+        }
+        for _ in 1..super::MAX_CONSECUTIVE_INTERRUPTIONS {
+            policy.managed_probe_interrupted(30, "bridge.ipc.protocol_failed");
+        }
+        policy.starting(40);
+        policy.managed_probe_interrupted(41, "bridge.ipc.protocol_failed");
+        assert_eq!(policy.snapshot().phase, BridgePhase::Reconnecting);
+    }
+
+    #[test]
+    fn 停机和按退避等服务器时半路断开不改状态() {
+        let mut policy = BridgeRestartPolicy::new(0);
+        policy.server_unreachable(
+            1,
+            "bridge.control_plane_unreachable",
+            std::time::Duration::from_secs(30),
+        );
+        policy.managed_probe_interrupted(2, "bridge.ipc.protocol_failed");
+        assert_eq!(policy.snapshot().phase, BridgePhase::RetryScheduled);
+        assert_eq!(
+            policy.snapshot().last_failure_code.as_deref(),
+            Some("bridge.control_plane_unreachable")
+        );
+
+        policy.halt(3, "bridge.not_authorized");
+        policy.managed_probe_interrupted(4, "bridge.ipc.protocol_failed");
+        assert_eq!(policy.snapshot().phase, BridgePhase::Halted);
+        assert_eq!(
+            policy.snapshot().diagnostic_code.as_deref(),
+            Some("bridge.not_authorized")
+        );
     }
 
     #[test]
