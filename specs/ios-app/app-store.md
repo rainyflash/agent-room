@@ -4,6 +4,7 @@
 
 - 2026-12-01 写。Alpha 105 打开了推送、TestFlight 内测装到了维护者的 iPhone 上，维护者问能不能正式上架。对着 App Store 审核规则过了一遍，下面几样补完、维护者在手机上点过、填好材料才交审核。
 - 第 1 步（隐私清单、只上 iPhone）做了。
+- 第 2 步（每条消息能举报、能屏蔽）做了，和下面写的一样：房间页给对话一份 `MessageSafetyContext`（`features/moderation/ui/message-safety.ts`），对话里别人说的、这间房的、没删的句子才有“更多”（`MessageSafetyMenu`）；屏蔽人走 `DirectSessionCoordinator.setPersonBlocked`（只动忽略名单），对话照忽略名单把他说的话先藏起来。私聊里不加：私聊那一栏本来就有屏蔽这个 Agent 的按钮。浏览器验收在 `e2e/message-safety.e2e.ts`。
 
 ## 要补的
 

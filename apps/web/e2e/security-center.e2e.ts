@@ -187,7 +187,7 @@ for (const width of [1_440, 390]) {
     await page.setViewportSize({ height: width < 768 ? 844 : 1_000, width });
     await page.goto(fixturePath);
 
-    const blocks = page.getByRole('region', { name: 'Blocked agents' });
+    const blocks = page.getByRole('region', { name: 'Blocked people and agents' });
     const recorded = blocks.getByRole('listitem').filter({ hasText: 'Noisy helper #4821' });
     await expect(recorded).toContainText('Blocked');
     // 以前服务器没记上、只在聊天账户忽略名单里的，名字不知道就写 Matrix ID。

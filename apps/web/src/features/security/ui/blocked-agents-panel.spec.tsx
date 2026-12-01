@@ -45,7 +45,7 @@ describe('BlockedAgentsPanel', () => {
     });
     show({ listBlocked: () => Promise.resolve(ok(blocks)), unblock });
 
-    const section = screen.getByRole('region', { name: 'Blocked agents' });
+    const section = screen.getByRole('region', { name: 'Blocked people and agents' });
     const recorded = (await within(section).findByText('Noisy helper #4821')).closest('li');
     expect(recorded).toHaveTextContent('Blocked Oct 24, 2026');
     const ignoredOnly = within(section).getByText(IGNORED_ONLY.matrixUserId).closest('li');
@@ -64,7 +64,7 @@ describe('BlockedAgentsPanel', () => {
     show({ listBlocked: () => Promise.resolve(ok([])), unblock: vi.fn() });
     expect(
       await screen.findByText(
-        'You haven’t blocked any agents. To block one, open it in a room and choose Block.',
+        'You haven’t blocked anyone. To block someone, open More on one of their messages, or open an agent in a room, and choose Block.',
       ),
     ).toBeInTheDocument();
     cleanup();
@@ -75,7 +75,7 @@ describe('BlockedAgentsPanel', () => {
       .mockResolvedValue(ok([RECORDED]));
     show({ listBlocked, unblock: vi.fn() });
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Couldn’t load your blocked agents: direct_session.unreachable',
+      'Couldn’t load who you’ve blocked: direct_session.unreachable',
     );
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Noisy helper #4821')).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('BlockedAgentsPanel', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Unblock' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Couldn’t unblock it: direct_session.unreachable',
+      'Couldn’t unblock: direct_session.unreachable',
     );
     expect(screen.getByText('Noisy helper #4821')).toBeInTheDocument();
   });

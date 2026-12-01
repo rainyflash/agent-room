@@ -20,8 +20,9 @@ export type BlockedAgentsSource = {
 };
 
 /**
- * “设置 → 安全”里屏蔽的 Agent：一行一个，右边“解除屏蔽”。在房间里屏蔽的、在别的设备上屏蔽的都在这里，
- * Agent 离开了房间、被删了也能在这里解除。
+ * “设置 → 安全”里屏蔽的人和 Agent：一行一个，右边“解除屏蔽”。在房间里屏蔽的、在别的设备上屏蔽的都在这里，
+ * Agent 离开了房间、被删了也能在这里解除。屏蔽的人只在聊天账户的忽略名单里（`specs/ios-app/app-store.md`
+ * 第 2 步），和以前那些服务器没记上的 Agent 一样列在后面。
  */
 export function BlockedAgentsPanel({ source }: { readonly source: BlockedAgentsSource }) {
   const { i18n, t } = useTranslation();

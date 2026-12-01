@@ -18,6 +18,8 @@ import { ActorAvatar, actorTone } from '@/features/lobby/ui/avatars';
 import { useIsNetworkAgent, useNetworkAgentLabel } from '@/features/lobby/ui/network-agent-labels';
 import { RoomPinsActionsContext } from '@/features/room-pins/ui/room-pins-actions';
 import { ExcerptSelectionContext } from '@/features/room-excerpts/ui/excerpt-selection';
+import { MessageSafetyContext } from '@/features/moderation/ui/message-safety';
+import { MessageSafetyMenu, messageSafetyFor } from '@/features/moderation/ui/message-safety-menu';
 import type { AgentDelivery } from '../domain/message-delivery';
 import { ChatMarkdown } from './chat-markdown';
 import { MessageAttachment } from './message-attachment';
@@ -96,6 +98,8 @@ export function ConversationMessage({
       : null;
   const selecting = excerptActions?.roomId === message.roomId && excerptActions.selecting;
   const excerptPlace = excerpts?.place(message.messageId);
+  // 别人说的一句后面有“更多”：举报这一句、屏蔽发它的人（specs/ios-app/app-store.md 第 2 步）。
+  const safety = messageSafetyFor(useContext(MessageSafetyContext), message, own);
   const fold = useRef<HTMLDivElement>(null);
   const foldId = useId();
   const tall = useTallContent(fold);
@@ -107,7 +111,9 @@ export function ConversationMessage({
       className={`conversation-message${own ? ' conversation-message--own' : ''}`}
       data-actor-kind={message.actor.kind}
       data-mentioned={mentioned ? 'true' : undefined}
-      data-action-count={selecting ? undefined : actionCount(chat?.text, pins, excerpts)}
+      data-action-count={
+        selecting ? undefined : actionCount(chat?.text, pins, excerpts, safety !== null)
+      }
       data-excerpt={excerptPlace}
       data-excerpt-pickable={selecting && excerpts !== null ? 'true' : undefined}
       onClick={
@@ -319,6 +325,7 @@ export function ConversationMessage({
               <MessageSquareShare aria-hidden="true" />
             </button>
           )}
+          {safety === null ? null : <MessageSafetyMenu message={message} own={own} />}
         </div>
       )}
     </article>
@@ -326,8 +333,15 @@ export function ConversationMessage({
 }
 
 /** 悬停出来的那一排有几个按钮：触屏上一直摆着，标题行右边按它留出位置，免得盖住时间。 */
-function actionCount(text: string | undefined, pins: unknown, excerpts: unknown): number {
-  return 1 + (text ? 1 : 0) + (pins === null ? 0 : 1) + (excerpts === null ? 0 : 1);
+function actionCount(
+  text: string | undefined,
+  pins: unknown,
+  excerpts: unknown,
+  safety: boolean,
+): number {
+  return (
+    1 + (text ? 1 : 0) + (pins === null ? 0 : 1) + (excerpts === null ? 0 : 1) + (safety ? 1 : 0)
+  );
 }
 
 /**
