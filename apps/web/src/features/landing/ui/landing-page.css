@@ -204,6 +204,20 @@
   .landing__copy h1 {
     font-size: 40px;
   }
+  /*
+   * 中文标题词中间不断行（keep-all），“你电脑上的 AI Agent”又用不换行空格连着，这一行约
+   * 9.3 个字宽，比上面 9em 的上限还宽，窄屏上会伸出去。手机上去掉上限，字号跟着这一栏的
+   * 宽度缩，保证这一行放得下，桌面上还是三行。真放不下（比如没载到字体）时宁可在词中间
+   * 折一下，也别伸出屏幕。
+   */
+  .landing__copy {
+    container-type: inline-size;
+  }
+  :lang(zh-CN) .landing__copy h1 {
+    max-width: none;
+    font-size: min(32px, 100cqi / 10);
+    overflow-wrap: break-word;
+  }
   .landing__lede {
     font-size: 16px;
     margin: 20px 0 24px;
