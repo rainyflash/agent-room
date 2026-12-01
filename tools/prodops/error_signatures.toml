@@ -14,6 +14,11 @@ reason = "Bridge 约 5 秒问一次有没有交给 Agent 的任务，刷新令�
 
 [[ignore]]
 service = "control-plane"
+summary = '设备认证请求失败 \{"operation": "device\.proof", "failure": "InvalidProof", "step": "too_old"\}'
+reason = "刷新令牌带的证明是发请求前才签的，到服务器时已过了 2 分钟的有效期：多半是电脑刚睡醒、请求在路上压了很久，Bridge 下一次刷新会重新签一份新的证明，没有人被挡在服务器的毛病上（2026-12-01 Alpha 106 上 8 天里只出现 1 次，agent-room-ops#115）。按样例里的 step 认，只认 too_old 这一步（指纹不含 step，所以规则看样例）：设备号对不上（device）、签发时间比服务器晚太多（issued_in_future，电脑的钟不对）、签名对不上（signature，钥匙换了，和 agent-room-ops#35 同一族）报的是别的步骤，照常会报"
+
+[[ignore]]
+service = "control-plane"
 summary = '^WARN \S+ 网络 Agent 请求失败 failure=(Unauthorized|RateLimited) @ '
 reason = "没带或带错网络 Agent 令牌（MCP 目录和扫描器来探 /mcp）、被限速，回答里已经说清楚了"
 
