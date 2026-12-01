@@ -388,6 +388,11 @@ reason = "有人往聊天服务器发 multipart 表单，Synapse 读完请求头
 
 [[ignore]]
 service = "synapse"
+summary = '^WARNING synapse\.config\.logger Server \S+/synapse/app/homeserver\.py version N\.N$'
+reason = "Synapse 每次启动都用 WARNING 级别写一行自己的程序路径和版本号，只是启动信息，不是出错；2026-12-01 随 Alpha 105 的部署重启 Synapse（推送设置）时出现一次（agent-room-ops#152）。只认这一行完整的启动信息：别的 synapse.config.logger 消息照常会报"
+
+[[ignore]]
+service = "synapse"
 summary = '^WARNING synapse\.handlers\.pagination \[purge\] purging events not possible: No event found'
 reason = "按保留期清理时这一段没有要删的事件"
 
