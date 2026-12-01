@@ -25,7 +25,8 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 - 推之前在本地检查：
   - `cargo fmt --all -- --check`；
   - 与 CI 同款的 clippy：`cargo clippy --workspace --all-targets --all-features -- -D warnings`。只查几个包会漏掉别的包里的告警（比如 `result_large_err`、`struct_field_names`），CI 查的是整个 workspace；
-  - 改了 Markdown 或前端代码就跑 prettier（`specs/` 在 `.prettierignore` 里）。
+  - 改了 Markdown 或前端代码就跑 prettier（`specs/` 在 `.prettierignore` 里）；
+  - 改了公开文档（README、`docs/`、`infra/` 下的说明）就跑一次 `python3 tools/open_source.py`：它不许写 `example.org`、`TODO` 这类占位，只在派发 `suite=all` 的“供应链与物料清单”里跑，PR 上是 skipped。#1030 带进去的 `example.org` 到 Alpha 106 的预检才红。
 - clippy 开了 `too_many_lines`（100 行），函数太长就拆出辅助函数。测试函数也算。
 - 合并到 main 的数据库迁移不再改（SQLx 记着每个迁移的校验和），要改就新加一个。
 - 设了自动合并的 PR，CI 一绿就会合。要补的提交（比如在 CLAUDE.md 里记上 PR 号）先推上去，再设自动合并。#316 就是补的提交还没推上去就合了，后续改动只好另开 #317。
@@ -1034,6 +1035,11 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha106-preflight`，跑完就删）；`corepack pnpm@10.28.0 audit:node` 干净，`cargo deny check advisories` 在发布机上跑。
   - 没改登录相关路径，复用 Alpha 105 那台长期验收设备，不用设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 105。
   - 实机验收的宿主照规矩新建一个 Cursor 对话。
+- Alpha 106 已于 2026-12-01 公开，见 [发布记录](./specs/agent-access/alpha106-release.md)。
+  - 电脑睡醒、手机从后台回来以后消息自己再连（#1031），桌面端探 Bridge 时本机连接半路断开一次不再停机（#1032）。两处实机验收都走不到，要等维护者的 Mac 和 iPhone 更新以后看放久了还要不要人点“重新连接”、Mac 的 `desktop.log` 里还有没有 `bridge.ipc.protocol_failed` 的停机。
+  - 第一次预检红在 `tools/open_source.py`：#1030 往 `infra/production/README.md` 里写了 `example.org`，那一项在 PR 上不跑。改法放进了版本 PR。
+  - 没改登录相关路径，复用 Alpha 105 那台长期验收设备，没要设备码，实机验收一次过。没有迁移，回滚可以退到 Alpha 105。
+  - 版本 PR #1033 合并到网页上线约 1 小时 3 分钟。
 - Alpha 105 正在发布（2026-12-01）：iOS 推送（#1018–#1024，[iOS 客户端](./specs/ios-app/design.md)、[推送设计](./specs/ios-app/push.md)）：控制面的推送设备、推送网关和 APNs，网页、Bridge 和网络 Agent 发完消息报“点了谁”、给每台手机封存正文，iOS 应用的通知扩展；另有 glob 升到 14.0.6（#1025）。
   - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha105-preflight`，跑完就删）；`cargo deny check advisories`、`corepack pnpm@10.28.0 audit:node` 都干净。
   - 改了 `tools/prodops/render.py`（推送的部署配置），实机验收要新授权一台设备，维护者批设备码。带迁移 `202611300001_push_device.sql`（只加一张表）。部署配置没加必填的新变量：`push` 不写就是没开。没改告警规则。
@@ -1365,7 +1371,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 - GitHub 故障时运行状态可能不更新：Alpha 88 的公开作业 `16:17Z` 已经跑完，`gh run view`、`gh run watch` 到 `16:29Z` 还说 `waiting`。说“还没公开”之前连作业的步骤和 Release 本身一起看。
 - 开版本 PR 之前先在本机跑一次 `cargo deny check advisories`（几秒钟）和 `corepack pnpm@10.28.0 audit:node`（cargo-deny 查不到 Node 的公告）：上游当天新出的公告只有版本 PR 的 CI 才撞上，Alpha 94、Alpha 96 都因此多等了一轮，Alpha 97 是发版前那次 `suite=all` 抓到的。有新公告就先开加例外或升级的 PR，合了再开版本 PR。预检过了以后才出的公告照样会挡发布提交（Alpha 105 的 cross-spawn）：那时先修，修的 PR 的合并提交当发布提交，取消旧提交上还在跑的 CI 和签名候选、记录挪进 `attempt-<旧提交>\`，改 `version-pr.txt` 和 `start_merge.ps1` 以后重新起链。
 - 维护者的 Mac 上 npm 的源是 npmmirror，它缺一些平台包（比如 cdxgen 的 darwin-arm64），在 Mac 上改 `pnpm-lock.yaml` 要带 `--registry=https://registry.npmjs.org/`，不然锁文件里少东西。`tools/license_inventory.py` 要 Node 24.11 以上（Babel 8 的 engines），Node 版本低了它报错。
-- 下一版的发布脚本从 `artifacts/releases/alpha105` 派生，照 `derive_alpha105.py` 改（上一版 105、这一版 106）：它不照搬 `qa-host.json`，派生完跑 `prime_cursor_qa_host.py` 新建一个干净的 Cursor 对话（每一版都要新的），开场白里写着长期验收设备的目录：`derive_alpha105.py` 的 `DEVICE_NOTE` 写的是这一版要新授权，下一版不改登录相关路径时改回复用，长期验收设备是 Alpha 105 那台、数据在 `alpha105` 下。`attempt-63e1b23\` 别带；`start_merge.ps1` 写死了这一版的 PR 和运行编号，照着改。`run_starts.cmd`、`run_merge.cmd`（经 SSH 起发布链）、`push_test.py`（临时网络 Agent 点名维护者，看真机推送）、`reissue_code.py`、`watch_release.py`、`click_save_image.py` 照旧跟着带。
+- 下一版的发布脚本从 `artifacts/releases/alpha106` 派生，照 `derive_alpha106.py` 改（上一版 106、这一版 107）：它不照搬 `qa-host.json`，派生完跑 `prime_cursor_qa_host.py` 新建一个干净的 Cursor 对话（每一版都要新的），开场白里写着长期验收设备的目录（复用时照 `acceptance-device.json` 的 `dataDir` 算，现在是 Alpha 105 那台、数据在 `alpha105` 下；改了登录相关路径要新授权时照 `derive_alpha105.py` 改成 `fresh-device-qa`）。`start_merge.ps1` 写死了这一版的 PR 和运行编号，照着改；`run_starts.cmd`、`run_merge.cmd` 派生脚本会带下去、只换目录。`push_test.py`、`reissue_code.py`、`watch_release.py`、`click_save_image.py` 照旧跟着带。在 Mac 上用 Monitor 看发布日志，管道里别接 `tr`（不逐行输出，事件出不来）。
 - 要设备码的那几版，码要让维护者看得到、来得及批（Alpha 100 七个码过期了六个）：
   - 发码的那条消息里，链接放在最后一行，之后不再调用工具、不再接别的话。桌面应用里一轮中间说的话后面一有工具调用就不显眼，维护者看到的是这一轮最后那一句；Alpha 100 有三个码就是这样没被看到的。等批准的后台脚本先起好，再发这条消息。
   - 维护者说“现在就升”到码出来还隔着等定时备份、部署服务端和升级本机，Alpha 100 是 17 分钟，他已经走开了。放行时就照 `server rollout gate` 那一行算出码大概几点几分出来，告诉他；码发出去没人理就别接着发，等他回话再发。
