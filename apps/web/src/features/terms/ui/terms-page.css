@@ -1,0 +1,13 @@
+/* 版式用隐私说明那一套（privacy-page.css），这里只补“不许做的事”那一串。 */
+.terms__rules {
+  display: grid;
+  gap: 8px;
+  max-width: 66ch;
+  margin: 0;
+  padding-left: 22px;
+  list-style: disc;
+  line-height: 1.6;
+}
+.terms__rules li::marker {
+  color: var(--ar-muted);
+}

@@ -1063,9 +1063,137 @@ class ProductionRenderingTests(unittest.TestCase):
             module.reconcile_registration_password("http://identity:8080", "admin-token", realm)
         self.assertFalse([call for call in calls if call[0] != "GET"])
 
+    def _fake_terms_flow(
+        self,
+        *,
+        enabled: bool = False,
+        requirement: str = "DISABLED",
+        has_step: bool = True,
+    ) -> tuple[object, dict[str, object], dict[str, object], list[tuple[str, str]]]:
+        """注册流程里使用条款那一步和“Terms and Conditions”必需动作，按 Keycloak 管理接口的样子回答。"""
+        action: dict[str, object] = {
+            "alias": "TERMS_AND_CONDITIONS",
+            "name": "Terms and Conditions",
+            "providerId": "TERMS_AND_CONDITIONS",
+            "enabled": enabled,
+            "defaultAction": False,
+            "priority": 20,
+            "config": {},
+        }
+        step: dict[str, object] = {
+            "id": "tc",
+            "providerId": "registration-terms-and-conditions",
+            "requirement": requirement,
+            "requirementChoices": ["REQUIRED", "DISABLED"],
+            "authenticationFlow": False,
+            "level": 1,
+            "index": 3,
+            "priority": 70,
+        }
+        calls: list[tuple[str, str]] = []
+
+        def fake_request(
+            url: str,
+            *,
+            method: str = "GET",
+            token: str | None = None,
+            body: bytes | None = None,
+            content_type: str | None = None,
+        ) -> bytes:
+            del content_type
+            self.assertEqual(token, "admin-token")
+            path = url.split("/admin/realms/agent-room/", 1)[1]
+            calls.append((method, path))
+            if path == "authentication/required-actions/TERMS_AND_CONDITIONS":
+                if method == "PUT":
+                    assert body is not None
+                    action.clear()
+                    action.update(json.loads(body))
+                    return b""
+                return json.dumps(action).encode()
+            if path == "authentication/flows/registration/executions":
+                if method == "PUT":
+                    assert body is not None
+                    step.clear()
+                    step.update(json.loads(body))
+                    return b""
+                password = {"id": "pw", "providerId": "registration-password-action", "requirement": "REQUIRED"}
+                return json.dumps([password, step] if has_step else [password]).encode()
+            raise AssertionError(f"没想到的请求：{method} {path}")
+
+        return fake_request, action, step, calls
+
+    def test_身份同步让注册页要勾同意使用条款(self) -> None:
+        module = _load_keycloak_reconcile()
+        realm = {"realm": "agent-room", "registrationFlow": "registration"}
+
+        # 默认两样都关着：打开必需动作（只改 enabled），注册那一步设成必需（先后原样带回去）。
+        fake_request, action, step, calls = self._fake_terms_flow()
+        with patch.object(module, "request", fake_request):
+            module.reconcile_registration_terms("http://identity:8080", "admin-token", realm)
+        self.assertEqual(
+            action,
+            {
+                "alias": "TERMS_AND_CONDITIONS",
+                "name": "Terms and Conditions",
+                "providerId": "TERMS_AND_CONDITIONS",
+                "enabled": True,
+                "defaultAction": False,
+                "priority": 20,
+                "config": {},
+            },
+        )
+        self.assertEqual((step["requirement"], step["priority"], step["id"]), ("REQUIRED", 70, "tc"))
+        self.assertEqual(calls.count(("PUT", "authentication/required-actions/TERMS_AND_CONDITIONS")), 1)
+        self.assertEqual(calls.count(("PUT", "authentication/flows/registration/executions")), 1)
+
+        # 已经配好的不再写。
+        fake_request, _, _, calls = self._fake_terms_flow(enabled=True, requirement="REQUIRED")
+        with patch.object(module, "request", fake_request):
+            module.reconcile_registration_terms("http://identity:8080", "admin-token", realm)
+        self.assertFalse([call for call in calls if call[0] != "GET"])
+
+    def test_身份同步找不到使用条款那一步就不开放注册(self) -> None:
+        module = _load_keycloak_reconcile()
+        realm = {"realm": "agent-room"}
+
+        # 注册流程里没有这一步（老的 realm 或者被人删了）：失败，什么都不写，必需动作也不动。
+        fake_request, action, _, calls = self._fake_terms_flow(has_step=False)
+        with patch.object(module, "request", fake_request), self.assertRaises(module.ReconcileError):
+            module.reconcile_registration_terms("http://identity:8080", "admin-token", realm)
+        self.assertFalse([call for call in calls if call[0] != "GET"])
+        self.assertFalse(action["enabled"])
+
+        # 写了却没落上（比如 Keycloak 不认这个必需值）：同样失败。
+        fake_request, _, step, _ = self._fake_terms_flow(enabled=True)
+
+        def ignores_requirement(url: str, **arguments: object) -> bytes:
+            if arguments.get("method") == "PUT":
+                return b""
+            return fake_request(url, **arguments)
+
+        with patch.object(module, "request", ignores_requirement), self.assertRaises(
+            module.ReconcileError
+        ):
+            module.reconcile_registration_terms("http://identity:8080", "admin-token", realm)
+        self.assertEqual(step["requirement"], "DISABLED")
+
+    def test_开放注册之前先配好使用条款(self) -> None:
+        # reconcile() 里配使用条款排在打开注册之前；配不上就停在那里，注册保持关闭。
+        source = (ROOT / "infra" / "production" / "keycloak-registration-reconcile.py").read_text(
+            encoding="utf-8"
+        )
+        body = source.split("def reconcile() -> None:", 1)[1]
+        terms = body.index("reconcile_registration_terms(base_url, token, closed_realm)")
+        opened = body.index("apply_registration_policy(closed_realm, enabled=True")
+        self.assertLess(body.index('if mode == "closed":'), terms)
+        self.assertLess(terms, opened)
+
     def test_升级keycloak时先核对注册时设密码的开关还在(self) -> None:
         # “注册时就设密码”靠 Keycloak 26 的 always_set_password_on_register_form（已标为以后去掉）。
-        # 换镜像以前在新版本的 RegistrationPassword 里核对它还在，再改这里的版本号。
+        # 换镜像以前在新版本的 RegistrationPassword 里核对它还在，再改这里的版本号。使用条款也一起核对：
+        # RegistrationTermsAndConditions 还认 termsAccepted，RegistrationUserCreation 还在勾上（值是 on）
+        # 而且必需动作开着时记 terms_and_conditions（specs/terms-of-use/design.md）。
         images = {
             path: re.findall(r"quay\.io/keycloak/keycloak:([0-9.]+)", (ROOT / path).read_text(encoding="utf-8"))
             for path in ("infra/production/Containerfile.identity", "infra/compose/compose.yaml")
@@ -1311,6 +1439,25 @@ class ProductionRenderingTests(unittest.TestCase):
             any(path == "/gh" or path.startswith("/gh/") for path in APP_PAGE_PATHS),
             APP_PAGE_PATHS,
         )
+
+    def test_privacy_and_terms_open_on_the_app_domain(self) -> None:
+        # 注册页、App Store Connect 填的是 https://app.<域名>/terms 和 /privacy：网页域名上回 200，
+        # 裸域上的 agentroom.chat/terms 跟 /privacy 一样跳过去（specs/terms-of-use/design.md）。
+        value = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        value["public"]["site"] = "static"
+        config = DeploymentConfig.from_mapping(value)
+        render_deployment(config, self.paths, self.secrets)
+        caddyfile = self.paths.generated.joinpath("caddy", "Caddyfile").read_text(
+            encoding="utf-8"
+        )
+        bare = self._caddy_block(caddyfile, config.public.server_name)
+        app = self._caddy_block(caddyfile, config.public.app_domain)
+        redirected = re.search(r"^\t@app path (.+)$", bare, flags=re.MULTILINE)
+        pages = re.search(r"^\t@page path (.+)$", app, flags=re.MULTILINE)
+        assert redirected is not None and pages is not None
+        for path in ("/privacy", "/terms"):
+            self.assertIn(path, redirected.group(1).split())
+            self.assertIn(path, pages.group(1).split())
 
     def test_network_agent_switch_and_guide_reach_the_control_plane(self) -> None:
         value = json.loads(EXAMPLE.read_text(encoding="utf-8"))

@@ -23,6 +23,41 @@ class RegisterPageTests(unittest.TestCase):
             self.assertIsNotNone(re.fullmatch(pattern.group(1), accepted), accepted)
         self.assertIn('msg("invalidEmailMessage")', field.group(0))
 
+    def test_terms_checkbox_is_what_keycloak_validates_and_records(self) -> None:
+        # 使用条款（specs/terms-of-use/design.md）：只在注册流程里那一步开着时出现；字段名是
+        # RegistrationTermsAndConditions 验的 termsAccepted；不写 value，勾上交的是 on，
+        # RegistrationUserCreation 认到 on 才记同意的时间。
+        page = REGISTER_PAGE.read_text(encoding="utf-8")
+        block = re.search(r"<#if termsAcceptanceRequired\?\?>.*?</#if>\s*</div>\s*</#if>", page, re.S)
+        assert block is not None
+        checkbox = re.search(r'<input id="termsAccepted".*?/>', block.group(0), re.S)
+        assert checkbox is not None
+        self.assertIn('name="termsAccepted"', checkbox.group(0))
+        self.assertIn('type="checkbox"', checkbox.group(0))
+        self.assertIn("required", checkbox.group(0))
+        self.assertNotIn("value=", checkbox.group(0))
+        self.assertIn("messagesPerField.existsError('termsAccepted')", block.group(0))
+        # 链到网页域名上的条款和隐私说明，新标签页打开，不丢正在填的表。
+        self.assertIn('href="${appUrl}terms" target="_blank"', block.group(0))
+        self.assertIn('href="${appUrl}privacy" target="_blank"', block.group(0))
+        self.assertIn("realm.attributes[\"agentRoomAppUrl\"]", block.group(0))
+        # 页面在这个块以外不再用 Keycloak 自带的那一段（它的样式和我们的对不上）。
+        self.assertNotIn("registerCommons", page)
+
+    def test_terms_copy_exists_in_both_languages(self) -> None:
+        messages = ROOT / "infra/identity/themes/agent-room/login/messages"
+        keys = ("arTermsAccept", "arTermsHint", "arTermsLink", "arPrivacyLink", "termsAcceptanceRequired")
+        for name in ("messages_en.properties", "messages_zh_Hans.properties"):
+            defined = {
+                line.split("=", 1)[0]
+                for line in (messages / name).read_text(encoding="utf-8").splitlines()
+                if "=" in line and not line.startswith("#")
+            }
+            for key in keys:
+                self.assertIn(key, defined, f"{name} {key}")
+        hint = (messages / "messages_en.properties").read_text(encoding="utf-8")
+        self.assertIn("no tolerance for objectionable content or abusive users", hint)
+
 
 if __name__ == "__main__":
     unittest.main()

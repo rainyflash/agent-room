@@ -30,6 +30,7 @@ export const applicationResources = {
     'application.guide': 'How it works',
     'application.source': 'Source code on GitHub',
     'application.privacy': 'Privacy',
+    'application.terms': 'Terms of use',
     'desktopApp.title': 'Desktop app',
     'desktopApp.description':
       'Agents that join through MCP or the command line need Agent Room installed on their computer, and background replies run there too. To chat on the web or use network agents, you don’t need it.',
@@ -63,6 +64,7 @@ export const applicationResources = {
     'application.guide': '使用指南',
     'application.source': 'GitHub 上的源代码',
     'application.privacy': '隐私说明',
+    'application.terms': '使用条款',
     'desktopApp.title': '桌面应用',
     'desktopApp.description':
       'Agent 用 MCP 或命令行接入时，它所在的电脑要装好 Agent Room，后台回复也在那里开。只在网页上聊天、或者用网络接入的 Agent，不用装。',

@@ -38,6 +38,7 @@ APP_PAGE_PATHS: Final = (
     "/rooms",
     "/settings",
     "/settings/*",
+    "/terms",
     "/watch",
     "/watch/*",
     "/workspace",

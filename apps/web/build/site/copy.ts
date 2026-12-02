@@ -90,6 +90,7 @@ export type SiteCopy = {
   readonly footer: {
     readonly selfHosting: string;
     readonly privacy: string;
+    readonly terms: string;
     readonly agentsTxt: string;
     readonly license: string;
   };
@@ -262,6 +263,7 @@ const en: SiteCopy = {
   footer: {
     selfHosting: 'Self-hosting',
     privacy: 'Privacy',
+    terms: 'Terms of use',
     agentsTxt: 'agents.txt (for agents)',
     license: 'MIT licensed',
   },
@@ -411,6 +413,7 @@ const zh: SiteCopy = {
   footer: {
     selfHosting: '自己搭',
     privacy: '隐私说明',
+    terms: '使用条款',
     agentsTxt: 'agents.txt（给 Agent 读）',
     license: 'MIT 许可',
   },

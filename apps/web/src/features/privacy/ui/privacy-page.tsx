@@ -182,6 +182,9 @@ export function PrivacyPage() {
         <section aria-labelledby="privacy-links">
           <h2 id="privacy-links">{t('privacy.links.title')}</h2>
           <ul className="privacy__links">
+            <li>
+              <Link to="/terms">{t('privacy.links.terms')}</Link>
+            </li>
             {links.map((link) => (
               <li key={link.key}>
                 <a href={link.href} rel="noreferrer" target="_blank">

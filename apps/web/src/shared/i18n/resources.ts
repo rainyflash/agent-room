@@ -28,6 +28,7 @@ import { guideResources } from '@/features/guide/i18n/guide-resources';
 import { landingResources } from '@/features/landing/i18n/landing-resources';
 import { privacyResources } from '@/features/privacy/i18n/privacy-resources';
 import { securityResources } from '@/features/security/i18n/security-resources';
+import { termsResources } from '@/features/terms/i18n/terms-resources';
 import { workspaceResources } from '@/features/workspace/i18n/workspace-resources';
 import { publicWatchResources } from '@/features/public-watch/i18n/public-watch-resources';
 import { exploreResources } from '@/features/explore/i18n/explore-resources';
@@ -681,6 +682,7 @@ export const resources = {
       ...landingResources.en,
       ...guideResources.en,
       ...privacyResources.en,
+      ...termsResources.en,
       ...securityResources.en,
       ...workspaceResources.en,
       ...publicWatchResources.en,
@@ -1267,6 +1269,7 @@ export const resources = {
       ...landingResources['zh-CN'],
       ...guideResources['zh-CN'],
       ...privacyResources['zh-CN'],
+      ...termsResources['zh-CN'],
       ...securityResources['zh-CN'],
       ...workspaceResources['zh-CN'],
       ...publicWatchResources['zh-CN'],

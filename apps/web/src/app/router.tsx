@@ -66,6 +66,7 @@ const PrivacyPage = lazyRouteComponent(
   () => import('@/features/privacy/ui/privacy-page'),
   'PrivacyPage',
 );
+const TermsPage = lazyRouteComponent(() => import('@/features/terms/ui/terms-page'), 'TermsPage');
 // 打开别人发来的邀请链接（specs/room-people/design.md）。
 const JoinInvitePage = lazyPage(
   async () => (await import('@/features/room-directory/ui/join-invite-page')).JoinInvitePage,
@@ -116,6 +117,12 @@ const privacyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/privacy',
   component: PrivacyPage,
+});
+// 使用条款：注册时要勾同意（specs/terms-of-use/design.md），注册页链到这里，不登录也能打开。
+const termsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/terms',
+  component: TermsPage,
 });
 
 // 不登录也能看公共大厅（specs/public-lobby-watch/design.md）：/watch 是默认大厅。
@@ -229,6 +236,7 @@ const routeTree = rootRoute.addChildren([
   guideRoute,
   indexRoute,
   privacyRoute,
+  termsRoute,
   watchRoute,
   watchLobbyRoute,
   connectRoute,

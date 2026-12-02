@@ -45,6 +45,12 @@ APP_URL_ATTRIBUTE: Final = "agentRoomAppUrl"
 REGISTRATION_PASSWORD_PROVIDER: Final = "registration-password-action"
 ALWAYS_SET_PASSWORD_ON_REGISTER_FORM: Final = "always_set_password_on_register_form"
 REGISTRATION_PASSWORD_CONFIG_ALIAS: Final = "agent-room-password-on-register-form"
+# 注册时要勾同意使用条款（specs/terms-of-use/design.md，App Store 审核规则 1.2）。注册流程里自带一步
+# “Terms and conditions”，默认关着：设成必需以后注册页才有勾选框（模板里的 termsAcceptanceRequired），
+# 没勾的由服务器拒收。必需动作“Terms and Conditions”也要开着，注册那一步才把同意的时间记在用户属性
+# terms_and_conditions 上。它只是开着，不设成默认动作，也不加给已有的用户：已有的用户下次登录不会被拦下来。
+REGISTRATION_TERMS_PROVIDER: Final = "registration-terms-and-conditions"
+TERMS_REQUIRED_ACTION: Final = "TERMS_AND_CONDITIONS"
 
 
 class ReconcileError(RuntimeError):
@@ -525,6 +531,72 @@ def reconcile_registration_password(base_url: str, token: str, realm: dict[str, 
         raise ReconcileError("Keycloak 注册流程里密码那一步没配上开关。")
 
 
+def registration_terms_execution(executions: object) -> dict[str, object]:
+    """注册流程里同意使用条款的那一步：只能有一个。"""
+    matches = (
+        [
+            execution
+            for execution in executions
+            if isinstance(execution, dict)
+            and execution.get("providerId") == REGISTRATION_TERMS_PROVIDER
+        ]
+        if isinstance(executions, list)
+        else []
+    )
+    if len(matches) != 1:
+        raise ReconcileError("Keycloak 注册流程里找不到唯一的使用条款那一步，注册保持关闭。")
+    execution = matches[0]
+    if not isinstance(execution.get("id"), str) or not execution["id"]:
+        raise ReconcileError("Keycloak 注册流程里使用条款那一步缺少 ID。")
+    return execution
+
+
+def terms_required_action(base_url: str, token: str) -> dict[str, object]:
+    action = load_admin_json(
+        base_url, token, "使用条款必需动作", "authentication", "required-actions", TERMS_REQUIRED_ACTION
+    )
+    if not isinstance(action, dict) or action.get("alias") != TERMS_REQUIRED_ACTION:
+        raise ReconcileError("Keycloak 没有“Terms and Conditions”必需动作，注册保持关闭。")
+    return action
+
+
+def reconcile_registration_terms(base_url: str, token: str, realm: dict[str, object]) -> None:
+    """注册页要勾同意使用条款，服务器验；同意的时间记在用户上。写完再读一遍，没落上就不开放注册。"""
+    flow = realm.get("registrationFlow")
+    flow = flow if isinstance(flow, str) and flow else "registration"
+    executions = ("authentication", "flows", flow, "executions")
+    # 两样都先读到再写：缺一样就什么都不动。
+    action = terms_required_action(base_url, token)
+    execution = registration_terms_execution(
+        load_admin_json(base_url, token, "注册流程", *executions)
+    )
+    if action.get("enabled") is not True:
+        # 管理接口照整份写回（名字、默认动作、先后、配置），所以拿读到的那份只改 enabled。
+        request(
+            realm_admin_url(base_url, "authentication", "required-actions", TERMS_REQUIRED_ACTION),
+            method="PUT",
+            token=token,
+            body=json.dumps({**action, "enabled": True}, ensure_ascii=False).encode("utf-8"),
+            content_type="application/json",
+        )
+    if execution.get("requirement") != "REQUIRED":
+        # 同上：管理接口拿回答里的 priority 覆盖这一步的先后，所以原样带回去，只改 requirement。
+        request(
+            realm_admin_url(base_url, *executions),
+            method="PUT",
+            token=token,
+            body=json.dumps({**execution, "requirement": "REQUIRED"}, ensure_ascii=False).encode(
+                "utf-8"
+            ),
+            content_type="application/json",
+        )
+    if terms_required_action(base_url, token).get("enabled") is not True:
+        raise ReconcileError("Keycloak 的“Terms and Conditions”必需动作没打开。")
+    saved = registration_terms_execution(load_admin_json(base_url, token, "注册流程", *executions))
+    if saved.get("requirement") != "REQUIRED":
+        raise ReconcileError("Keycloak 注册流程里使用条款那一步没设成必需。")
+
+
 def update_realm(base_url: str, token: str, realm: dict[str, object]) -> None:
     request(
         f"{base_url}/admin/realms/{quote(REALM, safe='')}",
@@ -647,6 +719,8 @@ def reconcile() -> None:
     verify_smtp_transport(smtp)
     # 注册关着时用不到它，只在开放前配上；Keycloak 不认了就停在这里，注册保持关闭。
     reconcile_registration_password(base_url, token, closed_realm)
+    # 使用条款也一样：注册页上没有勾选框就不开放注册。
+    reconcile_registration_terms(base_url, token, closed_realm)
     open_realm = apply_registration_policy(closed_realm, enabled=True, smtp=smtp)
     update_realm(base_url, token, open_realm)
     print("Keycloak 邮箱验证注册已开放。")

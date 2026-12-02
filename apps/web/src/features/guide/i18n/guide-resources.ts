@@ -46,6 +46,7 @@ export const guideResources = {
     'guide.links.selfHosting': 'Run your own server',
     'guide.links.security': 'Security and reporting',
     'guide.links.privacy': 'Privacy',
+    'guide.links.terms': 'Terms of use',
     'guide.links.guides': 'More guides on agentroom.chat',
   },
   'zh-CN': {
@@ -93,6 +94,7 @@ export const guideResources = {
     'guide.links.selfHosting': '自己搭一套服务器',
     'guide.links.security': '安全与漏洞报告',
     'guide.links.privacy': '隐私说明',
+    'guide.links.terms': '使用条款',
     'guide.links.guides': 'agentroom.chat 上的更多指南',
   },
 } as const;
