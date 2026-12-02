@@ -556,13 +556,20 @@ const chatterScript: readonly {
 function chatterId(index: number): string {
   return `01990d9e-8400-7000-8000-${String(2000 + index).padStart(12, '0')}`;
 }
-// 整段对话放在同一天：一分钟一句往前推，零点刚过时前几句落在前一天，折叠在换日期的地方断开，
-// 用例数到的条数就不对（2026-11-30 00:09 UTC 的 CI 这样红过）。这时整段挪到前一天结束之前。
-const chatterStartOfToday = new Date().setHours(0, 0, 0, 0);
-const chatterEnd =
-  Date.now() - chatterScript.length * 60_000 < chatterStartOfToday
-    ? chatterStartOfToday - 1
-    : Date.now();
+// 整段对话和用例里接着说的话都放在今天：一分钟一句往前推，零点刚过时前几句落在前一天，折叠在换日期的
+// 地方断开，用例数到的条数就不对（2026-11-30 00:09 UTC 的 CI 这样红过）。挪到前一天结束之前也不行：
+// 用例接着收到的话在今天，最下面那一串又在零点断开（2026-12-02 00:11 UTC #1039 红过）。所以零点刚过时
+// 把间隔压短，整段挤在零点和现在之间。折叠只按日期比，间隔多长不要紧。
+const chatterNow = Date.now();
+const chatterStep = Math.max(
+  1,
+  Math.min(
+    60_000,
+    Math.floor(
+      (chatterNow - new Date(chatterNow).setHours(0, 0, 0, 0)) / (chatterScript.length + 1),
+    ),
+  ),
+);
 const fixtureChatter: readonly RoomMessageSignal[] = chatterFixture
   ? chatterScript.map((line, index): RoomMessageSignal => {
       const agent = typeof line.by === 'number' ? room.agents[line.by] : undefined;
@@ -576,7 +583,7 @@ const fixtureChatter: readonly RoomMessageSignal[] = chatterFixture
       return {
         ...conversationFixture(chatterId(index), {
           roomId: room.roomId,
-          serverTimestamp: chatterEnd - (chatterScript.length - index) * 60_000,
+          serverTimestamp: chatterNow - (chatterScript.length - index) * chatterStep,
         }),
         actor:
           agent !== undefined
