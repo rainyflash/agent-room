@@ -44,7 +44,7 @@ xcodebuild -project AgentRoom.xcodeproj -scheme AgentRoom -configuration Release
 xcodebuild -exportArchive -archivePath build/AgentRoom.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export -allowProvisioningUpdates
 ```
 
-`ExportOptions.plist` 不入库，写上 `method` 为 `app-store-connect`、`destination` 为 `upload`、`teamID` 为 `BU45348SS5`、`signingStyle` 为 `automatic`。签名报 “login details were rejected” 而 Xcode 的 Apple 账户里团队是空的，是账户的登录过期了：在 Xcode → Settings → Apple Accounts 里退出再登录一次。上传偶尔卡着不动，停掉重传就好。
+`ExportOptions.plist` 不入库，写上 `method` 为 `app-store-connect`、`destination` 为 `upload`、`teamID` 为 `BU45348SS5`、`signingStyle` 为 `automatic`。签名报 “login details were rejected” 而 Xcode 的 Apple 账户里团队是空的，是账户的登录过期了：在 Xcode → Settings → Apple Accounts 里退出再登录一次。上传偶尔卡着不动，停掉重传就好。新加了能力（比如 Associated Domains）时，导出带着 `-allowProvisioningUpdates` 会自己在 App ID 上打开它、新建描述文件，不用先去 Apple Developer 里点（0.1.0 (2) 就是这样）。
 
 内测的人要先是 App Store Connect 里的用户、接受了邀请，才加得进内部群组；加进去以后还要在手机上接受 TestFlight 的邀请（邮件里的链接，或在 TestFlight 里输兑换码），才看得到应用。
 
