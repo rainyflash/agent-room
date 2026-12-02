@@ -1031,6 +1031,10 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 
 ### 版本与其他
 
+- Alpha 108 正在发布（2026-12-02）：加使用条款页，注册时要勾同意（#1046）；公共空间的举报给平台治理的人一个队列，能结案，没结的每小时进错误汇总（#1047）。这是 App Store 上架准备的第 5、6 步（[上架准备](./specs/ios-app/app-store.md)），维护者答应了公开大厅和公开房间里的举报 24 小时内处理。
+  - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha108-preflight`，跑完就删），分支上带着 #1047 的提交；`merge_then_release.py` 先合 #1047、再合版本 PR。`corepack pnpm@10.28.0 audit:node` 干净，`cargo deny check advisories` 在发布机上跑。
+  - 改了登录主题、身份同步和 `render.py`，实机验收要新授权一台设备，维护者批设备码。没有迁移，部署配置没加新变量；加了告警 `AgentRoomPublicReportOpen`，发完要跑 `telemetry-apply`。回滚可以退到 Alpha 107。
+  - 实机验收的宿主照规矩新建一个 Cursor 对话。
 - Alpha 107 正在发布（2026-12-01）：对话里每一句能举报、能屏蔽发它的人（#1036），服务器回 `apple-app-site-association`、iOS 应用认通用链接（#1037），这是 App Store 上架准备的第 2、3 步（[上架准备](./specs/ios-app/app-store.md)）；另有 minimatch、tar、terser 升级消掉当天新出的 Node 公告（#1039）和错误汇总的一条噪音规则（#1038）。
   - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha107-preflight`，跑完就删）。#1039 是开版本 PR 前本机 `audit:node` 撞上的，版本 PR 的分支上带着它那个提交，`merge_then_release.py` 先合 #1039、再合版本 PR；`cargo deny check advisories` 在发布机上跑，干净。
   - 改了 `tools/prodops/render.py`，实机验收要新授权一台设备，维护者批设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 106。
