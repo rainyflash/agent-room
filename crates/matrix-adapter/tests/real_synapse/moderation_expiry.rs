@@ -23,7 +23,7 @@ use agent_room_application::{
         ModerationIdentifierFactory, ModerationMemberGateway, ModerationMemberRefusal,
         ModerationMuteLedger, ModerationMuteLock, ModerationMuteStanding, ModerationReportPolicy,
         ModerationReportSubmissionOutcome, ModerationRepository, ModerationRoomContext,
-        ModerationSubRoomStanding, PortFuture,
+        ModerationSubRoomStanding, PortFuture, PublicModerationCase,
     },
 };
 use agent_room_domain::{
@@ -394,6 +394,21 @@ impl ModerationRepository for MemoryLedger {
         &self,
         _room_catalog_id: RoomCatalogId,
     ) -> PortFuture<'_, RepositoryResult<Vec<ModerationCase>>> {
+        unused()
+    }
+
+    fn list_open_public_cases(
+        &self,
+        _limit: u16,
+    ) -> PortFuture<'_, RepositoryResult<Vec<PublicModerationCase>>> {
+        unused()
+    }
+
+    fn close_case<'a>(
+        &'a self,
+        _case: &'a ModerationCase,
+        _audit: &'a ModerationAuditEvent,
+    ) -> PortFuture<'a, RepositoryResult<Option<ModerationCase>>> {
         unused()
     }
 

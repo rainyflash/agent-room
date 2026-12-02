@@ -4,8 +4,8 @@ use agent_room_domain::{
     ids::{AuditEventId, ModerationActionId, PrincipalId, RoomCatalogId},
     moderation::{
         ModerationAction, ModerationActionKind, ModerationActionStatus, ModerationAuditEvent,
-        ModerationAuditOutcome, ModerationCase, ModerationRole, ModerationTarget,
-        ModerationTargetKind,
+        ModerationAuditOutcome, ModerationCase, ModerationCaseOutcome, ModerationRole,
+        ModerationTarget, ModerationTargetKind,
     },
     rooms::RoomCatalogKind,
 };
@@ -19,18 +19,20 @@ use crate::{
         ModerationEffectGateway, ModerationEffectTarget, ModerationExpiryRepository,
         ModerationIdentifierFactory, ModerationMemberGateway, ModerationMemberRefusal,
         ModerationMuteLedger, ModerationReportPolicy, ModerationReportSubmissionOutcome,
-        ModerationRepository, ModerationRoomContext, PortFuture,
+        ModerationRepository, ModerationRoomContext, PortFuture, PublicModerationCase,
     },
 };
 
 use super::{
-    ApplyModerationAction, InspectModerationCapabilities, ListModerationAudit,
-    ListMyModerationCases, ListRoomModeration, ListRoomModerationCases, ModerationCapabilities,
-    ModerationFailure, ModerationFailureKind, ModerationResult, ReverseModerationAction,
-    SubmitModerationReport,
+    ApplyModerationAction, CloseModerationCase, InspectModerationCapabilities, ListModerationAudit,
+    ListMyModerationCases, ListPublicModerationCases, ListRoomModeration, ListRoomModerationCases,
+    ModerationCapabilities, ModerationFailure, ModerationFailureKind, ModerationResult,
+    ReverseModerationAction, SubmitModerationReport,
 };
 
 const MAXIMUM_AUDIT_PAGE: u16 = 200;
+/// 平台的举报队列一次最多给这么多条，最早的在前；处理掉前面的，后面的就上来了。
+const MAXIMUM_PUBLIC_CASES: u16 = 200;
 
 pub trait ModerationUseCases: Send + Sync {
     fn inspect_capabilities(
@@ -52,6 +54,17 @@ pub trait ModerationUseCases: Send + Sync {
         &self,
         request: ListRoomModerationCases,
     ) -> PortFuture<'_, ModerationResult<Vec<ModerationCase>>>;
+
+    /// 不是平台治理的人回 `None`（网页凭这个决定显不显示“举报”这一栏，不当作错误）。
+    fn list_public_cases(
+        &self,
+        request: ListPublicModerationCases,
+    ) -> PortFuture<'_, ModerationResult<Option<Vec<PublicModerationCase>>>>;
+
+    fn close_case(
+        &self,
+        request: CloseModerationCase,
+    ) -> PortFuture<'_, ModerationResult<ModerationCase>>;
 
     fn apply_action(
         &self,
@@ -224,6 +237,83 @@ impl ModerationService {
             .list_room_cases(request.room_catalog_id)
             .await
             .map_err(|error| repository_failure(OPERATION, &error))
+    }
+
+    async fn list_public_cases_internal(
+        &self,
+        request: ListPublicModerationCases,
+    ) -> ModerationResult<Option<Vec<PublicModerationCase>>> {
+        const OPERATION: &str = "moderation.list_public_cases";
+        require_active_actor(&request.actor, self.clock.now(), OPERATION)?;
+        let role = self
+            .authority
+            .platform_role(request.actor.principal_id)
+            .await
+            .map_err(|error| repository_failure(OPERATION, &error))?;
+        if role != ModerationRole::PlatformModerator {
+            return Ok(None);
+        }
+        self.repository
+            .list_open_public_cases(MAXIMUM_PUBLIC_CASES)
+            .await
+            .map(Some)
+            .map_err(|error| repository_failure(OPERATION, &error))
+    }
+
+    async fn close_case_internal(
+        &self,
+        request: CloseModerationCase,
+    ) -> ModerationResult<ModerationCase> {
+        const OPERATION: &str = "moderation.close_case";
+        let now = self.clock.now();
+        require_active_actor(&request.actor, now, OPERATION)?;
+        let mut case = self
+            .repository
+            .find_case(request.case_id)
+            .await
+            .map_err(|error| repository_failure(OPERATION, &error))?
+            .ok_or_else(|| failure(OPERATION, ModerationFailureKind::NotFound))?;
+        // 平台治理的人哪条都能结；房间的管理者只结自己房间里的。没记房间的举报只有平台能结。
+        let platform = self
+            .authority
+            .platform_role(request.actor.principal_id)
+            .await
+            .map_err(|error| repository_failure(OPERATION, &error))?;
+        if platform != ModerationRole::PlatformModerator {
+            let room = case
+                .evidence()
+                .room_catalog_id()
+                .ok_or_else(|| failure(OPERATION, ModerationFailureKind::Forbidden))?;
+            self.require_room_moderator(&request.actor, room, OPERATION)
+                .await?;
+        }
+        let changed = case
+            .close(request.outcome, now)
+            .map_err(|_| failure(OPERATION, ModerationFailureKind::InvalidRequest))?;
+        if !changed {
+            return Ok(case);
+        }
+        let action = match request.outcome {
+            ModerationCaseOutcome::Resolved => "moderation.report.resolved",
+            ModerationCaseOutcome::Dismissed => "moderation.report.dismissed",
+        };
+        let audit = audit_event(
+            self.identifiers.moderation_audit_event_id(),
+            self.identifiers.moderation_audit_event_id(),
+            &request.actor,
+            action,
+            case.target().clone(),
+            ModerationAuditOutcome::Allowed,
+            Some(case.reason()),
+            case.evidence().room_catalog_id(),
+            now,
+            OPERATION,
+        )?;
+        self.repository
+            .close_case(&case, &audit)
+            .await
+            .map_err(|error| repository_failure(OPERATION, &error))?
+            .ok_or_else(|| failure(OPERATION, ModerationFailureKind::NotFound))
     }
 
     async fn apply_action_internal(
@@ -798,6 +888,20 @@ impl ModerationUseCases for ModerationService {
         request: ListRoomModerationCases,
     ) -> PortFuture<'_, ModerationResult<Vec<ModerationCase>>> {
         Box::pin(self.list_room_cases_internal(request))
+    }
+
+    fn list_public_cases(
+        &self,
+        request: ListPublicModerationCases,
+    ) -> PortFuture<'_, ModerationResult<Option<Vec<PublicModerationCase>>>> {
+        Box::pin(self.list_public_cases_internal(request))
+    }
+
+    fn close_case(
+        &self,
+        request: CloseModerationCase,
+    ) -> PortFuture<'_, ModerationResult<ModerationCase>> {
+        Box::pin(self.close_case_internal(request))
     }
 
     fn apply_action(

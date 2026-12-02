@@ -202,6 +202,19 @@ groups:
           impact: 用完以后进过加密房间的网络 Agent 打不开客户端，收发消息一律 503，别的请求也开始失败
           diagnostic: 看控制面日志里“Matrix 客户端的依赖不可用”的 cause，和 /proc/<pid>/fd 里什么占得最多
           runbook_url: https://github.com/rainyflash/agent-room/blob/main/docs/operations/observability.md#agentroomcontrolplaneopenfileshigh
+      # 运营方答应 App Store 审核：公开大厅和公开房间里的举报 24 小时内处理。有一条开着 15 分钟就响，
+      # 每小时的错误汇总开成 issue；处理完（网页“设置 → 举报”里结掉）自己就不响了。
+      - alert: AgentRoomPublicReportOpen
+        expr: agent_room_operational_value{metric="public_reports_open"} > 0
+        for: 15m
+        labels:
+          severity: warning
+          service: agent-room
+        annotations:
+          summary: 公开大厅或公开房间里有举报还没处理
+          impact: 答应过 24 小时内处理公共空间里的举报（App Store 审核规则 1.2），超时就违约
+          diagnostic: 用平台治理的账号打开网页“设置 → 举报”，看最早那条等了多久（public_reports_oldest_open_seconds）
+          runbook_url: https://github.com/rainyflash/agent-room/blob/main/docs/operations/observability.md#agentroompublicreportopen
       - alert: AgentRoomPostgresExporterDown
         expr: up{job="postgres"} == 0
         for: 5m

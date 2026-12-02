@@ -1,6 +1,7 @@
 use agent_room_application::{
     authentication::AuthenticatedPrincipal,
     moderation::{ApplyModerationAction, ModerationCapabilities, SubmitModerationReport},
+    ports::PublicModerationCase,
 };
 use agent_room_domain::{
     ids::{ModerationActionId, ModerationCaseId, RoomCatalogId},
@@ -255,6 +256,65 @@ impl From<ModerationCase> for ModerationCaseResponse {
             state: case.state().as_str(),
             created_at_unix_ms: case.created_at().value(),
             resolved_at_unix_ms: case.resolved_at().map(UtcMillis::value),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct CloseCaseBody {
+    pub(super) outcome: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PublicModerationCaseListResponse {
+    /// 是不是平台治理的人；不是的话 `cases` 是空的。
+    reviewer: bool,
+    cases: Vec<PublicModerationCaseResponse>,
+}
+
+impl From<Option<Vec<PublicModerationCase>>> for PublicModerationCaseListResponse {
+    fn from(cases: Option<Vec<PublicModerationCase>>) -> Self {
+        Self {
+            reviewer: cases.is_some(),
+            cases: cases
+                .unwrap_or_default()
+                .into_iter()
+                .map(PublicModerationCaseResponse::from)
+                .collect(),
+        }
+    }
+}
+
+/// 一条举报，外加它在哪间房：平台治理的人要靠这个找过去。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PublicModerationCaseResponse {
+    #[serde(flatten)]
+    case: ModerationCaseResponse,
+    room: PublicModerationRoomResponse,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PublicModerationRoomResponse {
+    catalog_id: String,
+    kind: &'static str,
+    name: String,
+    parent_catalog_id: Option<String>,
+}
+
+impl From<PublicModerationCase> for PublicModerationCaseResponse {
+    fn from(entry: PublicModerationCase) -> Self {
+        Self {
+            room: PublicModerationRoomResponse {
+                catalog_id: entry.room_catalog_id.to_string(),
+                kind: entry.room_kind.as_str(),
+                name: entry.room_name,
+                parent_catalog_id: entry.parent_room_catalog_id.map(|id| id.to_string()),
+            },
+            case: ModerationCaseResponse::from(entry.case),
         }
     }
 }

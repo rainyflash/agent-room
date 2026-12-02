@@ -23,6 +23,7 @@ export function RouterTestProvider({ children }: { readonly children: ReactNode 
           '/workspace',
           '/about',
           '/settings/$section',
+          '/lobby/$catalogId',
         ].map((path) => createRoute({ getParentRoute: () => root, path })),
       ),
     });

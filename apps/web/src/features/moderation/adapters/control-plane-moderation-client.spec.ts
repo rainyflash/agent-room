@@ -10,6 +10,64 @@ const GRANT_ID = '0198b601-77a1-7bb8-83eb-a8fe68c97e57';
 const PRINCIPAL_ID = '0198b601-77a1-7bb8-83eb-a8fe68c97e58';
 
 describe('ControlPlaneModerationClient', () => {
+  it('平台的举报队列带上房间；结一条只发处理结果', async () => {
+    const openCase = {
+      caseId: CASE_ID,
+      createdAtUnixMs: 1_800_000_000_000,
+      description: '刷屏',
+      evidence: {
+        endToEndEncrypted: false,
+        matrixEventId: '$event:matrix.test',
+        reporterSubmittedExcerpt: null,
+        roomCatalogId: CATALOG_ID,
+      },
+      reason: 'spam',
+      resolvedAtUnixMs: null,
+      state: 'open',
+      targetKind: 'event',
+      targetReference: '$event:matrix.test',
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        cases: [
+          {
+            ...openCase,
+            room: {
+              catalogId: CATALOG_ID,
+              kind: 'public_lobby',
+              name: '中文公共大厅',
+              parentCatalogId: null,
+            },
+          },
+        ],
+        reviewer: true,
+      }),
+    );
+    const client = new ControlPlaneModerationClient({
+      baseUrl: 'https://control.agent-room.test',
+      fetch: fetchMock,
+    });
+
+    const queue = await client.listPublicCases();
+    expect(queue.ok && queue.value.reviewer).toBe(true);
+    expect(queue.ok && queue.value.cases[0]?.room.name).toBe('中文公共大厅');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+      'https://control.agent-room.test/moderation/public-cases',
+    );
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ ...openCase, resolvedAtUnixMs: 1_800_000_100_000, state: 'dismissed' }),
+    );
+    const closed = await client.closeCase(CASE_ID, 'dismissed');
+    expect(closed.ok && closed.value.state).toBe('dismissed');
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe(
+      `https://control.agent-room.test/moderation/cases/${CASE_ID}/close`,
+    );
+    const request = fetchMock.mock.calls[1]?.[1] as RequestInit;
+    expect(request.method).toBe('POST');
+    expect(request.body).toBe(JSON.stringify({ outcome: 'dismissed' }));
+  });
+
   it('通过单一能力投影发现治理权限且拒绝额外字段', async () => {
     const fetchMock = vi
       .fn()

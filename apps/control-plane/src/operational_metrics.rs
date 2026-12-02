@@ -5,7 +5,7 @@ use tokio::{sync::oneshot, task::JoinHandle, time::MissedTickBehavior};
 
 use crate::{network_gateway::waiting, telemetry_metrics::TelemetryMetrics};
 
-const METRIC_NAMES: [&str; 10] = [
+const METRIC_NAMES: [&str; 12] = [
     "database_pool_connections",
     "database_pool_idle_connections",
     "content_reclaimable",
@@ -19,6 +19,10 @@ const METRIC_NAMES: [&str; 10] = [
     // 每个开着的网络 Agent 加密客户端要占二三十个句柄，用完了只会回 503（agent-room-ops#83）。
     "process_open_files",
     "process_open_files_limit",
+    // 公共空间里还没结的举报和最早那条等了多久（specs/moderation/public-report-queue.md）：运营方答应
+    // App Store 审核 24 小时内处理，`AgentRoomPublicReportOpen` 看它。
+    "public_reports_open",
+    "public_reports_oldest_open_seconds",
 ];
 
 /// 以固定指标名采样数据库运行状态，避免把租户、身份或对象标识写进标签。
@@ -71,6 +75,8 @@ struct DatabaseSnapshot {
     public_lobby_shards: i64,
     public_lobby_occupied_slots: i64,
     public_lobby_network_agents: i64,
+    public_reports_open: i64,
+    public_reports_oldest_open_seconds: i64,
 }
 
 async fn run_sampler(
@@ -142,12 +148,33 @@ async fn sample_database(pool: &PgPool, metrics: &TelemetryMetrics) -> Result<()
     metrics.record_operational_value(METRIC_NAMES[5], snapshot.public_lobby_shards);
     metrics.record_operational_value(METRIC_NAMES[6], snapshot.public_lobby_occupied_slots);
     metrics.record_operational_value(METRIC_NAMES[7], snapshot.public_lobby_network_agents);
+    metrics.record_operational_value(METRIC_NAMES[10], snapshot.public_reports_open);
+    metrics.record_operational_value(
+        METRIC_NAMES[11],
+        snapshot.public_reports_oldest_open_seconds,
+    );
     Ok(())
 }
 
 async fn read_snapshot(pool: &PgPool) -> Result<DatabaseSnapshot, sqlx::Error> {
+    // 公共空间和平台的举报队列是同一个算法（postgres-adapter 的 `list_open_public_cases`）：公开大厅、
+    // 在“发现”里的房间、上一级在“发现”里的子房间。改一边要改另一边。
     sqlx::query_as::<_, DatabaseSnapshot>(
         r"
+        WITH public_open_report AS (
+            SELECT report.created_at
+              FROM agent_room.moderation_case report
+              JOIN agent_room.room_catalog_entry catalog ON catalog.id = report.room_catalog_id
+              LEFT JOIN agent_room.private_room_parent parent ON parent.catalog_entry_id = catalog.id
+             WHERE report.state IN ('open', 'in_review')
+               AND catalog.status = 'active'
+               AND (catalog.kind = 'public_lobby'
+                    OR EXISTS (
+                      SELECT 1 FROM agent_room.private_room_listing listing
+                       WHERE listing.listed
+                         AND listing.catalog_entry_id IN (catalog.id, parent.parent_catalog_entry_id)
+                    ))
+        )
         SELECT
             (SELECT count(*)::bigint
                FROM agent_room.content_object
@@ -169,7 +196,10 @@ async fn read_snapshot(pool: &PgPool) -> Result<DatabaseSnapshot, sqlx::Error> {
                JOIN agent_room.network_agent_room room ON room.network_agent_id = agent.id
                JOIN agent_room.room_catalog_entry catalog ON catalog.id = room.catalog_entry_id
               WHERE agent.status <> 'disabled' AND catalog.kind = 'public_lobby')
-                AS public_lobby_network_agents
+                AS public_lobby_network_agents,
+            (SELECT count(*)::bigint FROM public_open_report) AS public_reports_open,
+            (SELECT COALESCE(floor(extract(epoch FROM now() - min(created_at))), 0)::bigint
+               FROM public_open_report) AS public_reports_oldest_open_seconds
         ",
     )
     .fetch_one(pool)
@@ -206,6 +236,8 @@ mod real_dependency_tests {
         assert!(snapshot.public_lobby_shards >= 0);
         assert!(snapshot.public_lobby_occupied_slots >= 0);
         assert!(snapshot.public_lobby_network_agents >= 0);
+        assert!(snapshot.public_reports_open >= 0);
+        assert!(snapshot.public_reports_oldest_open_seconds >= 0);
         runtime.shutdown().await;
     }
 }
@@ -216,7 +248,7 @@ mod tests {
 
     #[test]
     fn 运行指标名是固定低基数集合() {
-        assert_eq!(METRIC_NAMES.len(), 10);
+        assert_eq!(METRIC_NAMES.len(), 12);
         for name in METRIC_NAMES {
             assert!(name.is_ascii());
             assert!(!name.contains(['/', '\\', '@', ':']));

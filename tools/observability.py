@@ -55,6 +55,7 @@ EXPECTED_ALERTS: Final = frozenset(
         "AgentRoomMemoryLow",
         "AgentRoomOomKill",
         "AgentRoomControlPlaneOpenFilesHigh",
+        "AgentRoomPublicReportOpen",
         "AgentRoomPostgresExporterDown",
         "AgentRoomTelemetryCollectorDown",
         "AgentRoomBackupRpoBreached",

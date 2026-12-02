@@ -9,10 +9,11 @@ use std::{
 use agent_room_application::{
     authentication::AuthenticatedPrincipal,
     moderation::{
-        ApplyModerationAction, InspectModerationCapabilities, ListModerationAudit,
-        ListRoomModerationCases, ModerationDependencies, ModerationExpiryOutcome,
-        ModerationExpiryRetry, ModerationExpiryUseCases, ModerationFailureKind, ModerationResult,
-        ModerationService, ModerationUseCases, ReverseModerationAction, SubmitModerationReport,
+        ApplyModerationAction, CloseModerationCase, InspectModerationCapabilities,
+        ListModerationAudit, ListPublicModerationCases, ListRoomModerationCases,
+        ModerationDependencies, ModerationExpiryOutcome, ModerationExpiryRetry,
+        ModerationExpiryUseCases, ModerationFailureKind, ModerationResult, ModerationService,
+        ModerationUseCases, ReverseModerationAction, SubmitModerationReport,
     },
     persistence::{RepositoryError, RepositoryErrorKind, RepositoryResult},
     ports::{
@@ -23,14 +24,15 @@ use agent_room_application::{
         ModerationMemberGateway, ModerationMemberRefusal, ModerationMuteLedger, ModerationMuteLock,
         ModerationMuteStanding, ModerationReportPolicy, ModerationReportSubmissionOutcome,
         ModerationRepository, ModerationRoomContext, ModerationSubRoomStanding, PortFuture,
+        PublicModerationCase,
     },
 };
 use agent_room_domain::{
     ids::{AuditEventId, ModerationActionId, ModerationCaseId, PrincipalId, RoomCatalogId},
     moderation::{
         ModerationAction, ModerationActionKind, ModerationActionStatus, ModerationAuditEvent,
-        ModerationCase, ModerationEvidence, ModerationReason, ModerationRole, ModerationTarget,
-        ModerationTargetKind,
+        ModerationCase, ModerationCaseOutcome, ModerationCaseState, ModerationEvidence,
+        ModerationReason, ModerationRole, ModerationTarget, ModerationTargetKind,
     },
     rooms::RoomCatalogKind,
     time::{DurationMillis, UtcMillis},
@@ -195,6 +197,49 @@ impl ModerationRepository for FakeRepository {
             .cloned()
             .collect();
         Box::pin(async move { Ok(cases) })
+    }
+
+    /// 测试里当每条记了房间的举报都在公开大厅里；哪些房间算公共空间由 Postgres 那边的查询管。
+    fn list_open_public_cases(
+        &self,
+        limit: u16,
+    ) -> PortFuture<'_, RepositoryResult<Vec<PublicModerationCase>>> {
+        let cases = self
+            .cases
+            .lock()
+            .expect("案件锁可用")
+            .iter()
+            .filter(|case| !case.state().is_terminal())
+            .filter_map(|case| {
+                Some(PublicModerationCase {
+                    room_catalog_id: case.evidence().room_catalog_id()?,
+                    room_kind: RoomCatalogKind::PublicLobby,
+                    room_name: "公共大厅".to_owned(),
+                    parent_room_catalog_id: None,
+                    case: case.clone(),
+                })
+            })
+            .take(usize::from(limit))
+            .collect();
+        Box::pin(async move { Ok(cases) })
+    }
+
+    fn close_case<'a>(
+        &'a self,
+        case: &'a ModerationCase,
+        audit: &'a ModerationAuditEvent,
+    ) -> PortFuture<'a, RepositoryResult<Option<ModerationCase>>> {
+        self.calls.lock().expect("调用锁可用").push("close_case");
+        let mut cases = self.cases.lock().expect("案件锁可用");
+        let stored = cases.iter_mut().find(|stored| stored.id() == case.id());
+        let result = stored.map(|stored| {
+            if !stored.state().is_terminal() {
+                *stored = case.clone();
+                self.audits.lock().expect("审计锁可用").push(audit.clone());
+            }
+            stored.clone()
+        });
+        Box::pin(async move { Ok(result) })
     }
 
     fn reserve_action<'a>(
@@ -1044,6 +1089,146 @@ async fn 房间案件队列只对当前管理者开放且不跨房泄漏() {
         .await
         .expect_err("失去当前权限后必须拒绝读取");
     assert_eq!(failure.kind(), ModerationFailureKind::Forbidden);
+}
+
+#[tokio::test]
+async fn 公共空间的举报队列只给平台治理的人() {
+    let fixture = Fixture::new();
+    let reported = fixture
+        .service
+        .submit_report(report_request())
+        .await
+        .expect("举报可创建");
+    let ordinary = fixture
+        .service
+        .list_public_cases(ListPublicModerationCases {
+            actor: actor(false),
+        })
+        .await
+        .expect("不是平台治理的人也不算出错");
+    assert_eq!(ordinary, None, "房间管理者看不到平台的队列");
+
+    *fixture
+        .authority
+        .platform_role
+        .lock()
+        .expect("平台角色锁可用") = ModerationRole::PlatformModerator;
+    let queue = fixture
+        .service
+        .list_public_cases(ListPublicModerationCases {
+            actor: actor(false),
+        })
+        .await
+        .expect("平台治理的人看得到")
+        .expect("平台治理的人有队列");
+    assert_eq!(queue.len(), 1);
+    assert_eq!(queue[0].case, reported);
+    assert_eq!(queue[0].room_catalog_id, room_id());
+}
+
+#[tokio::test]
+async fn 房间管理者能结自己房间的举报_结过的不再写审计() {
+    let fixture = Fixture::new();
+    let reported = fixture
+        .service
+        .submit_report(report_request())
+        .await
+        .expect("举报可创建");
+    let closed = fixture
+        .service
+        .close_case(CloseModerationCase {
+            actor: actor(false),
+            case_id: reported.id(),
+            outcome: ModerationCaseOutcome::Resolved,
+        })
+        .await
+        .expect("房间管理者能结");
+    assert_eq!(closed.state(), ModerationCaseState::Resolved);
+    assert_eq!(closed.resolved_at(), Some(time(NOW)));
+    let audits = || {
+        fixture
+            .repository
+            .audits
+            .lock()
+            .expect("审计锁可用")
+            .iter()
+            .map(|event| event.action.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        audits(),
+        vec![
+            "moderation.report.created".to_owned(),
+            "moderation.report.resolved".to_owned()
+        ]
+    );
+
+    let again = fixture
+        .service
+        .close_case(CloseModerationCase {
+            actor: actor(false),
+            case_id: reported.id(),
+            outcome: ModerationCaseOutcome::Dismissed,
+        })
+        .await
+        .expect("结过的原样回");
+    assert_eq!(again.state(), ModerationCaseState::Resolved);
+    assert_eq!(audits().len(), 2);
+
+    let queue_after = fixture
+        .repository
+        .list_open_public_cases(10)
+        .await
+        .expect("队列可读");
+    assert!(queue_after.is_empty());
+}
+
+#[tokio::test]
+async fn 不是这间房的管理者也不是平台治理的人_结不了举报() {
+    let fixture = Fixture::new();
+    let reported = fixture
+        .service
+        .submit_report(report_request())
+        .await
+        .expect("举报可创建");
+    *fixture.authority.room_role.lock().expect("房间角色锁可用") = ModerationRole::None;
+    let refused = fixture
+        .service
+        .close_case(CloseModerationCase {
+            actor: actor(false),
+            case_id: reported.id(),
+            outcome: ModerationCaseOutcome::Dismissed,
+        })
+        .await
+        .expect_err("没有权限");
+    assert_eq!(refused.kind(), ModerationFailureKind::Forbidden);
+
+    *fixture
+        .authority
+        .platform_role
+        .lock()
+        .expect("平台角色锁可用") = ModerationRole::PlatformModerator;
+    let closed = fixture
+        .service
+        .close_case(CloseModerationCase {
+            actor: actor(false),
+            case_id: reported.id(),
+            outcome: ModerationCaseOutcome::Dismissed,
+        })
+        .await
+        .expect("平台治理的人哪条都能结");
+    assert_eq!(closed.state(), ModerationCaseState::Dismissed);
+
+    let missing = fixture
+        .service
+        .close_case(CloseModerationCase {
+            actor: actor(false),
+            case_id: ModerationCaseId::from_uuid(Uuid::now_v7()),
+            outcome: ModerationCaseOutcome::Dismissed,
+        })
+        .await
+        .expect_err("没有这条");
+    assert_eq!(missing.kind(), ModerationFailureKind::NotFound);
 }
 
 #[tokio::test]

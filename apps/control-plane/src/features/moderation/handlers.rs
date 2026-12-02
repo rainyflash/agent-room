@@ -1,10 +1,12 @@
 use agent_room_application::{
     authentication::{AuthenticatedPrincipal, AuthenticationRequirement},
     moderation::{
-        InspectModerationCapabilities, ListModerationAudit, ListMyModerationCases,
-        ListRoomModeration, ListRoomModerationCases, ReverseModerationAction,
+        CloseModerationCase, InspectModerationCapabilities, ListModerationAudit,
+        ListMyModerationCases, ListPublicModerationCases, ListRoomModeration,
+        ListRoomModerationCases, ReverseModerationAction,
     },
 };
+use agent_room_domain::moderation::ModerationCaseOutcome;
 use agent_room_protocol_conformance::generated::ErrorCategory;
 use axum::{
     Json,
@@ -17,10 +19,10 @@ use axum_extra::extract::CookieJar;
 use super::{
     ModerationHttpState,
     models::{
-        ApplyActionBody, AuditQuery, ModerationActionListResponse, ModerationActionResponse,
-        ModerationAuditListResponse, ModerationCapabilitiesResponse, ModerationCaseListResponse,
-        ModerationCaseResponse, ReverseActionBody, SubmitReportBody, action_id, case_id,
-        catalog_id,
+        ApplyActionBody, AuditQuery, CloseCaseBody, ModerationActionListResponse,
+        ModerationActionResponse, ModerationAuditListResponse, ModerationCapabilitiesResponse,
+        ModerationCaseListResponse, ModerationCaseResponse, PublicModerationCaseListResponse,
+        ReverseActionBody, SubmitReportBody, action_id, case_id, catalog_id,
     },
 };
 use crate::{
@@ -86,6 +88,71 @@ pub(super) async fn list_cases(
         .await
     {
         Ok(cases) => no_store(Json(ModerationCaseListResponse::from(cases)).into_response()),
+        Err(failure) => no_store(ApiError::moderation(failure, correlation_id).into_response()),
+    }
+}
+
+/// 平台治理的人看公共空间里还没结的举报（`specs/moderation/public-report-queue.md`）。别人也回 200、
+/// `reviewer` 为假：网页凭这个决定显不显示“举报”这一栏，不该每打开一次设置就记一条 403 的警告。
+pub(super) async fn list_public_cases(
+    State(state): State<ModerationHttpState>,
+    Extension(correlation_id): Extension<CorrelationId>,
+    jar: CookieJar,
+) -> Response {
+    let actor = match authenticate_read(&state, &jar, correlation_id).await {
+        Ok(actor) => actor,
+        Err(response) => return response,
+    };
+    match state
+        .moderation
+        .list_public_cases(ListPublicModerationCases { actor })
+        .await
+    {
+        Ok(cases) => no_store(Json(PublicModerationCaseListResponse::from(cases)).into_response()),
+        Err(failure) => no_store(ApiError::moderation(failure, correlation_id).into_response()),
+    }
+}
+
+/// 结一条举报：`{"outcome": "resolved" | "dismissed"}`。结过的原样回。
+pub(super) async fn close_case(
+    State(state): State<ModerationHttpState>,
+    Extension(correlation_id): Extension<CorrelationId>,
+    Path(case): Path<String>,
+    headers: HeaderMap,
+    jar: CookieJar,
+    body: Result<Json<CloseCaseBody>, JsonRejection>,
+) -> Response {
+    let Some(case_id) = case_id(&case) else {
+        return invalid("moderation.invalid_case_id", correlation_id);
+    };
+    let actor = match authenticate_write(
+        &state,
+        &headers,
+        &jar,
+        AuthenticationRequirement::ActiveSession,
+        correlation_id,
+    )
+    .await
+    {
+        Ok(actor) => actor,
+        Err(response) => return response,
+    };
+    let Ok(Json(body)) = body else {
+        return invalid("moderation.invalid_close_body", correlation_id);
+    };
+    let Ok(outcome) = ModerationCaseOutcome::try_from(body.outcome.as_str()) else {
+        return invalid("moderation.invalid_close_body", correlation_id);
+    };
+    match state
+        .moderation
+        .close_case(CloseModerationCase {
+            actor,
+            case_id,
+            outcome,
+        })
+        .await
+    {
+        Ok(case) => no_store(Json(ModerationCaseResponse::from(case)).into_response()),
         Err(failure) => no_store(ApiError::moderation(failure, correlation_id).into_response()),
     }
 }

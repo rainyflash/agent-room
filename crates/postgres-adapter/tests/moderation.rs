@@ -14,8 +14,9 @@ use agent_room_domain::{
     },
     moderation::{
         ModerationAction, ModerationActionKind, ModerationActionStatus, ModerationAuditEvent,
-        ModerationAuditOutcome, ModerationCase, ModerationEvidence, ModerationReason,
-        ModerationRole, ModerationTarget, ModerationTargetKind,
+        ModerationAuditOutcome, ModerationCase, ModerationCaseOutcome, ModerationCaseState,
+        ModerationEvidence, ModerationReason, ModerationRole, ModerationTarget,
+        ModerationTargetKind,
     },
     private_rooms::PrivateRoom,
     rooms::{
@@ -178,6 +179,113 @@ async fn 治理权限动作撤销和审计访问都读取当前事实() {
     .await
     .expect("不存在目标应是业务结果");
     assert!(missing.is_none());
+
+    database.close().await;
+}
+
+#[tokio::test]
+#[ignore = "需要由 tools/database.py 提供隔离的真实 PostgreSQL"]
+async fn 平台的举报队列只收公共空间里没结的_结一次写一条审计() {
+    let database = TestDatabase::connect().await;
+    let reporter = seed_principal(&database.runtime, "queue-reporter").await;
+    let target = seed_principal(&database.runtime, "queue-target").await;
+    let owner = seed_principal(&database.runtime, "queue-owner").await;
+    let repositories = PostgresRepositories::new(database.runtime.clone());
+    let lobby = RoomCatalogId::from_uuid(Uuid::now_v7());
+    seed_public_lobby(&database.runtime, lobby, &[("only", "active", 1)]).await;
+    let listed = RoomCatalogId::from_uuid(Uuid::now_v7());
+    let unlisted = RoomCatalogId::from_uuid(Uuid::now_v7());
+    for room in [listed, unlisted] {
+        PrivateRoomStore::create(&repositories, &private_room_snapshot(room, owner), time(0))
+            .await
+            .expect("私人房间夹具应创建");
+    }
+    sqlx::query(
+        r"INSERT INTO agent_room.private_room_listing (
+              catalog_entry_id, listed, join_mode, member_permissions, allow_network_agents,
+              share_code, first_listed_at, updated_by, updated_at, version
+          ) VALUES ($1, true, 'open', 3, false, 'Qu3ue1', now(), $2, now(), 1),
+                   ($3, false, 'open', 3, false, 'Qu3ue2', now(), $2, now(), 1)",
+    )
+    .bind(listed.as_uuid())
+    .bind(owner.as_uuid())
+    .bind(unlisted.as_uuid())
+    .execute(&database.runtime)
+    .await
+    .expect("公开设置应写入");
+
+    let policy = ModerationReportPolicy {
+        maximum_reports: 10,
+        window: DurationMillis::new(60_000).expect("限速窗口有效"),
+    };
+    let mut submitted = Vec::new();
+    for room in [unlisted, listed, lobby] {
+        let case = room_report(reporter, target, room);
+        ModerationRepository::submit_case(&repositories, &case, &report_audit(&case), policy)
+            .await
+            .expect("举报应写入");
+        submitted.push(case);
+    }
+
+    let queue = ModerationRepository::list_open_public_cases(&repositories, 10)
+        .await
+        .expect("队列应可读取");
+    let rooms: Vec<_> = queue.iter().map(|entry| entry.room_catalog_id).collect();
+    assert_eq!(
+        rooms,
+        vec![listed, lobby],
+        "没公开的私人房间不在里面，最早的在前"
+    );
+    assert_eq!(queue[1].room_kind, RoomCatalogKind::PublicLobby);
+    assert_eq!(queue[1].room_name, "治理分片测试大厅");
+
+    let mut closing = submitted[1].clone();
+    assert!(
+        closing
+            .close(ModerationCaseOutcome::Resolved, time(200))
+            .expect("能结")
+    );
+    let audit = ModerationAuditEvent::new(
+        AuditEventId::from_uuid(Uuid::now_v7()),
+        time(200),
+        owner,
+        "moderation.report.resolved",
+        closing.target().clone(),
+        ModerationAuditOutcome::Allowed,
+        Some(closing.reason()),
+        AuditEventId::from_uuid(Uuid::now_v7()),
+        Some(listed),
+    )
+    .expect("结案审计有效");
+    let closed = ModerationRepository::close_case(&repositories, &closing, &audit)
+        .await
+        .expect("结案应成功")
+        .expect("这条举报存在");
+    assert_eq!(closed.state(), ModerationCaseState::Resolved);
+    assert_eq!(closed.resolved_at(), Some(time(200)));
+    let again = ModerationRepository::close_case(&repositories, &closing, &audit)
+        .await
+        .expect("结过的再结不报错")
+        .expect("这条举报存在");
+    assert_eq!(again, closed);
+    let audits: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM agent_room.audit_event WHERE action = 'moderation.report.resolved'",
+    )
+    .fetch_one(&database.runtime)
+    .await
+    .expect("审计应可读取");
+    assert_eq!(audits, 1);
+
+    let remaining = ModerationRepository::list_open_public_cases(&repositories, 10)
+        .await
+        .expect("队列应可读取");
+    assert_eq!(
+        remaining
+            .iter()
+            .map(|entry| entry.room_catalog_id)
+            .collect::<Vec<_>>(),
+        vec![lobby]
+    );
 
     database.close().await;
 }

@@ -6,20 +6,21 @@ use agent_room_application::{
         AuthenticationUseCases, BeginLogin, CompleteLogin, LoginCompletion, LoginRedirect,
     },
     moderation::{
-        ApplyModerationAction, InspectModerationCapabilities, ListModerationAudit,
-        ListMyModerationCases, ListRoomModeration, ListRoomModerationCases, ModerationCapabilities,
-        ModerationFailure, ModerationFailureKind, ModerationResult, ModerationUseCases,
-        ReverseModerationAction, SubmitModerationReport,
+        ApplyModerationAction, CloseModerationCase, InspectModerationCapabilities,
+        ListModerationAudit, ListMyModerationCases, ListPublicModerationCases, ListRoomModeration,
+        ListRoomModerationCases, ModerationCapabilities, ModerationFailure, ModerationFailureKind,
+        ModerationResult, ModerationUseCases, ReverseModerationAction, SubmitModerationReport,
     },
-    ports::{PortFuture, SecretValue},
+    ports::{PortFuture, PublicModerationCase, SecretValue},
 };
 use agent_room_domain::{
     ids::{AuditEventId, ModerationActionId, ModerationCaseId, PrincipalId, RoomCatalogId},
     moderation::{
         ModerationAction, ModerationActionKind, ModerationAuditEvent, ModerationAuditOutcome,
-        ModerationCase, ModerationEvidence, ModerationReason, ModerationTarget,
-        ModerationTargetKind,
+        ModerationCase, ModerationCaseOutcome, ModerationEvidence, ModerationReason,
+        ModerationTarget, ModerationTargetKind,
     },
+    rooms::RoomCatalogKind,
     time::UtcMillis,
 };
 use axum::{
@@ -50,6 +51,7 @@ struct FakeModeration {
     action: Mutex<Option<ApplyModerationAction>>,
     reversal: Mutex<Option<ReverseModerationAction>>,
     audit: Mutex<Option<ListModerationAudit>>,
+    closing: Mutex<Option<CloseModerationCase>>,
     /// 设上时落动作、撤回都回答它。
     refusal: Mutex<Option<ModerationFailure>>,
 }
@@ -89,6 +91,40 @@ impl ModerationUseCases for FakeModeration {
     ) -> PortFuture<'_, ModerationResult<Vec<ModerationCase>>> {
         *self.room_cases.lock().expect("房间案件请求锁可用") = Some(request);
         Box::pin(async { Ok(vec![case()]) })
+    }
+
+    fn list_public_cases(
+        &self,
+        _request: ListPublicModerationCases,
+    ) -> PortFuture<'_, ModerationResult<Option<Vec<PublicModerationCase>>>> {
+        // 设了拒绝时当作不是平台治理的人。
+        let reviewer = self.refusal.lock().expect("拒绝锁可用").is_none();
+        Box::pin(async move {
+            Ok(reviewer.then(|| {
+                vec![PublicModerationCase {
+                    case: case(),
+                    room_catalog_id: catalog_id(),
+                    room_kind: RoomCatalogKind::PrivateRoom,
+                    room_name: "Rust 求助台".to_owned(),
+                    parent_room_catalog_id: None,
+                }]
+            }))
+        })
+    }
+
+    fn close_case(
+        &self,
+        request: CloseModerationCase,
+    ) -> PortFuture<'_, ModerationResult<ModerationCase>> {
+        let outcome = request.outcome;
+        *self.closing.lock().expect("结案请求锁可用") = Some(request);
+        Box::pin(async move {
+            let mut closed = case();
+            closed
+                .close(outcome, time(1_700_000_100_000))
+                .expect("能结");
+            Ok(closed)
+        })
     }
 
     fn apply_action(
@@ -211,6 +247,111 @@ impl AuthenticationUseCases for FakeAuthentication {
     ) -> PortFuture<'_, AuthenticationResult<()>> {
         Box::pin(async { unreachable!("治理路由不会暂停主体") })
     }
+}
+
+#[tokio::test]
+async fn 公共空间的举报带上房间_不是平台治理的人回空队列() {
+    let moderation = Arc::new(FakeModeration::default());
+    let authentication = Arc::new(FakeAuthentication::default());
+    let app = test_router(moderation.clone(), authentication);
+    let response = app
+        .clone()
+        .oneshot(session_request(
+            Method::GET,
+            "/moderation/public-cases",
+            &json!({}),
+            false,
+            None,
+        ))
+        .await
+        .expect("队列路由可调用");
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let body = response_json(response).await;
+    assert_eq!(body["reviewer"], true);
+    assert_eq!(body["cases"][0]["caseId"], CASE_UUID);
+    assert_eq!(body["cases"][0]["state"], "open");
+    assert_eq!(body["cases"][0]["room"]["catalogId"], CATALOG_UUID);
+    assert_eq!(body["cases"][0]["room"]["kind"], "private_room");
+    assert_eq!(body["cases"][0]["room"]["name"], "Rust 求助台");
+    assert_eq!(body["cases"][0]["room"]["parentCatalogId"], Value::Null);
+
+    *moderation.refusal.lock().expect("拒绝锁可用") = Some(ModerationFailure::new(
+        "moderation.list_public_cases",
+        ModerationFailureKind::Forbidden,
+    ));
+    let ordinary = app
+        .oneshot(session_request(
+            Method::GET,
+            "/moderation/public-cases",
+            &json!({}),
+            false,
+            None,
+        ))
+        .await
+        .expect("队列路由可调用");
+    assert_eq!(ordinary.status(), StatusCode::OK);
+    assert_eq!(
+        response_json(ordinary).await,
+        json!({"reviewer": false, "cases": []})
+    );
+}
+
+#[tokio::test]
+async fn 结一条举报要同源_只认_resolved_和_dismissed() {
+    let moderation = Arc::new(FakeModeration::default());
+    let authentication = Arc::new(FakeAuthentication::default());
+    let app = test_router(moderation.clone(), authentication);
+    let uri = format!("/moderation/cases/{CASE_UUID}/close");
+
+    let cross_site = app
+        .clone()
+        .oneshot(session_request(
+            Method::POST,
+            &uri,
+            &json!({"outcome": "resolved"}),
+            false,
+            None,
+        ))
+        .await
+        .expect("结案路由可调用");
+    assert_eq!(cross_site.status(), StatusCode::FORBIDDEN);
+    assert!(moderation.closing.lock().expect("结案请求锁可用").is_none());
+
+    let unknown = app
+        .clone()
+        .oneshot(session_request(
+            Method::POST,
+            &uri,
+            &json!({"outcome": "open"}),
+            true,
+            None,
+        ))
+        .await
+        .expect("结案路由可调用");
+    assert_eq!(unknown.status(), StatusCode::BAD_REQUEST);
+
+    let response = app
+        .oneshot(session_request(
+            Method::POST,
+            &uri,
+            &json!({"outcome": "dismissed"}),
+            true,
+            None,
+        ))
+        .await
+        .expect("结案路由可调用");
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response_json(response).await;
+    assert_eq!(body["state"], "dismissed");
+    let request = moderation
+        .closing
+        .lock()
+        .expect("结案请求锁可用")
+        .clone()
+        .expect("结案用例已调用");
+    assert_eq!(request.case_id, case_id());
+    assert_eq!(request.outcome, ModerationCaseOutcome::Dismissed);
 }
 
 #[tokio::test]

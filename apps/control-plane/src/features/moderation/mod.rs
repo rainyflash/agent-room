@@ -14,7 +14,7 @@ use crate::features::authentication::TrustedOrigins;
 use axum::{
     Router,
     extract::DefaultBodyLimit,
-    routing::{delete, get},
+    routing::{delete, get, post},
 };
 
 const MAX_MODERATION_BODY_BYTES: usize = 16 * 1_024;
@@ -46,6 +46,11 @@ pub(crate) fn router(state: ModerationHttpState) -> Router {
         .route(
             "/moderation/cases",
             get(handlers::list_cases).post(handlers::submit_report),
+        )
+        .route("/moderation/public-cases", get(handlers::list_public_cases))
+        .route(
+            "/moderation/cases/{case_id}/close",
+            post(handlers::close_case),
         )
         .route("/moderation/audit", get(handlers::list_audit))
         .route(

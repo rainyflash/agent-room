@@ -138,7 +138,7 @@ pub use moderation::{
     ModerationMemberGateway, ModerationMemberRefusal, ModerationMuteLedger, ModerationMuteLock,
     ModerationMuteStanding, ModerationReportPolicy, ModerationReportSubmissionOutcome,
     ModerationRepository, ModerationRoomContext, ModerationSubRoomStanding, ModerationSubject,
-    StandingModeration, StandingModerationSource,
+    PublicModerationCase, StandingModeration, StandingModerationSource,
 };
 pub use notifications::NotificationSink;
 pub use push::{

@@ -4,6 +4,8 @@ export const settingsSections = [
   'account',
   'security',
   'this-computer',
+  // 平台治理的人才有（specs/moderation/public-report-queue.md）。
+  'reports',
   'about',
 ] as const;
 export type SettingsSection = (typeof settingsSections)[number];

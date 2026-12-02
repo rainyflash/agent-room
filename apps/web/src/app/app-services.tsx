@@ -61,6 +61,8 @@ export type AppServices = {
   readonly messageTranslation: MachineTranslationGateway;
   readonly messagePublisher: MessagePublisher;
   readonly moderation: ModerationGateway;
+  /** 平台治理的人看、结公共空间里的举报（设置里的“举报”）；测试和夹具里可以没有。 */
+  readonly publicReports?: import('@/features/moderation/domain/moderation').PublicReportGateway;
   /**
    * iOS 推送（specs/ios-app/push.md 的 P5）：在 iOS 应用里登记这台手机，发完消息报“这条找了谁”、
    * 给要提醒的手机封存正文；测试和夹具里可以没有。
