@@ -623,12 +623,15 @@ impl BridgeSupervisorActor {
             return;
         }
         let probe = match self.probe().await {
-            // 托管子进程自己在退出或连接中途断开时沿用原来的处理，它的退出事件会接着决定是否重启。
+            // 托管子进程自己在退出时沿用原来的处理，它的退出事件会接着决定是否重启。
             ProbeOutcome::Departing if self.managed_child_active => {
                 ProbeOutcome::Pending(ConnectionProgress::Reconnecting)
             }
+            // 刚醒来时本机连接半路断开很常见（睡着时握手没发完，Bridge 已经关掉了那条连接），
+            // 和定时探测一样先当成正在重连。
             ProbeOutcome::Interrupted(code) if self.managed_child_active => {
-                ProbeOutcome::Blocked(code)
+                self.managed_probe_interrupted(code);
+                return;
             }
             // 正在退出的 Bridge 不接管：按没有 Bridge 处理，启动前再看它是否还占着实例锁。
             ProbeOutcome::Departing | ProbeOutcome::Interrupted(_) => ProbeOutcome::Absent,
@@ -745,12 +748,21 @@ impl BridgeSupervisorActor {
                     self.publish();
                 }
             }
-            ProbeOutcome::Interrupted(code) | ProbeOutcome::Blocked(code) => {
+            ProbeOutcome::Interrupted(code) => self.managed_probe_interrupted(code),
+            ProbeOutcome::Blocked(code) => {
                 self.session = None;
                 self.policy.halt(now_unix_ms(), code);
                 self.publish();
             }
         }
+    }
+
+    /// 托管 Bridge 的本机连接半路断开：先当成正在重连，接连断满几次才停机（见
+    /// `BridgeRestartPolicy::managed_probe_interrupted`）。
+    fn managed_probe_interrupted(&mut self, code: String) {
+        self.session = None;
+        self.policy.managed_probe_interrupted(now_unix_ms(), code);
+        self.publish();
     }
 
     /// 没有托管子进程时探测本机 Bridge：启动时、观察外部 Bridge 时，以及等另一个 Bridge 进程走完时。

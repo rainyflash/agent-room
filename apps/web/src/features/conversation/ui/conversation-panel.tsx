@@ -64,6 +64,7 @@ import { usePersonalWorkspace } from '@/features/personal-workspace/ui/personal-
 import { onWindowForegroundChange, windowInForeground } from '@/shared/browser/window-foreground';
 import { useRuntimeCompatibility } from '@/features/updates/ui/runtime-compatibility-context';
 import { useReceptionEvidence } from '@/features/desktop/ui/reception-evidence-context';
+import { MessageSafetyContext } from '@/features/moderation/ui/message-safety';
 import { conversationDeliveries } from '../domain/message-delivery';
 import './conversation-panel.css';
 
@@ -165,7 +166,18 @@ function ConversationPanelView({
   }
   // 置顶的那一句只知道事件 ID（`eventFocus`）：加载了就换成它的消息 ID，没加载到就照找不到的那一套往前补。
   const focusMessageId = resolveFocus(jump?.id ?? linkedMessageId, messages);
-  const timeline = useMemo(() => conversationMessages(messages), [messages]);
+  // 屏蔽了的人和 Agent 说的话：Synapse 以后不再交过来，已经在页面上的这里先藏起来，不用等重新同步。
+  const safety = useContext(MessageSafetyContext);
+  const blocked = safety?.roomId === roomId ? safety.blocked : null;
+  const timeline = useMemo(() => {
+    const all = conversationMessages(messages);
+    return blocked === null
+      ? all
+      : all.filter(
+          (message) =>
+            message.actor.matrixUserId === selfId || !blocked(message.actor.matrixUserId),
+        );
+  }, [messages, blocked, selfId]);
   const messagesById = useMemo(
     () => new Map(messages.map((message) => [message.messageId, message])),
     [messages],

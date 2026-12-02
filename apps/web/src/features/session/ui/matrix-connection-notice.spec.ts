@@ -36,6 +36,7 @@ function context(overrides: Partial<SessionContext> = {}): SessionContext {
   return {
     authenticationMode: 'automatic',
     authenticationTarget: 'matrix',
+    automaticRetries: 0,
     connection: null,
     controlStatus: 'ready',
     failure: null,
@@ -77,6 +78,19 @@ describe('消息没连上时怎么说', () => {
       actionKey: 'connection.action.reconnect',
       failureKey: 'connection.state.failure.connectionInterrupted',
     });
+  });
+
+  it('会话自己在再连的那几种，头几次照“正在连接”说，之后才摆出错误和按钮', () => {
+    const transient = failure({ code: 'matrix.restore_failed' });
+    expect(
+      matrixConnectionNotice('degraded', context({ failure: transient, automaticRetries: 0 })),
+    ).toEqual({ kind: 'connecting' });
+    expect(
+      matrixConnectionNotice('degraded', context({ failure: transient, automaticRetries: 2 })),
+    ).toEqual({ kind: 'connecting' });
+    expect(
+      matrixConnectionNotice('degraded', context({ failure: transient, automaticRetries: 3 })),
+    ).toMatchObject({ kind: 'actionRequired', action: 'retry' });
   });
 
   it('要重新登录时给“登录”，重的动作（退出登录）留给连接页', () => {

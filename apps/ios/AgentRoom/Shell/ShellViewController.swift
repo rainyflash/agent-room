@@ -24,8 +24,11 @@ final class ShellViewController: UIViewController {
     private var titleObservation: NSKeyValueObservation?
     private var permission = "default"
     private var loadedOnce = false
-    /// 点了推送、网页还没开始加载时，先从这一页开始。
-    private var pushedStartPage: URL?
+    /// 点了推送或者通用链接、网页还没开始加载时，先从这一页开始。
+    private var pendingStartPage: URL?
+    /// 刚启动、这一页还没显示出来时点的外面的链接：显示出来以后再开 Safari 页。
+    private var pendingBrowserPage: URL?
+    private var isViewAppeared = false
 
     private let bottomFill = UIView()
     private var overlayHost: UIViewController?
@@ -56,6 +59,15 @@ final class ShellViewController: UIViewController {
     override var preferredStatusBarStyle: UIStatusBarStyle {
         guard let topColor else { return .default }
         return topColor.prefersLightContent ? .lightContent : .darkContent
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        isViewAppeared = true
+        if let page = pendingBrowserPage {
+            pendingBrowserPage = nil
+            openInBrowser(page)
+        }
     }
 
     override func viewDidLoad() {
@@ -91,8 +103,8 @@ final class ShellViewController: UIViewController {
         }
         let webView = makeWebView()
         self.webView = webView
-        let first = pushedStartPage ?? store.startPage(for: server)
-        pushedStartPage = nil
+        let first = pendingStartPage ?? store.startPage(for: server)
+        pendingStartPage = nil
         webView.load(URLRequest(url: first))
     }
 
@@ -265,16 +277,20 @@ final class ShellViewController: UIViewController {
             let latest = await notifications.permission()
             updatePermission(latest)
         }
-        let latest = store.read()
-        if latest != reading {
-            reading = latest
-            switch latest {
-            case let .valid(server) where server != self.server: switchServer(to: server)
-            case let .invalid(value): show(.failure(.invalidServer(value)))
-            default: break
-            }
-        }
+        syncServerSetting()
         notifications.deliverPendingClick()
+    }
+
+    /// “设置”里的服务器变了就照新的来。
+    private func syncServerSetting() {
+        let latest = store.read()
+        guard latest != reading else { return }
+        reading = latest
+        switch latest {
+        case let .valid(server) where server != self.server: switchServer(to: server)
+        case let .invalid(value): show(.failure(.invalidServer(value)))
+        default: break
+        }
     }
 
     /// 退到后台：记下这一页，再要一段后台时间，让正在同步的消息落下来、该弹的通知弹出来。
@@ -310,8 +326,27 @@ final class ShellViewController: UIViewController {
     /// 点了推送：在网页里打开那一页（只认这台服务器网页端的页面）。
     private func openPushedPage(_ path: String) {
         guard case .valid = reading, let url = PushedPage.url(forPath: path, on: server) else { return }
+        openPage(url)
+    }
+
+    /// 点了通用链接（specs/ios-app/app-store.md 第 3 步）：这台服务器的页面在网页里打开，
+    /// 别的（换了服务器、应用里没有的页面）在 Safari 页里打开。
+    func openLink(_ url: URL) {
+        // 人可能刚在“设置”里换了服务器：先照新的设置来，链接按新的服务器认。
+        syncServerSetting()
+        guard case .valid = reading else {
+            openInBrowser(url)
+            return
+        }
+        switch LinkedPage.destination(for: url, on: server) {
+        case let .open(page): openPage(page)
+        case let .openInBrowser(page): openInBrowser(page)
+        }
+    }
+
+    private func openPage(_ url: URL) {
         guard let webView else {
-            pushedStartPage = url
+            pendingStartPage = url
             return
         }
         // 打不开的那一页还挡着时换回封面，加载好了封面自己撤掉。
@@ -353,6 +388,10 @@ final class ShellViewController: UIViewController {
 
     private func openInBrowser(_ url: URL) {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+        guard viewIfLoaded?.window != nil, isViewAppeared else {
+            pendingBrowserPage = url
+            return
+        }
         let safari = SFSafariViewController(url: url)
         safari.dismissButtonStyle = .close
         var top: UIViewController = self

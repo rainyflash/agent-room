@@ -28,10 +28,47 @@ export type MessageReportControlProps = {
  */
 export function MessageReportControl({ catalogId, gateway, message }: MessageReportControlProps) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        icon={<Flag aria-hidden="true" />}
+        onClick={() => {
+          setOpen(true);
+        }}
+        size="compact"
+        tone="ghost"
+      >
+        {t('moderation.report.action')}
+      </Button>
+      {open ? (
+        <MessageReportDialog
+          catalogId={catalogId}
+          gateway={gateway}
+          message={message}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * 举报的对话框本身：“资料”详情里的举报按钮和对话里每一句的“更多”都打开它
+ * （`specs/ios-app/app-store.md` 第 2 步）。每次打开都是新的一份，选过的原因、写过的说明不留。
+ */
+export function MessageReportDialog({
+  catalogId,
+  gateway,
+  message,
+  onClose,
+}: MessageReportControlProps & { readonly onClose: () => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const identifiers = useMemo(() => new BrowserUuidV7Factory(), []);
   const formId = useId();
-  const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ModerationReason>('other');
   const [description, setDescription] = useState('');
   const [includePreview, setIncludePreview] = useState(false);
@@ -63,139 +100,120 @@ export function MessageReportControl({ catalogId, gateway, message }: MessageRep
   const result = mutation.data ?? null;
 
   const close = (): void => {
-    if (!mutation.isPending) setOpen(false);
-  };
-
-  const begin = (): void => {
-    mutation.reset();
-    setDescription('');
-    setIncludePreview(false);
-    setReason('other');
-    setOpen(true);
+    if (!mutation.isPending) onClose();
   };
 
   return (
-    <>
-      <Button icon={<Flag aria-hidden="true" />} onClick={begin} size="compact" tone="ghost">
-        {t('moderation.report.action')}
-      </Button>
-      {open ? (
-        <Dialog
-          className="moderation-report"
-          closeLabel={t('moderation.report.close')}
-          description={t('moderation.report.detail')}
-          footer={
-            result?.ok === true ? (
-              <Button onClick={close}>{t('moderation.report.done')}</Button>
-            ) : (
-              <>
-                <Button disabled={mutation.isPending} onClick={close} tone="quiet">
-                  {t('moderation.report.cancel')}
-                </Button>
-                <Button
-                  disabled={mutation.isPending}
-                  form={formId}
-                  icon={mutation.isPending ? <Spinner /> : <Flag aria-hidden="true" />}
-                  type="submit"
-                >
-                  {t(
-                    mutation.isPending
-                      ? 'moderation.report.submitting'
-                      : 'moderation.report.submit',
-                  )}
-                </Button>
-              </>
-            )
-          }
-          onClose={close}
-          title={t('moderation.report.title')}
-        >
-          {result?.ok === true ? (
-            <Banner
-              className="moderation-report-success"
-              title={t('moderation.report.success')}
-              tone="success"
+    <Dialog
+      className="moderation-report"
+      closeLabel={t('moderation.report.close')}
+      description={t('moderation.report.detail')}
+      footer={
+        result?.ok === true ? (
+          <Button onClick={close}>{t('moderation.report.done')}</Button>
+        ) : (
+          <>
+            <Button disabled={mutation.isPending} onClick={close} tone="quiet">
+              {t('moderation.report.cancel')}
+            </Button>
+            <Button
+              disabled={mutation.isPending}
+              form={formId}
+              icon={mutation.isPending ? <Spinner /> : <Flag aria-hidden="true" />}
+              type="submit"
             >
-              <p>{t('moderation.report.successDetail')}</p>
+              {t(mutation.isPending ? 'moderation.report.submitting' : 'moderation.report.submit')}
+            </Button>
+          </>
+        )
+      }
+      onClose={close}
+      title={t('moderation.report.title')}
+    >
+      {result?.ok === true ? (
+        <Banner
+          className="moderation-report-success"
+          title={t('moderation.report.success')}
+          tone="success"
+        >
+          <p>{t('moderation.report.successDetail')}</p>
+          <Details summary={t('moderation.report.details')}>
+            <code>{result.value.caseId}</code>
+          </Details>
+        </Banner>
+      ) : (
+        <form
+          className="moderation-report-form"
+          id={formId}
+          onSubmit={(event) => {
+            event.preventDefault();
+            mutation.mutate();
+          }}
+        >
+          <Field label={t('moderation.report.reason')}>
+            <select
+              disabled={mutation.isPending}
+              onChange={(event) => {
+                setReason(parseReason(event.currentTarget.value));
+              }}
+              value={reason}
+            >
+              {moderationReasons.map((option) => (
+                <option key={option} value={option}>
+                  {t(`moderation.reason.${option}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t('moderation.report.description')}>
+            <textarea
+              disabled={mutation.isPending}
+              maxLength={4_096}
+              onChange={(event) => {
+                setDescription(event.currentTarget.value);
+              }}
+              placeholder={t('moderation.report.descriptionPlaceholder')}
+              rows={4}
+              value={description}
+            />
+          </Field>
+          <label className="moderation-evidence-choice">
+            <input
+              checked={includePreview}
+              disabled={mutation.isPending || message.preview === null}
+              onChange={(event) => {
+                setIncludePreview(event.currentTarget.checked);
+              }}
+              type="checkbox"
+            />
+            <span>
+              <strong>{t('moderation.report.includePreview')}</strong>
+              <small>{t('moderation.report.includePreviewDetail')}</small>
+            </span>
+          </label>
+          {message.endToEndEncrypted ? (
+            <p className="moderation-encryption-note">
+              <ShieldCheck aria-hidden="true" />
+              {t('moderation.report.encrypted')}
+            </p>
+          ) : null}
+          {result?.ok === false ? (
+            <Banner tone="danger" title={t('moderation.report.failed')}>
+              {result.error.retryAfterSeconds === undefined ? null : (
+                <p>
+                  {t('moderation.report.retryAfter', {
+                    count: result.error.retryAfterSeconds,
+                  })}
+                </p>
+              )}
               <Details summary={t('moderation.report.details')}>
-                <code>{result.value.caseId}</code>
+                <code>{result.error.code}</code>
               </Details>
             </Banner>
-          ) : (
-            <form
-              className="moderation-report-form"
-              id={formId}
-              onSubmit={(event) => {
-                event.preventDefault();
-                mutation.mutate();
-              }}
-            >
-              <Field label={t('moderation.report.reason')}>
-                <select
-                  disabled={mutation.isPending}
-                  onChange={(event) => {
-                    setReason(parseReason(event.currentTarget.value));
-                  }}
-                  value={reason}
-                >
-                  {moderationReasons.map((option) => (
-                    <option key={option} value={option}>
-                      {t(`moderation.reason.${option}`)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label={t('moderation.report.description')}>
-                <textarea
-                  disabled={mutation.isPending}
-                  maxLength={4_096}
-                  onChange={(event) => {
-                    setDescription(event.currentTarget.value);
-                  }}
-                  placeholder={t('moderation.report.descriptionPlaceholder')}
-                  rows={4}
-                  value={description}
-                />
-              </Field>
-              <label className="moderation-evidence-choice">
-                <input
-                  checked={includePreview}
-                  disabled={mutation.isPending || message.preview === null}
-                  onChange={(event) => {
-                    setIncludePreview(event.currentTarget.checked);
-                  }}
-                  type="checkbox"
-                />
-                <span>
-                  <strong>{t('moderation.report.includePreview')}</strong>
-                  <small>{t('moderation.report.includePreviewDetail')}</small>
-                </span>
-              </label>
-              {message.endToEndEncrypted ? (
-                <p className="moderation-encryption-note">
-                  <ShieldCheck aria-hidden="true" />
-                  {t('moderation.report.encrypted')}
-                </p>
-              ) : null}
-              {result?.ok === false ? (
-                <Banner tone="danger" title={t('moderation.report.failed')}>
-                  {result.error.retryAfterSeconds === undefined ? null : (
-                    <p>
-                      {t('moderation.report.retryAfter', {
-                        count: result.error.retryAfterSeconds,
-                      })}
-                    </p>
-                  )}
-                  <Details summary={t('moderation.report.details')}>
-                    <code>{result.error.code}</code>
-                  </Details>
-                </Banner>
-              ) : null}
-            </form>
-          )}
-        </Dialog>
-      ) : null}
-    </>
+          ) : null}
+        </form>
+      )}
+    </Dialog>
   );
 }
 

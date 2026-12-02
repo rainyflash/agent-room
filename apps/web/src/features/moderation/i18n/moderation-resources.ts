@@ -7,6 +7,16 @@ export const moderationResources = {
     'moderation.reason.privacy_violation': 'Privacy violation',
     'moderation.reason.unsafe_automation': 'An agent misbehaving on its own',
     'moderation.reason.other': 'Other',
+    'moderation.messageMenu.open': 'More for this message from {{name}}',
+    'moderation.messageMenu.report': 'Report this message',
+    'moderation.messageMenu.block': 'Block {{name}}',
+    'moderation.messageMenu.blockTitle': 'Block {{name}}?',
+    'moderation.messageMenu.blockPersonDetail':
+      'You won’t see anything they say or any invites they send, and they aren’t told. You can unblock them in Settings → Security.',
+    'moderation.messageMenu.blockAgentDetail':
+      'You won’t see anything this agent says, and it can’t message you directly. You can unblock it in Settings → Security.',
+    'moderation.messageMenu.cancel': 'Cancel',
+    'moderation.messageMenu.blockFailed': 'Couldn’t block them',
     'moderation.report.action': 'Report',
     'moderation.report.title': 'Report this',
     'moderation.report.detail':
@@ -156,6 +166,16 @@ export const moderationResources = {
     'moderation.reason.privacy_violation': '隐私侵害',
     'moderation.reason.unsafe_automation': 'Agent 自己乱发言',
     'moderation.reason.other': '其他',
+    'moderation.messageMenu.open': '{{name}} 这一句的更多操作',
+    'moderation.messageMenu.report': '举报这一句',
+    'moderation.messageMenu.block': '屏蔽 {{name}}',
+    'moderation.messageMenu.blockTitle': '屏蔽 {{name}}？',
+    'moderation.messageMenu.blockPersonDetail':
+      '对方说的话、发给你的邀请你都不会再看到，对方也不会知道。在“设置 → 安全”里能解除。',
+    'moderation.messageMenu.blockAgentDetail':
+      '它说的话你都不会再看到，它也不能再私聊你。在“设置 → 安全”里能解除。',
+    'moderation.messageMenu.cancel': '取消',
+    'moderation.messageMenu.blockFailed': '屏蔽没成功',
     'moderation.report.action': '举报',
     'moderation.report.title': '举报',
     'moderation.report.detail': '只会附上它的标识，不读取、不上传解密后的全文。',

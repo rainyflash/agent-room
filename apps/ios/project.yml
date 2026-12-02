@@ -14,7 +14,7 @@ settings:
     DEVELOPMENT_TEAM: BU45348SS5
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: 0.1.0
-    CURRENT_PROJECT_VERSION: 1
+    CURRENT_PROJECT_VERSION: 2
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
@@ -41,6 +41,11 @@ targets:
           - $(AppIdentifierPrefix)dev.agent-room.ios.shared
         com.apple.security.application-groups:
           - group.dev.agent-room.ios
+        # 通用链接（specs/ios-app/app-store.md 第 3 步）：这两个域名回 apple-app-site-association，
+        # 上面的分享页、邀请链接点了直接在应用里打开（tools/prodops/render.py 的 IOS_APP_ID）。
+        com.apple.developer.associated-domains:
+          - applinks:agentroom.chat
+          - applinks:app.agentroom.chat
     info:
       path: AgentRoom/Info.plist
       properties:
@@ -64,11 +69,6 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: Take a photo to send in a room.
         NSPhotoLibraryUsageDescription: Choose photos to send in a room.
         NSPhotoLibraryAddUsageDescription: Save images from rooms to your photos.
@@ -79,7 +79,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.agent-room.ios
         PRODUCT_NAME: AgentRoom
-        TARGETED_DEVICE_FAMILY: '1,2'
+        # 只上 iPhone（specs/ios-app/app-store.md 第 1 步）：iPad 上照样能装，按 iPhone 的样子放大。
+        TARGETED_DEVICE_FAMILY: '1'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_CFBundleDisplayName: Agent Room
@@ -113,7 +114,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.agent-room.ios.notifications
         PRODUCT_NAME: AgentRoomNotificationService
-        TARGETED_DEVICE_FAMILY: '1,2'
+        TARGETED_DEVICE_FAMILY: '1'
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
   AgentRoomTests:

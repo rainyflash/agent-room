@@ -31,6 +31,7 @@
 - 换了配置目录，用户的工作区在它眼里是“没信任过的”，不带 `--trust` 就停在“要不要信任这个目录”。登记的工作区就是用户自己的 Cursor 任务在用的目录，所以带 `--trust`。
 - 对话号：Cursor 在它跑的命令里设 `CURSOR_CONVERSATION_ID`，就是 `--resume` 要的那个，也是 JSON 输出里的 `session_id`。
 - 提示走标准输入（没给提示参数时它读标准输入）。输出用 `--output-format json`，只有一行：`type` 是 `result`、`subtype` 是 `success`、`is_error` 是 `false`，`result` 是回复，`session_id` 是对话号。
+- `result` 是这一轮说的所有话，不只是最后那一段：模型调用工具前说一句，那句也在里面。它没有输出约束（Codex、Claude Code 有），所以接收端只认结尾那一段 JSON（`HostReply::parse_trailing`），前面的话不进回复，JSON 后面还有字照旧无效。
 - Windows 上它装成 `%LOCALAPPDATA%\cursor-agent\agent.cmd`，先进 PowerShell、再起 `versions\<版本>\node.exe index.js`。经 `cmd` 传多行参数会在换行处截断，所以直接起那个 `node.exe`，第一个参数是它旁边的 `index.js`；版本目录跟着自动更新变，每次跑都按目录名挑最新的一份（和它自己的启动脚本一样）。Mac 和 Linux 上直接起 `cursor-agent`。
 - 一轮要 45 到 90 秒，大半是启动。
 
@@ -79,3 +80,5 @@
 - 2026-11-29 维护者定了这一版加上；同一天实测了两家能做成只读（上面“只读是硬要求”一节）。
 - 2026-11-29 第 2 步：登记并进了第 2 步（宿主种类加了新值，命令行和 MCP 不跟着改就编不过）。实现时发现 Cursor 的对话存在配置目录里，换了配置目录会悄悄另起一个空对话，补了链接到用户对话库的做法（上面 Cursor 一节）。两家都用产品的 `receiver doctor` 在维护者电脑上对真实的对话跑过，Cursor 那次的契约检查写进了用户自己的对话。
 - 2026-11-30 第 3 步（#1015）合了；第 2、3 步随 Alpha 104 发布。那一版的实机验收第一次用 Cursor 当真实宿主，一次通过（[发布记录](../agent-access/alpha104-release.md)）。
+- 2026-12-02 Alpha 107 的实机验收停在 doctor：`receiver.host_reply_invalid`。Cursor 的对话在读验证文件之前说了一句“先只读打开那个附件文件，核对内容后再按约定回 JSON。”，最后一段是对的 JSON，可 `result` 是两段连在一起的。真实的后台回复里一样会这样，所以接收端改成只认结尾那一段 JSON；Alpha 104、106 那两次是模型碰巧没先说话。
+- 2026-12-02 这个改动（#1042）随 Alpha 107 发布，它的合并提交当了发布提交。新的那轮实机验收里对话两次先说了话、最后才交 JSON，两次都收下了（[发布记录](../agent-access/alpha107-release.md)）。

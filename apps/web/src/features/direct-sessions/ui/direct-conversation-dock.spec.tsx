@@ -102,6 +102,7 @@ function controller(): DirectSessionController {
     clearFailure: vi.fn(),
     failedAction: null,
     failure: null,
+    ignores: () => false,
     isBlocked: () => false,
     loading: false,
     markDisplayed: vi.fn(() => Promise.resolve(undefined)),
@@ -112,6 +113,9 @@ function controller(): DirectSessionController {
     retry: vi.fn(() => Promise.resolve(undefined)),
     sessions: [session],
     setBlocked: vi.fn(() =>
+      Promise.resolve(err({ code: 'direct_session.test_unavailable', retryable: false })),
+    ),
+    setPersonBlocked: vi.fn(() =>
       Promise.resolve(err({ code: 'direct_session.test_unavailable', retryable: false })),
     ),
   };

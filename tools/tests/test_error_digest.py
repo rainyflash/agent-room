@@ -372,6 +372,17 @@ class NoiseTableTests(unittest.TestCase):
         digest = summarize({"control-plane": [], "identity": [], "synapse": [line], "gateway": []}, load_noise(NOISE_FILE))
         self.assertEqual([], [f.signature.summary for f in digest.findings])
 
+    def test_synapse_startup_banner_is_noise(self) -> None:
+        lines = [
+            "2026-12-01 07:27:13,001 WARNING synapse.config.logger ***** STARTING SERVER *****",
+            "2026-12-01 07:27:13,002 WARNING synapse.config.logger Server /usr/local/lib/python3.12/site-packages/synapse/app/homeserver.py version 1.159.0",
+            "2026-12-01 07:27:13,003 WARNING synapse.config.logger Copyright (c) 2023 New Vector, Inc",
+            "2026-12-01 07:27:13,004 WARNING synapse.config.logger something else went wrong",
+        ]
+        digest = summarize({"control-plane": [], "identity": [], "synapse": lines, "gateway": []}, load_noise(NOISE_FILE))
+        self.assertEqual(len(digest.findings), 1)
+        self.assertIn("something else", digest.findings[0].signature.summary)
+
     def test_known_noise_is_not_reported_but_real_problems_are(self) -> None:
         presence_429 = SYNAPSE_ACCESS_403.replace(" 77B 403 ", " 77B 429 ").replace('"GET ', '"PUT ')
         account_data_404 = SYNAPSE_ACCESS_403.replace(" 77B 403 ", " 77B 404 ").replace(
@@ -562,6 +573,17 @@ class NoiseTableTests(unittest.TestCase):
         self.assertEqual(digest.findings, [])
         self.assertEqual(sum(digest.ignored.values()), 1)
 
+    def test_login_address_missing_response_type_is_noise(self) -> None:
+        line = (
+            "2026-12-02 06:14:27,000 ERROR [org.keycloak.services] (executor-thread-3) "
+            "KC-SERVICES0092: Missing parameter: response_type"
+        )
+        other = line.replace("response_type", "scope")
+        digest = summarize({"identity": [line, other]}, load_noise(NOISE_FILE))
+        self.assertEqual(len(digest.findings), 1)
+        self.assertIn("Missing parameter: scope", digest.findings[0].sample)
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
     def test_client_registration_refused_by_trusted_hosts_policy_is_noise(self) -> None:
         refused = (
             "2026-11-28 02:58:12,300 WARN  [org.keycloak.services] (executor-thread-7) KC-SERVICES0099: Operation "
@@ -669,6 +691,29 @@ class NoiseTableTests(unittest.TestCase):
             [
                 "WARN agent_room_control_plane::error 设备认证请求失败 failure=InvalidToken "
                 "operation=device.authenticate @ POST /agent-instances/{id}/verification"
+            ],
+        )
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
+    def test_stale_device_proof_on_refresh_is_noise(self) -> None:
+        def failure(step: str) -> str:
+            return (
+                CONTROL_JOIN_CODE.replace("Agent 口令请求失败", "设备认证请求失败")
+                .replace("private_room.join_code.reveal", "device.proof")
+                .replace('"failure": "NotFound"', f'"failure": "InvalidProof", "step": "{step}"')
+                .replace('"GET"', '"POST"')
+                .replace(f"/devices/current/private-rooms/{CATALOG_ID}/code", "/auth/devices/refresh")
+            )
+
+        digest = summarize(
+            {"control-plane": [failure("too_old"), failure("signature")]},
+            load_noise(NOISE_FILE),
+        )
+        self.assertEqual(
+            [finding.signature.summary for finding in digest.findings],
+            [
+                "WARN agent_room_control_plane::error 设备认证请求失败 failure=InvalidProof "
+                "operation=device.proof @ POST /auth/devices/refresh"
             ],
         )
         self.assertEqual(sum(digest.ignored.values()), 1)

@@ -31,11 +31,21 @@ export function SessionProvider({ children, dependencies }: SessionProviderProps
     const handleOnline = (): void => {
       send({ type: 'ONLINE' });
     };
+    // 窗口回到前台、页面又看得见了（电脑睡醒、手机从后台回来），消息没连上的话马上再连一次。
+    const handleWake = (): void => {
+      if (document.visibilityState === 'visible') send({ type: 'WAKE' });
+    };
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
+    window.addEventListener('focus', handleWake);
+    window.addEventListener('pageshow', handleWake);
+    document.addEventListener('visibilitychange', handleWake);
     return () => {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('focus', handleWake);
+      window.removeEventListener('pageshow', handleWake);
+      document.removeEventListener('visibilitychange', handleWake);
     };
   }, [send]);
 

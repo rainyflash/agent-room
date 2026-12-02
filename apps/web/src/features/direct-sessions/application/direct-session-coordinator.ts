@@ -40,6 +40,22 @@ export class DirectSessionCoordinator {
     );
   }
 
+  /** 这个聊天账户在不在你的忽略名单里（人和 Agent 都看这一份）。 */
+  ignores(matrixUserId: string): boolean {
+    return this.#matrix.ignoredUsers().some((user) => user.matrixUserId === matrixUserId);
+  }
+
+  /**
+   * 屏蔽一个人：只靠聊天账户的忽略名单，Synapse 从此不把他说的话、发的邀请交给你，他不知道
+   * （`specs/ios-app/app-store.md` 第 2 步）。人没有私聊，服务器上不用另记。解除也在“设置 → 安全”里。
+   */
+  setPersonBlocked(
+    matrixUserId: string,
+    blocked: boolean,
+  ): Promise<Result<void, DirectSessionFailure>> {
+    return this.#matrix.setIgnored(matrixUserId, blocked);
+  }
+
   async open(targetAgentId: string): Promise<Result<DirectSession, DirectSessionFailure>> {
     const opened = await this.#controlPlane.open(targetAgentId);
     if (!opened.ok) {

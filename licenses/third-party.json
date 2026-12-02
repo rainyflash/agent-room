@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "inputs": {
-    "Cargo.lock": "a1a6455a60771e6209ae0a73fe3bf77339e805ac39f367fe9a32c7a1a00944af",
-    "pnpm-lock.yaml": "7d16abd75382553fc68a444c3581a3cc4105b5ca052dba847da9bc4b41cc68df"
+    "Cargo.lock": "b216dc4a8e38dd30b2184cdc2f17fbc3cd5529a5a767b26fc77212819d7b0fe8",
+    "pnpm-lock.yaml": "0b2894befd6548314682aaf7b4c16d83ced5d7f83772eae90cde2654d1c49150"
   },
   "dependencies": [
     {
@@ -7399,13 +7399,6 @@
     },
     {
       "ecosystem": "npm",
-      "name": "@isaacs/fs-minipass",
-      "version": "4.0.1",
-      "license": "ISC",
-      "source": "https://www.npmjs.com/package/@isaacs/fs-minipass/v/4.0.1"
-    },
-    {
-      "ecosystem": "npm",
       "name": "@isaacs/nonrecursive-glob-match",
       "version": "1.1.0",
       "license": "BlueOak-1.0.0",
@@ -8257,13 +8250,6 @@
       "version": "2.1.0",
       "license": "BSD-2-Clause",
       "source": "https://www.npmjs.com/package/cheerio-select/v/2.1.0"
-    },
-    {
-      "ecosystem": "npm",
-      "name": "chownr",
-      "version": "3.0.0",
-      "license": "BlueOak-1.0.0",
-      "source": "https://www.npmjs.com/package/chownr/v/3.0.0"
     },
     {
       "ecosystem": "npm",
@@ -9815,9 +9801,9 @@
     {
       "ecosystem": "npm",
       "name": "minimatch",
-      "version": "11.0.5",
+      "version": "11.0.10",
       "license": "BlueOak-1.0.0",
-      "source": "https://www.npmjs.com/package/minimatch/v/11.0.5"
+      "source": "https://www.npmjs.com/package/minimatch/v/11.0.10"
     },
     {
       "ecosystem": "npm",
@@ -9832,13 +9818,6 @@
       "version": "7.1.3",
       "license": "BlueOak-1.0.0",
       "source": "https://www.npmjs.com/package/minipass/v/7.1.3"
-    },
-    {
-      "ecosystem": "npm",
-      "name": "minizlib",
-      "version": "3.1.0",
-      "license": "MIT",
-      "source": "https://www.npmjs.com/package/minizlib/v/3.1.0"
     },
     {
       "ecosystem": "npm",
@@ -10739,9 +10718,9 @@
     {
       "ecosystem": "npm",
       "name": "tar",
-      "version": "7.5.22",
+      "version": "8.0.4",
       "license": "BlueOak-1.0.0",
-      "source": "https://www.npmjs.com/package/tar/v/7.5.22"
+      "source": "https://www.npmjs.com/package/tar/v/8.0.4"
     },
     {
       "ecosystem": "npm",
@@ -10760,9 +10739,9 @@
     {
       "ecosystem": "npm",
       "name": "terser",
-      "version": "5.51.2",
+      "version": "5.51.4",
       "license": "BSD-2-Clause",
-      "source": "https://www.npmjs.com/package/terser/v/5.51.2"
+      "source": "https://www.npmjs.com/package/terser/v/5.51.4"
     },
     {
       "ecosystem": "npm",
@@ -11365,13 +11344,6 @@
       "version": "3.1.1",
       "license": "ISC",
       "source": "https://www.npmjs.com/package/yallist/v/3.1.1"
-    },
-    {
-      "ecosystem": "npm",
-      "name": "yallist",
-      "version": "5.0.0",
-      "license": "BlueOak-1.0.0",
-      "source": "https://www.npmjs.com/package/yallist/v/5.0.0"
     },
     {
       "ecosystem": "npm",

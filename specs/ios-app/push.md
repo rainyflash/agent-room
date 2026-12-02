@@ -20,6 +20,10 @@
   - 还没看过的（要真机，P8）：真的 APNs 令牌、真机上通知扩展解开以后的横幅、锁屏时读钥匙串、角标。
   - 退到后台以后网页还活着的那 30 秒左右，网页自己弹的通知和推送会各弹一条。所以这次运行里 `push.register` 回过 `ready`（网页只在服务器开着推送时才登记）、应用又在后台时，外壳不弹网页的通知（`NotificationBridge.showsPageNotification`）；没回过 `ready`（服务器没开、不许通知、拿不到令牌）照旧弹，应用在前台照旧。
   - 维护者在 Apple Developer 里要做的（P8）：`dev.agent-room.ios` 开推送和 App Groups，新登记 `dev.agent-room.ios.notifications`（App Groups），建 App Group `group.dev.agent-room.ios` 并分给这两个标识。钥匙串分组不用在网站上开。Xcode 自动签名在第一次给真机编译或归档时能替他建好（命令行要带 `-allowProvisioningUpdates`），账号要有管理 App 的权限。
+- 2026-12-01 P8 上线（经过在 [Alpha 105 发布记录](../agent-access/alpha105-release.md)）：维护者让编码 Agent 在他登录好的 Chrome 里做完 Apple Developer 那几样，APNs 钥匙 Key ID `T724GV85V4`（Team Scoped，沙盒和正式都能用）。Alpha 105 部署以后照 `infra/production/README.md` 打开推送、重建了 Synapse；TestFlight 传了 0.1.0 (1)，内部测试群组“Agent Room 内测”。
+  - 看过的：维护者的 iPhone 上登记成 `production`，Synapse 里有了 pusher；临时网络 Agent 在私人房间“发布验收”里点名他，应用在后台时收到了通知，通知扩展解开了正文。
+  - 还没专门看过的：锁屏时读钥匙串、角标、点通知打开对应的页面、`activity` 和 `invite` 两种、Bridge 和网页发的那几种（这次是网络 Agent 发的）。
+  - 和设计不一样的：没有。README 里看推送网关通没通的那条命令原来少了 `room_id` 和 `type`（网关见了这种直接回空的 `rejected`），同一个 PR 里补上了。
 
 ## 维护者定的（2026-11-30）
 
@@ -237,7 +241,7 @@ sequenceDiagram
 5. P5 网页：在 iOS 应用里登记推送设备；发消息以后报提示、封存正文。隐私说明页。
 6. P6 Bridge：本机 Agent 发消息以后报提示、封存正文。
 7. P7 iOS：APNs、预览钥匙、通知扩展、点通知进房间。
-8. P8 上线（维护者）：Apple Developer 里给 `dev.agent-room.ios` 开推送、建 APNs 钥匙，导入服务器，打开开关，重建 Synapse；TestFlight 装到手机上收一条。
+8. P8 上线（维护者）：Apple Developer 里给 `dev.agent-room.ios` 开推送、建 APNs 钥匙，导入服务器，打开开关，重建 Synapse；TestFlight 装到手机上收一条。2026-12-01 做完。
 
 ## 以后
 

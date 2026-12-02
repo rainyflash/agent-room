@@ -1,6 +1,6 @@
 # Agent Room iOS
 
-iPhone 和 iPad 上的 Agent Room。原生外壳里打开网页端（`https://app.agentroom.chat/`），补上系统通知、推送、角标、存文件、系统分享、外链和换服务器。为什么这样做、补了哪几样，见 [设计](../../specs/ios-app/design.md)；推送见 [推送的设计](../../specs/ios-app/push.md)。
+iPhone 上的 Agent Room（只上 iPhone，iPad 上按 iPhone 的样子放大，见 [上架准备](../../specs/ios-app/app-store.md)）。原生外壳里打开网页端（`https://app.agentroom.chat/`），补上系统通知、推送、角标、存文件、系统分享、外链和换服务器。为什么这样做、补了哪几样，见 [设计](../../specs/ios-app/design.md)；推送见 [推送的设计](../../specs/ios-app/push.md)。
 
 ## 要什么
 
@@ -32,6 +32,22 @@ xcodebuild -project AgentRoom.xcodeproj -scheme AgentRoom -destination 'platform
 - 外壳：推送（`aps-environment`，调试版 `development`、发布版 `production`，来自构建设置 `APS_ENVIRONMENT`）、钥匙串分组 `<团队前缀>dev.agent-room.ios.shared`、App Group `group.dev.agent-room.ios`。
 - 通知扩展：同一个钥匙串分组和 App Group。预览私钥在钥匙串里两边共用，推送攒下的角标条数和安装编号在 App Group 里。
 
+## 传到 TestFlight
+
+App Store Connect 里的应用是“Agent Room”（`dev.agent-room.ios`），内部测试群组“Agent Room 内测”开着自动分发，传上去处理完就到了群组里的人手上。每次传之前把 `project.yml` 的 `CURRENT_PROJECT_VERSION` 加一（同一个版本号不能传两次），再 `xcodegen generate`。
+
+```bash
+xcodebuild -project AgentRoom.xcodeproj -scheme AgentRoom -configuration Release -destination generic/platform=iOS -archivePath build/AgentRoom.xcarchive -allowProvisioningUpdates archive
+```
+
+```bash
+xcodebuild -exportArchive -archivePath build/AgentRoom.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export -allowProvisioningUpdates
+```
+
+`ExportOptions.plist` 不入库，写上 `method` 为 `app-store-connect`、`destination` 为 `upload`、`teamID` 为 `BU45348SS5`、`signingStyle` 为 `automatic`。签名报 “login details were rejected” 而 Xcode 的 Apple 账户里团队是空的，是账户的登录过期了：在 Xcode → Settings → Apple Accounts 里退出再登录一次。上传偶尔卡着不动，停掉重传就好。新加了能力（比如 Associated Domains）时，导出带着 `-allowProvisioningUpdates` 会自己在 App ID 上打开它、新建描述文件，不用先去 Apple Developer 里点（0.1.0 (2) 就是这样）。
+
+内测的人要先是 App Store Connect 里的用户、接受了邀请，才加得进内部群组；加进去以后还要在手机上接受 TestFlight 的邀请（邮件里的链接，或在 TestFlight 里输兑换码），才看得到应用。
+
 ## 目录
 
 | 路径                                  | 管什么                                                                                                 |
@@ -62,6 +78,8 @@ xcrun simctl spawn booted log stream --predicate 'subsystem == "dev.agent-room.i
 
 - 应用图标和启动画面的标志照 `apps/web/public/agent-room-mark.svg` 画，换标志时一起换 `Assets.xcassets` 里的几张图。
 - 通知扩展里解开的名字和正文不进日志；日志只记“解不开”“没有钥匙”这样的话。
+- 应用和通知扩展各有一份隐私清单（`PrivacyInfo.xcprivacy`）：新用到要写理由的接口（`UserDefaults`、文件时间、开机时间、剩余空间这类）就在用到它的那一份里加上理由，不然交审核会被打回来；收的数据变了，应用那一份和 App Store Connect 里的“App 隐私”一起改，照隐私说明页。
+- 通用链接（`specs/ios-app/app-store.md` 第 3 步）：哪些地址交给应用写在两处，要一起改：服务器回的 apple-app-site-association（`tools/prodops/render.py` 的 `BARE_DOMAIN_APP_LINKS`、`APP_DOMAIN_APP_LINKS`），应用里点了以后去哪儿（`Shell/LinkedPage.swift`）。网页加了新页面会跟着 `APP_PAGE_PATHS` 自动交给应用。模拟器里没法真点（系统要从 Apple 的 CDN 读那份文件），`LinkedPageTests` 卡着规则。
 
 ## 在模拟器里发一条推送
 

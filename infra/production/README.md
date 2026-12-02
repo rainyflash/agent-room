@@ -152,11 +152,11 @@ iOS 应用关着时，控制面经苹果的 APNs 把“有人找你”推到手�
      up --detach --wait --no-deps --force-recreate --no-build --pull never synapse
    ```
 
-6. 看一眼通了没有。Synapse 那边认不出的 `pushkey` 回 `{"rejected":["check"]}`；公网上 `https://<apiDomain>/_matrix/push/v1/notify` 和 `https://<appDomain>/_agent-room/api/_matrix/push/v1/notify` 都回 404。
+6. 看一眼通了没有。Synapse 那边认不出的 `pushkey` 回 `{"rejected":["check"]}`；公网上 `https://<apiDomain>/_matrix/push/v1/notify` 和 `https://<appDomain>/_agent-room/api/_matrix/push/v1/notify` 都回 404。发的通知要带 `room_id` 和 `type`：缺了的网关当成不用推、直接回 `{"rejected":[]}`，看不出通没通。
 
    ```bash
    docker exec "$(docker ps -q --filter label=com.docker.compose.project=agent-room --filter label=com.docker.compose.service=synapse)" \
-     python -c 'import urllib.request as u; print(u.urlopen(u.Request("http://10.231.218.2:8090/_matrix/push/v1/notify", data=b"{\"notification\":{\"devices\":[{\"pushkey\":\"check\"}]}}", headers={"Content-Type": "application/json"}), timeout=5).read())'
+     python -c 'import urllib.request as u, json; body = json.dumps({"notification": {"room_id": "!check:localhost", "type": "m.room.message", "event_id": "$check", "devices": [{"pushkey": "check"}]}}).encode(); print(u.urlopen(u.Request("http://10.231.218.2:8090/_matrix/push/v1/notify", data=body, headers={"Content-Type": "application/json"}), timeout=5).read())'
    ```
 
 钥匙不对时控制面起不来，`control-plane-reload` 等健康检查会失败：把 `push` 删掉再跑一次 `control-plane-reload` 就回到没开的样子。关掉推送也是这样；Synapse 下次重建前还接在 `push` 上，不碍事。

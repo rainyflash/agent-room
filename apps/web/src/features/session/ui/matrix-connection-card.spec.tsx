@@ -5,7 +5,7 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { SessionFailure, WebSession } from '../domain/session';
-import type { SessionContext } from '../domain/session-machine';
+import { QUIET_AUTOMATIC_RETRIES, type SessionContext } from '../domain/session-machine';
 import { MatrixConnectionCard } from './matrix-connection-card';
 import { MatrixConnectionToast } from './matrix-connection-toast';
 import { initializeI18n, i18n } from '@/shared/i18n/i18n';
@@ -52,6 +52,7 @@ function givenSession(value: string, overrides: Partial<SessionContext> = {}) {
   const context: SessionContext = {
     authenticationMode: 'automatic',
     authenticationTarget: 'matrix',
+    automaticRetries: 0,
     connection: null,
     controlStatus: 'ready',
     failure: null,
@@ -77,8 +78,11 @@ afterEach(() => {
 });
 
 describe('房间页：消息没连上时的卡片', () => {
-  it('聊天登录没拿到：说消息没连上，“重新连接”交给会话', () => {
-    const send = givenSession('degraded', { failure: timedOut });
+  it('聊天登录没拿到、自己再连了几次也没好：说消息没连上，“重新连接”交给会话', () => {
+    const send = givenSession('degraded', {
+      automaticRetries: QUIET_AUTOMATIC_RETRIES,
+      failure: timedOut,
+    });
     renderWithI18n(<MatrixConnectionCard fallback={<p>fallback</p>} />);
 
     expect(screen.getByText('Messages are not connected')).toBeVisible();
@@ -108,7 +112,10 @@ describe('房间页：消息没连上时的卡片', () => {
 
 describe('提示栈：消息没连上', () => {
   it('要人动手时常驻一条，按钮交给会话', () => {
-    const send = givenSession('degraded', { failure: timedOut });
+    const send = givenSession('degraded', {
+      automaticRetries: QUIET_AUTOMATIC_RETRIES,
+      failure: timedOut,
+    });
     renderWithI18n(<MatrixConnectionToast hidden={false} />);
 
     expect(screen.getByText('Messages are not connected')).toBeVisible();
@@ -117,7 +124,7 @@ describe('提示栈：消息没连上', () => {
   });
 
   it('页面自己会说、或者正在连时不提示', () => {
-    givenSession('degraded', { failure: timedOut });
+    givenSession('degraded', { automaticRetries: QUIET_AUTOMATIC_RETRIES, failure: timedOut });
     const { container, rerender } = renderWithI18n(<MatrixConnectionToast hidden />);
     expect(container).toBeEmptyDOMElement();
 

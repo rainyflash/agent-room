@@ -25,7 +25,8 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 - 推之前在本地检查：
   - `cargo fmt --all -- --check`；
   - 与 CI 同款的 clippy：`cargo clippy --workspace --all-targets --all-features -- -D warnings`。只查几个包会漏掉别的包里的告警（比如 `result_large_err`、`struct_field_names`），CI 查的是整个 workspace；
-  - 改了 Markdown 或前端代码就跑 prettier（`specs/` 在 `.prettierignore` 里）。
+  - 改了 Markdown 或前端代码就跑 prettier（`specs/` 在 `.prettierignore` 里）；
+  - 改了公开文档（README、`docs/`、`infra/` 下的说明）就跑一次 `python3 tools/open_source.py`：它不许写 `example.org`、`TODO` 这类占位，只在派发 `suite=all` 的“供应链与物料清单”里跑，PR 上是 skipped。#1030 带进去的 `example.org` 到 Alpha 106 的预检才红。
 - clippy 开了 `too_many_lines`（100 行），函数太长就拆出辅助函数。测试函数也算。
 - 合并到 main 的数据库迁移不再改（SQLx 记着每个迁移的校验和），要改就新加一个。
 - 设了自动合并的 PR，CI 一绿就会合。要补的提交（比如在 CLAUDE.md 里记上 PR 号）先推上去，再设自动合并。#316 就是补的提交还没推上去就合了，后续改动只好另开 #317。
@@ -153,7 +154,9 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
     - Linux 和 Mac 上开着文件的目录挪得动，这两条只有 `#[cfg(windows)]` 的测试和 CI 的 Windows 原生检查走得到。
 - **Windows 具名管道会踩坏堆。** tokio 的客户端在“丢弃连接”与“I/O 驱动处理同一管道”并发时会出这个问题（上游 mio#2011）。#145 起，本地客户端连接都放在专用的单线程运行时线程上跑；上游修好之前别拆。
 - **Windows 凭据管理器会吞掉重叠的写入和删除。** 产品代码经 `SystemCredentialStore` 逐个调用，新代码别直接用 `keyring`。
+- **桌面端探 Bridge 时本机连接半路断开，别一次就停机**（2026-12-01）。电脑睡着、应用被系统挂起时，探测连上以后迟迟发不出握手，Bridge 等满 5 秒就关掉这条连接（`bridge.log` 里 `bridge.ipc.handshake_timeout`），桌面端醒来读到 `bridge.ipc.protocol_failed`。以前托管的 Bridge 一碰上就停机、不再探测，维护者的 Mac 一周停了 5 次，每次都要点“重试”。现在先当成正在重连，接连断满 5 次（`MAX_CONSECUTIVE_INTERRUPTIONS`）才停机，Bridge 好好应答一次就从头数（`BridgeRestartPolicy::managed_probe_interrupted`）；醒来那一次探测（`handle_resume`）也一样。
 - **网页加密库的锁同一个页面里也会抢。** 每台设备的加密库由一把 Web Locks 锁守着，拿锁只等 1 秒，等不到就报“已在另一个窗口打开”。睡眠醒来、网络断了又连上时会接连恢复会话，上一次还拿着锁，2026-10-09 维护者的 Mac 就因此停住。现在新的一次先叫停上一次、等它放开锁（`RESTORE_HANDOFF_WAIT_MS`），等不到报 `matrix.restore_stuck`。改恢复流程时，被取代的那次也要尽快收尾、放开锁。
+- **消息没连上时会话自己再连**（2026-12-01）。电脑睡醒、手机从后台回来时第一次恢复常常赶在网络通之前，以前停在 `degraded` 等人点“重新连接”，网页、桌面端、iPhone 放一会儿都要人点。现在过一会儿能好的那几种（`AUTOMATIC_RETRY_CODES`）按 2、5、10、30、60 秒退避自己走一遍 `booting`，窗口回到前台（`WAKE`）、网络回来（`ONLINE`）马上再走；头三次界面照“正在连接”说（`QUIET_AUTOMATIC_RETRIES`），之后才摆出错误和按钮，后台照样接着连；人点了“重新连接”又没连上就直接说。连接页（`/connect`）照实显示错误，是“查看详情”去的地方。浏览器验收里要看到这条错误，用 Playwright 的假时钟跳过那几段等待（`interface-refresh.e2e.ts` 的“消息没连上时提示栈”）。登录换不成、身份对不上这类再连也一样的别加进名单，不然会一直自己去走登录。
 - **网页的“最近登录过”只在读会话的那一刻作数**（agent-room-ops#34）。会话打开时只读一次，以前登录过了 5 分钟，删账户、删 Agent 这类确认框还让人勾选、打字，点了才被服务器拒；关掉再开又让人填一遍、再拒一次。现在会话机读到以后照页面自己的钟 5 分钟就改成没有（`RECENT_AUTHENTICATION_WINDOW_MS`，和控制面默认的窗口一样，改控制面的默认值要一起改），发往控制面的请求回 `authentication.reauthentication_required` 时也马上改（`ReauthenticationWatch`，包在注入的控制面 fetch 外面）。新加要最近登录的操作照 `principal.recentlyAuthenticated` 显示就行，不用自己接。
 - **同一个浏览器里一次只让一个标签页走聊天登录。** Synapse 把一次 SSO 的凭据记在一个整个浏览器共用的 Cookie 里，两个标签页前后脚开始，先开始的那个回来时停在 Synapse 的报错页上（`Could not verify session for OIDC callback`，agent-room-ops#17）。新注册的人最常碰上：在新标签页里点了验证邮件，那边登录完，原来那个标签页的登录页（模板里的 `startSessionPolling` 盯着别的标签页）也自己刷新，#588 起也直接回房间，两边不到半秒都开始聊天登录；2026-10-25 四次网页聊天登录里有三次这样。现在开始前在 localStorage 排队（`matrix-sign-in-turn.ts`），等过别人的就用它存下的登录，回来换好登录再撤掉记号。别去掉。
 - **macOS 不让给还没绑定的 socket 设权限。** interprocess 的 `ListenerOptionsExt::mode` 在绑定前调 `fchmod()`，Linux 支持，macOS 一律返回 EINVAL。Bridge 从第一版起就用它，每台 Mac 授权完都报 `bridge.ipc_bind_failed`、建不起本地连接，Linux 和 Windows 的测试照样全过。#320 起绑定后再用 `restrict_socket_to_owner` 收紧到 0600（运行目录先验过 0700），别再用 `mode()`。
@@ -1021,15 +1024,41 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 控制面自己就是推送网关（`POST /_matrix/push/v1/notify`），只在内部网络 `push` 上；API 域名和应用域名上 Caddy 回 404。pusher 和“提到我”的规则由控制面以应用服务冒充本人登记，退出登录不会自动删，`DELETE /push/devices/…` 和 APNs 说令牌没了时由控制面删。
   - 提示、批次、节流都只在一个控制面的内存里，开了推送时部署配置不许多个控制面副本；要多副本先把它们挪进库里。
   - 服务器不存谁被提到、正文、推了什么；日志只记推没推成。
-- 上线（P8）是维护者的：Apple Developer 里给两个 App ID 开推送和 App Group、建 APNs 钥匙，导入服务器（`infra/production/README.md`“打开 iOS 推送”），再单独重建一次 Synapse；TestFlight 装到真机上收一条。
+- 上线（P8）2026-12-01 做完（维护者让编码 Agent 在他登录好的 Chrome 里做，经过在 [Alpha 105 发布记录](./specs/agent-access/alpha105-release.md)）：两个 App ID、App Group、APNs 钥匙（Key ID `T724GV85V4`，只能下载一次，服务器和维护者 Mac 的 `~/.config/agent-room/apns/` 各一份），生产开了推送，TestFlight 内部测试群组“Agent Room 内测”，维护者的 iPhone 收到过一条解开了正文的推送。
+  - 给别的 Apple ID 内测：先在 App Store Connect“用户和访问”里加成用户（最小的“营销”、只给 Agent Room），他接受邀请以后才进得了内部群组的可选名单；加进群组以后他还要接受 TestFlight 那封邀请（或在 TestFlight 里输邮件里的兑换码），手机上才看得到应用。编码 Agent 看不到兑换码。
+  - 新的构建版本照 `apps/ios/README.md`“传到 TestFlight”传，`CURRENT_PROJECT_VERSION` 每次加一。
+  - 手机上开着 Clash 之类的代理时，应用可能停在“暂时无法验证你的账户登录状态”（服务器照常回了，回答没按时到页面），先关掉代理再试。
 
 ### 版本与其他
 
+- Alpha 107 正在发布（2026-12-01）：对话里每一句能举报、能屏蔽发它的人（#1036），服务器回 `apple-app-site-association`、iOS 应用认通用链接（#1037），这是 App Store 上架准备的第 2、3 步（[上架准备](./specs/ios-app/app-store.md)）；另有 minimatch、tar、terser 升级消掉当天新出的 Node 公告（#1039）和错误汇总的一条噪音规则（#1038）。
+  - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha107-preflight`，跑完就删）。#1039 是开版本 PR 前本机 `audit:node` 撞上的，版本 PR 的分支上带着它那个提交，`merge_then_release.py` 先合 #1039、再合版本 PR；`cargo deny check advisories` 在发布机上跑，干净。
+  - 改了 `tools/prodops/render.py`，实机验收要新授权一台设备，维护者批设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 106。
+  - 实机验收的宿主照规矩新建一个 Cursor 对话。
+- Alpha 107 已于 2026-12-02 公开，见 [发布记录](./specs/agent-access/alpha107-release.md)。
+  - 第一个发布提交（`487ebb14`）的实机验收两次停在 doctor 的 `receiver.host_reply_invalid`：Cursor 在调用工具前先说几句，`--output-format json` 的 `result` 是整轮的话，接收端只认整段是一个 JSON。#1042 让 Cursor 这一种只取最后那段回复，照 Alpha 102 的做法让它的合并提交（`82c38219`）当发布提交，新的这轮里对话两次先说了话、回复都收下了。
+  - iOS 应用那一半（通用链接）在 TestFlight 第 2 个构建里，服务器两个域名上的 `apple-app-site-association` 已经核对过；维护者装上以后点一个分享链接看是不是直接在应用里打开。
+- Alpha 106 正在发布（2026-12-01）：电脑睡醒、手机从后台回来以后消息自己再连，不再停在“消息没连上”等人点（#1031）；桌面端探 Bridge 时本机连接半路断开一次不再停机（#1032）；另有错误汇总的一条噪音规则（#1029）。
+  - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha106-preflight`，跑完就删）；`corepack pnpm@10.28.0 audit:node` 干净，`cargo deny check advisories` 在发布机上跑。
+  - 没改登录相关路径，复用 Alpha 105 那台长期验收设备，不用设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 105。
+  - 实机验收的宿主照规矩新建一个 Cursor 对话。
+- Alpha 106 已于 2026-12-01 公开，见 [发布记录](./specs/agent-access/alpha106-release.md)。
+  - 电脑睡醒、手机从后台回来以后消息自己再连（#1031），桌面端探 Bridge 时本机连接半路断开一次不再停机（#1032）。两处实机验收都走不到，要等维护者的 Mac 和 iPhone 更新以后看放久了还要不要人点“重新连接”、Mac 的 `desktop.log` 里还有没有 `bridge.ipc.protocol_failed` 的停机。
+  - 第一次预检红在 `tools/open_source.py`：#1030 往 `infra/production/README.md` 里写了 `example.org`，那一项在 PR 上不跑。改法放进了版本 PR。
+  - 没改登录相关路径，复用 Alpha 105 那台长期验收设备，没要设备码，实机验收一次过。没有迁移，回滚可以退到 Alpha 105。
+  - 版本 PR #1033 合并到网页上线约 1 小时 3 分钟。
 - Alpha 105 正在发布（2026-12-01）：iOS 推送（#1018–#1024，[iOS 客户端](./specs/ios-app/design.md)、[推送设计](./specs/ios-app/push.md)）：控制面的推送设备、推送网关和 APNs，网页、Bridge 和网络 Agent 发完消息报“点了谁”、给每台手机封存正文，iOS 应用的通知扩展；另有 glob 升到 14.0.6（#1025）。
   - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha105-preflight`，跑完就删）；`cargo deny check advisories`、`corepack pnpm@10.28.0 audit:node` 都干净。
   - 改了 `tools/prodops/render.py`（推送的部署配置），实机验收要新授权一台设备，维护者批设备码。带迁移 `202611300001_push_device.sql`（只加一张表）。部署配置没加必填的新变量：`push` 不写就是没开。没改告警规则。
   - 推送默认关。这一版部署以后照 `infra/production/README.md`“打开 iOS 推送”打开：APNs 钥匙（Key ID `T724GV85V4`）已经放在服务器的 `/etc/agent-room/AuthKey_T724GV85V4.p8`；部署配置加 `push.apns`、跑 `control-plane-reload`、单独重建一次 Synapse。Apple Developer 里两个 App ID、App Group 已建好，TestFlight 的内部测试群组“Agent Room 内测”里有维护者。
   - 实机验收的宿主照规矩新建一个 Cursor 对话。
+- Alpha 105 已于 2026-12-01 公开，见 [发布记录](./specs/agent-access/alpha105-release.md)。
+  - iOS 推送的服务器、网页、桌面端和 Bridge 这边（#1018–#1024），glob、cross-spawn 各消掉一条公告（#1025、#1027）。公开以后照 `infra/production/README.md` 打开了推送，TestFlight 装到维护者的 iPhone 上收到了一条带正文的推送。
+  - 版本 PR #1026 的合并提交上，完整 CI 红在当天新出的 cross-spawn 严重公告（GHSA-ghv9-86vm-4v8m）上，公告出在预检以后。#1027 升到 7.1.0，它的合并提交 `f4db864f` 当发布提交；被取代那一轮的记录在发布目录的 `attempt-63e1b23\`。
+  - 改了 `render.py`，新授权了一台验收设备，维护者两分钟就批了设备码。新的长期验收设备是 Alpha 105 这台，Alpha 102 那台的凭据清掉了。
+  - 带迁移 `202611300001_push_device.sql`（只加表），回滚可以退到 Alpha 104。部署配置多了可选的 `push`，没改告警规则。
+  - 全程从维护者的 Mac 经 SSH 操作 Windows 发布机，发布链用一次性计划任务起（见下面“发布”一节）。
+  - 版本 PR #1026 合并到网页上线约 1 小时 36 分钟；从 #1027 合并算约 1 小时 13 分钟。
 - Alpha 104 正在发布（2026-11-30）：停用的网络 Agent 删了钥匙以后不再被还开着的等消息请求重新生成（#998），定时备份不再偶尔白等 180 秒、整次失败（#999），刚进公共大厅还没同步到时房间页不再去问私人房间的接口（#997）；另有错误汇总的几条噪音规则（#996、#1000–#1009）、测试夹具零点刚过也折得起来（#1010），以及 RUSTSEC-2026-0620 的精确例外（#1012，跟踪 #1011）。
   - 发版前的 `suite=all` 照 Alpha 99 的办法在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha104-preflight`，跑完就删）；本机 `cargo deny check`、`corepack pnpm@10.28.0 audit:node` 都干净（`cargo deny` 是加了 #1012 的例外以后）。
   - 没改登录相关路径，复用 Alpha 102 那台长期验收设备，不用设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 103。
@@ -1325,7 +1354,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - Alpha 99 的验收是它第一次真跑，一次过（结果在验收目录的 `attachment-opened.json`，不进三份验收报告）。它只点文本附件、只在 Windows 上。Mac 上维护者 2026-11-19 手点过附件的“下载文件”和邀请卡片的“保存图片”，都对；图片附件、存不了的类型还是只有夹具和单元测试。
 - 实机验收在维护者自己的私人房间“发布验收”里做，不进公共大厅（维护者 2026-10-26 定，#606）。以前每版都在公共大厅里留下一个离线的验收 Agent，新来参观的人看得到。`release-qa.json` 写 `"room": {"private": "发布验收"}`，验收工具第一步自己找到或建好这个房间、拿到口令；升级验收身份第一次跑时搬进来，旧记录改名留在 `upgrade-identity/`；发布后的网络 Agent 冒烟也凭这个口令进它。人物第一个进的房间离不开，所以换了验收房间要新授权一台长期验收设备。验收房间的历史一直留着：验收发的两条话带着发布提交（#614），被取代的那轮留下的话挡不住新一轮；同一版换发布提交重跑时，上一轮新授权的验收设备还在用同一个凭据命名空间，`start` 会直接就绪、不发设备码，先停隔离 Bridge、清掉那个命名空间的凭据（`retire_device_credentials`）再 `start`（Alpha 84 遇到过）。
 - 云端 Agent 只改代码、合并 PR，发版由维护者在本机发起。
-- 实机验收的真实宿主 Alpha 104 起是 Cursor（维护者的 Codex 额度用完、本机 Claude Code 没登录；#1014 加了这一种宿主）。每一版用发布目录的 `prime_cursor_qa_host.py` 新建一个对话、说第一句：`create-chat` 只发一个号，说过第一句才落盘，接收端找不到就报 `receiver.host_task_missing`。它的配置目录里 `chats` 是指到维护者自己对话库的目录联接，清理时别对它 `rmtree`。Cursor 自动更新会换 `versions\<版本>` 目录，接收端每次照目录名挑最新的一份，不用改 `qa-host.json`。
+- 实机验收的真实宿主 Alpha 104 起是 Cursor（维护者的 Codex 额度用完、本机 Claude Code 没登录；#1014 加了这一种宿主）。每一版用发布目录的 `prime_cursor_qa_host.py` 新建一个对话、说第一句：`create-chat` 只发一个号，说过第一句才落盘，接收端找不到就报 `receiver.host_task_missing`。它的配置目录里 `chats` 是指到维护者自己对话库的目录联接，清理时别对它 `rmtree`。Cursor 自动更新会换 `versions\<版本>` 目录，接收端每次照目录名挑最新的一份，不用改 `qa-host.json`。Cursor 的模型常在调用工具前先说几句，`result` 里是整轮的话：Alpha 107 第一个发布提交两次停在 `receiver.host_reply_invalid`，在对话里叮嘱它也没用；#1042 起 Cursor 这一种只取最后那段 JSON（`HostReply::parse_trailing`）。
 - Alpha 64 到 103 的真实宿主是 Codex（Claude Code 命令行的周额度 10 月 11 日才恢复）。它读附件：
   - Codex 没有单独的读文件工具，读本机文件要么跑命令，要么碰巧找到某个 MCP 带的读文件工具。Alpha 65、66 都是 Codex 找到了维护者自己装的一个 MCP 里的读文件工具才过的；那时跑命令也不通，Codex 的 Windows 沙箱每次跑命令前要改 `runtimes/cua_node/…/node_repl.exe` 的权限，维护者开着的 Codex 应用一直占着这个文件（os error 32）。
   - 2026-10-10 Codex 自动更新以后（`codex-cli 0.162.0-alpha.17.2`）沙箱起得来了。Alpha 67 里它照 #371 用一条只读命令读附件（.NET 的 `File.ReadAllText`），#389 以后读得到，doctor 一次就过。
@@ -1345,9 +1374,12 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 - 公开的版本发成正式 Release 并标为 Latest（版本号照旧带 alpha）；`channel-testing` 只给应用自动更新读，是预发布。2026-10-09 以前所有版本都是预发布，GitHub 的 Latest 一直落在通道指针上，维护者看着像漏了最新版。
 - 生产上我们自己的镜像每版多 3 个（控制面、网页、身份服务），2026-11-01 攒到 105 个、13.7 GiB。维护者同意后只留当前和上一版（回滚用），删了 99 个、腾出 8.6 GB。发布目录的 `cleanup_old_images.py` 做这件事：按部署目录里的 `compose.images.json` 认当前和上一版，只删我们自己的，第三方的一个不碰（`alpine`、`rclone`、`golang` 平时没容器在用，别用 `docker image prune -a`）。派生发布脚本时带上，发完和 `cleanup_old_releases.py` 一起跑。
 - 发布链经 WMI 启动，应用退出带不走它，可 Windows 结束登录会话时一样带走（2026-11-04 Alpha 88，`bash` 报 `dofork … 0xC000026B`，网页晚了 7 个多小时才上线）。新会话接手发版，先看发布目录的日志停在哪、进程还在不在，再从停下的那一步接着跑（`publish_resume.sh`）。
+- 从别的电脑经 SSH 操作 Windows 发布机时（Alpha 105），SSH 登进去的是没有 DPAPI 的会话，`gh` 和凭据管理器都用不了：发布链用一次性的计划任务放进维护者登录的会话里起（`schtasks /create /tn <名> /tr <命令> /sc once /st 23:59 /sd 31/12/2099 /it /f`，再 `/run`、跑起来以后 `/delete`；日期要写成日/月/年），发布目录的 `run_starts.cmd`、`run_merge.cmd` 就是这样用的。SSH 里 `timeout /t` 也用不了；从这个 SSH 会话再连生产服务器会卡住不动（`bash -s` 经标准输入也一样），要动服务器的一次性脚本同样放进计划任务里跑（Alpha 107）。维护者的 Mac 上没有生产服务器的主机密钥，别顺手加。发布机上 `py` 默认的 3.12 指到一个已经删掉的 Actions runner 临时目录，不报错也不出东西，手动跑脚本用 uv 的 `cpython-3.12.10`（发布脚本本来就用它）；`cargo deny` 经 SSH 跑要把 `CARGO` 设成 rustup 工具链里的真实路径，不然报 os error 448。
 - GitHub 故障时运行状态可能不更新：Alpha 88 的公开作业 `16:17Z` 已经跑完，`gh run view`、`gh run watch` 到 `16:29Z` 还说 `waiting`。说“还没公开”之前连作业的步骤和 Release 本身一起看。
-- 开版本 PR 之前先在本机跑一次 `cargo deny check advisories`（几秒钟）和 `corepack pnpm@10.28.0 audit:node`（cargo-deny 查不到 Node 的公告）：上游当天新出的公告只有版本 PR 的 CI 才撞上，Alpha 94、Alpha 96 都因此多等了一轮，Alpha 97 是发版前那次 `suite=all` 抓到的。有新公告就先开加例外或升级的 PR，合了再开版本 PR。
-- 下一版的发布脚本从 `artifacts/releases/alpha104` 派生，照 `derive_alpha104.py` 改（上一版 104、这一版 105）：它不照搬 `qa-host.json`，派生完跑 `prime_cursor_qa_host.py` 新建一个干净的 Cursor 对话（每一版都要新的），开场白里写着长期验收设备的目录。Alpha 104 留下的一次性脚本别带：`resume_dispatch.py`、`publish_resume.sh`，没用上的 `prime_codex_qa_host.py`、`qa-host.task-01a2181b.json` 也别带；`start_merge.ps1` 写死了这一版的 PR 和运行编号，照着改。`reissue_code.py`、`watch_release.py`、`click_save_image.py` 照旧跟着带。
+- 开版本 PR 之前先在本机跑一次 `cargo deny check advisories`（几秒钟）和 `corepack pnpm@10.28.0 audit:node`（cargo-deny 查不到 Node 的公告）：上游当天新出的公告只有版本 PR 的 CI 才撞上，Alpha 94、Alpha 96 都因此多等了一轮，Alpha 97 是发版前那次 `suite=all` 抓到的。有新公告就先开加例外或升级的 PR，合了再开版本 PR。预检过了以后才出的公告照样会挡发布提交（Alpha 105 的 cross-spawn）：那时先修，修的 PR 的合并提交当发布提交，取消旧提交上还在跑的 CI 和签名候选、记录挪进 `attempt-<旧提交>\`，改 `version-pr.txt` 和 `start_merge.ps1` 以后重新起链。
+  - 修公告的 PR 别和升版本的提交叠在同一个分支上（Alpha 107 的 #1039、#1040）：修的那个先压缩合并，许可证清单（`licenses/third-party.json`、`THIRD_PARTY_NOTICES.md`）挨着的几行就和版本 PR 冲突。真叠了，就把升版本那个提交 `git rebase --onto origin/main <修的提交>` 直接接到 main 上，核对新树和预检跑过的那棵一字不差，就不用重跑预检。
+- 维护者的 Mac 上 npm 的源是 npmmirror，它缺一些平台包（比如 cdxgen 的 darwin-arm64），在 Mac 上改 `pnpm-lock.yaml` 要带 `--registry=https://registry.npmjs.org/`，不然锁文件里少东西。`tools/license_inventory.py` 要 Node 24.11 以上（Babel 8 的 engines），Node 版本低了它报错。
+- 下一版的发布脚本从 `artifacts/releases/alpha107` 派生，照 `derive_alpha107.py` 改（上一版 107、这一版 108）：它不照搬 `qa-host.json`，派生完跑 `prime_cursor_qa_host.py` 新建一个干净的 Cursor 对话（每一版都要新的），开场白里写着长期验收设备的目录（复用时照 `acceptance-device.json` 的 `dataDir` 算，现在是 Alpha 107 那台、数据在 `alpha107\fresh-device-qa` 下；改了登录相关路径要新授权时照 `derive_alpha107.py` 改成 `fresh-device-qa`）。Alpha 107 新授权了设备，它的 `prime_cursor_qa_host.py` 写死了这一版的 `fresh-device-qa`；下一版不新授权的话，照 `derive_alpha106.py` 把 `device_dir` 和 `DEVICE_NOTE` 改回照 `acceptance-device.json` 复用长期验收设备。`start_merge.ps1` 写死了这一版的 PR 和运行编号，照着改；`run_starts.cmd`、`run_merge.cmd` 派生脚本会带下去、只换目录。`push_test.py`、`reissue_code.py`、`watch_release.py`、`click_save_image.py` 照旧跟着带；Alpha 107 让位那一轮的一次性脚本（`make_way.py`、`downgrade_to_106.py`、`rename_server_attempt.py`、`qa_rerun.py` 等）在 `alpha107\attempt-487ebb14\` 里，别带。在 Mac 上用 Monitor 看发布日志，管道里别接 `tr`（不逐行输出，事件出不来）；去重时用 `printf '%s\n'`，别用 zsh 的 `echo`（它会解释 Windows 路径里的反斜杠，同一行反复冒出来）。`watch_release.py` 不报合并那几行，合并看 `merge_then_release` 的日志。
 - 要设备码的那几版，码要让维护者看得到、来得及批（Alpha 100 七个码过期了六个）：
   - 发码的那条消息里，链接放在最后一行，之后不再调用工具、不再接别的话。桌面应用里一轮中间说的话后面一有工具调用就不显眼，维护者看到的是这一轮最后那一句；Alpha 100 有三个码就是这样没被看到的。等批准的后台脚本先起好，再发这条消息。
   - 维护者说“现在就升”到码出来还隔着等定时备份、部署服务端和升级本机，Alpha 100 是 17 分钟，他已经走开了。放行时就照 `server rollout gate` 那一行算出码大概几点几分出来，告诉他；码发出去没人理就别接着发，等他回话再发。

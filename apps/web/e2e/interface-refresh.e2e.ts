@@ -228,10 +228,17 @@ test('中文窄屏安全操作不挤成竖排，身份与授权入口保持可�
 test('消息没连上时提示栈里常驻一条：聊天登录没拿到给“重新连接”', async ({ page }, testInfo) => {
   const failures = collectPageFailures(page);
   const notifications = page.getByRole('region', { name: 'Notifications' });
+  // 会话自己先按退避再连几次、这期间照“正在连接”说，用假时钟跳过这几段等待。
+  await page.clock.install();
   await page.goto('/e2e/fixtures/my-agents.html?matrix=failed');
   // 生产上“我的 Agent”页只看控制面，消息没连上时照样显示。
   await expect(page.getByText('Studio companion', { exact: true })).toBeVisible();
-  await expect(notifications.getByText('Messages are not connected')).toBeVisible();
+  await expect(async () => {
+    await page.clock.fastForward(60_000);
+    await expect(notifications.getByText('Messages are not connected')).toBeVisible({
+      timeout: 1_000,
+    });
+  }).toPass();
   await expect(
     notifications.getByText('Your conversations could not connect. Please retry.'),
   ).toBeVisible();

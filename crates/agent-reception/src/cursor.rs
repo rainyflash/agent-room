@@ -259,7 +259,9 @@ pub(crate) fn confirm_turn(stdout: &[u8], expected_task: &str) -> Result<HostRep
                 .to_owned(),
         );
     }
-    HostReply::parse(&reply.ok_or_else(|| Failure::local("receiver.host_completion_missing"))?)
+    HostReply::parse_trailing(
+        &reply.ok_or_else(|| Failure::local("receiver.host_completion_missing"))?,
+    )
 }
 
 #[cfg(test)]
@@ -294,6 +296,16 @@ mod tests {
                 .unwrap()
                 .body(),
             "hi"
+        );
+        // 2026-12-02 Alpha 107 实机验收：调用工具前说的那句也在 `result` 里，结尾那段 JSON 照认。
+        let mut narrated = ok.clone();
+        narrated["result"] =
+            json!("先只读打开那个附件文件，核对内容后再按约定回 JSON。{\"body\":\"hello\"}");
+        assert_eq!(
+            confirm_turn(narrated.to_string().as_bytes(), task)
+                .unwrap()
+                .body(),
+            "hello"
         );
         let other = ok
             .to_string()

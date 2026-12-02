@@ -52,7 +52,7 @@
    - 网页在应用里（认用户代理或 `window.__agentRoomNative`）时，拿外壳给的 APNs 令牌登记 pusher（`POST /_matrix/client/v3/pushers/set`，`format: event_id_only`）；
    - 私人房间是加密的，推送里只有房间和事件号，通知上写“某个房间有新消息”，要显示内容得加通知服务扩展去解密，先不做。
 2. **通用链接**：服务器在 `/.well-known/apple-app-site-association` 写上应用，`agentroom.chat/r/…`、`/gh/…`、`/join#…` 在装了应用的手机上直接打开应用。
-3. **上架**：App Store 审核对“只是包了网页”的应用会拒（4.2），推送、通知、分享这些原生能力做齐了再提交。先走 TestFlight。
+3. **上架**：App Store 审核对“只是包了网页”的应用会拒（4.2），推送、通知、分享这些原生能力做齐了再提交。先走 TestFlight。要补的几样和交审核的材料见 [上架准备](./app-store.md)。
 
 ## 怎么验收
 
