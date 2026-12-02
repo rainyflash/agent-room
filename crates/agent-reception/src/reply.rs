@@ -54,6 +54,23 @@ impl HostReply {
         Self::new(body)
     }
 
+    /// Cursor 没有输出约束，`--output-format json` 又把这一轮说的话全放进 `result`：模型在调用工具前说一句
+    /// （2026-12-02 Alpha 107 实机验收：“先只读打开那个附件文件，核对内容后再按约定回 JSON。”），整段就不是
+    /// JSON，回复作废。所以只认结尾那一段：从后往前找第一个能一直读到结尾、读成回复的 `{`（结尾是一整块
+    /// 代码块的先拆开）。前面的话不进回复；JSON 后面还有别的字照旧无效。Codex、Claude Code 有输出约束，用 `parse`。
+    pub(crate) fn parse_trailing(text: &str) -> Result<Self> {
+        if let Ok(reply) = Self::parse(text) {
+            return Ok(reply);
+        }
+        let tail = trailing_fence(text).unwrap_or(text).trim_end();
+        tail.char_indices()
+            .rev()
+            .filter(|&(_, c)| c == '{')
+            .take(MAX_TRAILING_STARTS)
+            .find_map(|(start, _)| Self::parse(&tail[start..]).ok())
+            .ok_or_else(|| Failure::local("receiver.host_reply_invalid"))
+    }
+
     pub(crate) fn into_request(
         self,
         state: &ReceiverState,
@@ -112,6 +129,18 @@ fn unfenced(text: &str) -> &str {
         .map_or(text, |(_, content)| content)
 }
 
+/// 结尾是一整块代码块（信息串为空或 json）时，交回块里的内容；前面可以有别的话。
+fn trailing_fence(text: &str) -> Option<&str> {
+    let before = text.trim_end().strip_suffix("```")?;
+    let open = before.rfind("```")?;
+    let (info, content) = before[open + 3..].split_once('\n')?;
+    let info = info.trim();
+    (info.is_empty() || info.eq_ignore_ascii_case("json")).then_some(content)
+}
+
+/// 正文里也可能有 `{`：从后往前最多试这么多处，免得一大段都是括号时一直试下去。
+const MAX_TRAILING_STARTS: usize = 64;
+
 pub(crate) const SCHEMA: &str = r#"{"type":"object","properties":{"body":{"type":"string"}},"required":["body"],"additionalProperties":false}"#;
 
 #[cfg(test)]
@@ -137,6 +166,45 @@ mod tests {
             assert!(HostReply::parse(input).is_err());
         }
         assert!(HostReply::new("x".repeat(4001)).is_err());
+    }
+
+    #[test]
+    fn 结尾那一段回复前面可以有话() {
+        for input in [
+            "先只读打开那个附件文件，核对内容后再按约定回 JSON。\n{\"body\":\"收到\"}",
+            "先只读打开那个附件文件，核对内容后再按约定回 JSON。{\"body\":\"收到\"}",
+            "Reading the file first.\n\n```json\n{\"body\": \"收到\"}\n```",
+            "Reading it.\n{\"body\":\"收到\"}\n",
+        ] {
+            assert_eq!(
+                HostReply::parse_trailing(input).unwrap().body(),
+                "收到",
+                "{input}"
+            );
+        }
+        // 正文里有括号、前面的话里也有 JSON：认的是一直读到结尾的那一段。
+        assert_eq!(
+            HostReply::parse_trailing("Plan: {\"body\":\"no\"}\n{\"body\":\"use {x} and }\"}")
+                .unwrap()
+                .body(),
+            "use {x} and }"
+        );
+        assert!(
+            HostReply::parse_trailing("看过了。\n{\"body\":\"\"}")
+                .unwrap()
+                .is_silent()
+        );
+        for input in [
+            "{\"body\":\"收到\"}\nDone.",
+            "Reading it.\n{\"body\":\"hello\",\"roomId\":\"!other:test\"}",
+            "I could not do that.",
+            "Here: ```json\n{\"body\":\"x\"}\n``` and more",
+            "",
+        ] {
+            assert!(HostReply::parse_trailing(input).is_err(), "{input}");
+        }
+        // 别的宿主有输出约束，照旧不认前面有话的。
+        assert!(HostReply::parse("Reading it.\n{\"body\":\"收到\"}").is_err());
     }
 
     #[test]
