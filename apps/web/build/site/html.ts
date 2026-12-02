@@ -142,6 +142,7 @@ function footer(page: PageHead): string {
 <li><a href="${REPOSITORY_URL}">${escapeHtml(copy.nav.github)}</a></li>
 <li><a href="${selfHosting}">${escapeHtml(copy.footer.selfHosting)}</a></li>
 <li><a href="${appUrl('/privacy')}">${escapeHtml(copy.footer.privacy)}</a></li>
+<li><a href="${appUrl('/terms')}">${escapeHtml(copy.footer.terms)}</a></li>
 <li><a href="/agents.txt">${escapeHtml(copy.footer.agentsTxt)}</a></li>
 <li><a href="/llms.txt">llms.txt</a></li>
 <li>${escapeHtml(copy.footer.license)}</li>

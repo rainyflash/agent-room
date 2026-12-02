@@ -1,5 +1,4 @@
 <#import "template.ftl" as layout>
-<#import "register-commons.ftl" as registerCommons>
 <#-- 邮箱、昵称、密码。昵称存在 firstName 里，控制平面按 name 声明显示；姓氏在本 realm 的用户资料里只对管理员可见。 -->
 <#assign emailValue = "">
 <#assign nicknameValue = "">
@@ -78,7 +77,31 @@
                 </noscript>
             </#if>
 
-            <@registerCommons.termsAcceptance/>
+            <#-- 使用条款（specs/terms-of-use/design.md）。注册流程里“Terms and conditions”那一步开着时 Keycloak 才给
+                 termsAcceptanceRequired；没勾的由服务器拒收（RegistrationTermsAndConditions 只看有没有 termsAccepted）。
+                 勾上交的是浏览器默认的 on，注册那一步（RegistrationUserCreation）认到 on 才把同意的时间记在用户属性
+                 terms_and_conditions 上，所以别给它写 value。条款和隐私说明在网页域名上（realm 属性 agentRoomAppUrl）。 -->
+            <#if termsAcceptanceRequired??>
+                <#assign appUrl = (realm.attributes["agentRoomAppUrl"])!"">
+                <div class="ar-field">
+                    <label class="ar-check" for="termsAccepted">
+                        <input id="termsAccepted" name="termsAccepted" type="checkbox" required
+                               aria-invalid="<#if messagesPerField.existsError('termsAccepted')>true</#if>"
+                               aria-describedby="<#if messagesPerField.existsError('termsAccepted')>input-error-terms-accepted </#if>terms-hint"/>
+                        ${msg("arTermsAccept")}
+                    </label>
+                    <p id="terms-hint" class="ar-hint">
+                        ${msg("arTermsHint")}
+                        <#if appUrl?has_content>
+                            <a href="${appUrl}terms" target="_blank" rel="noopener">${msg("arTermsLink")}</a> ·
+                            <a href="${appUrl}privacy" target="_blank" rel="noopener">${msg("arPrivacyLink")}</a>
+                        </#if>
+                    </p>
+                    <#if messagesPerField.existsError('termsAccepted')>
+                        <span id="input-error-terms-accepted" class="ar-field-error" aria-live="polite">${kcSanitize(messagesPerField.get('termsAccepted'))?no_esc}</span>
+                    </#if>
+                </div>
+            </#if>
 
             <button class="ar-button ar-button--primary ar-button--block" type="submit">
                 ${msg("doRegister")}

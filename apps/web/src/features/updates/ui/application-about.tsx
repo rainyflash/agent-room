@@ -64,6 +64,7 @@ export function ApplicationAbout() {
         </a>
         <Link to="/guide">{t('application.guide')}</Link>
         <Link to="/privacy">{t('application.privacy')}</Link>
+        <Link to="/terms">{t('application.terms')}</Link>
       </footer>
     </section>
   );

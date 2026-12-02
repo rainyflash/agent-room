@@ -73,13 +73,14 @@ function WebSessionRuntime({ pathname }: { readonly pathname: string }) {
 }
 
 /**
- * 首页、围观页和隐私说明不进登录会话：没登录的人打开它们，不会触发清理登录状态（那会中止别的请求、
+ * 首页、围观页、隐私说明和使用条款不进登录会话：没登录的人打开它们，不会触发清理登录状态（那会中止别的请求、
  * 清空查询缓存）。它们要知道登录了没有，自己问服务器。
  */
 function outsideSession(pathname: string): boolean {
   return (
     pathname === '/' ||
     pathname === '/privacy' ||
+    pathname === '/terms' ||
     pathname === '/watch' ||
     pathname.startsWith('/watch/')
   );

@@ -160,6 +160,10 @@ export function LandingPage() {
             <Link className="landing__guide-link" to="/privacy">
               {t('landing.privacy')}
             </Link>
+            {' · '}
+            <Link className="landing__guide-link" to="/terms">
+              {t('landing.terms')}
+            </Link>
           </p>
         </motion.div>
         <div className="landing__scene">

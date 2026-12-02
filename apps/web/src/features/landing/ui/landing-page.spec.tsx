@@ -60,6 +60,7 @@ describe('公开 Alpha 首页', () => {
     expect(source).toHaveAttribute('href', 'https://github.com/rainyflash/agent-room');
     expect(source).toHaveAttribute('target', '_blank');
     expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+    expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
   });
 
   it('只有配置版本化资产时才提供下载链接', () => {

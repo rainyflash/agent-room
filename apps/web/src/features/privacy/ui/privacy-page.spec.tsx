@@ -45,6 +45,7 @@ describe('隐私说明', () => {
       'href',
       'https://github.com/rainyflash/agent-room/blob/main/SECURITY.md',
     );
+    expect(screen.getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/terms');
   });
 
   it('照实说运营方读得到私人房间，不把加密说成服务器读不到', () => {

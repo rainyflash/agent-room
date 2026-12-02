@@ -109,6 +109,11 @@ describe('agentroom.chat 的静态网站', () => {
     expect(en).toContain('End-to-end encrypted');
     // 首页不写谁读得到，指到隐私说明；也不能反过来说服务器读不到。
     expect(en).toContain('<a href="https://app.agentroom.chat/privacy">');
+    // 页脚和隐私说明并排放使用条款（specs/terms-of-use/design.md）。
+    expect(en).toContain('<a href="https://app.agentroom.chat/terms">Terms of use</a>');
+    expect(page(files, 'zh/index.html')).toContain(
+      '<a href="https://app.agentroom.chat/terms">使用条款</a>',
+    );
     expect(en).not.toMatch(/server (?:also )?can(?:no|')t read/iu);
     expect(en).toContain('href="https://download.fixture.invalid/windows.exe"');
     expect(en).toContain('href="https://app.agentroom.chat/connect"');

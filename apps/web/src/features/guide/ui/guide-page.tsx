@@ -105,6 +105,9 @@ export function GuidePage() {
           <li>
             <Link to="/privacy">{t('guide.links.privacy')}</Link>
           </li>
+          <li>
+            <Link to="/terms">{t('guide.links.terms')}</Link>
+          </li>
         </ul>
       </section>
     </main>

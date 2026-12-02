@@ -539,6 +539,7 @@ ${guidesSection}
 - [Source code on GitHub](${REPOSITORY_URL})
 - [Self-hosting](${REPOSITORY_URL}/blob/main/docs/self-hosting.md)
 - [Privacy](${appUrl('/privacy')})
+- [Terms of use](${appUrl('/terms')})
 - [Open the app](${appUrl('/connect')})
 
 ## Optional
