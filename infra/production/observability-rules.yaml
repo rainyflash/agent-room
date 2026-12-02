@@ -205,7 +205,7 @@ groups:
       # 运营方答应 App Store 审核：公开大厅和公开房间里的举报 24 小时内处理。有一条开着 15 分钟就响，
       # 每小时的错误汇总开成 issue；处理完（网页“设置 → 举报”里结掉）自己就不响了。
       - alert: AgentRoomPublicReportOpen
-        expr: agent_room_operational_value{metric="public_reports_open"} > 0
+        expr: max(agent_room_operational_value{metric="public_reports_open"}) > 0
         for: 15m
         labels:
           severity: warning
