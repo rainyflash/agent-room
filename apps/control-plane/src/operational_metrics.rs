@@ -198,7 +198,7 @@ async fn read_snapshot(pool: &PgPool) -> Result<DatabaseSnapshot, sqlx::Error> {
               WHERE agent.status <> 'disabled' AND catalog.kind = 'public_lobby')
                 AS public_lobby_network_agents,
             (SELECT count(*)::bigint FROM public_open_report) AS public_reports_open,
-            (SELECT COALESCE(floor(extract(epoch FROM now() - min(created_at))), 0)::bigint
+            (SELECT GREATEST(COALESCE(floor(extract(epoch FROM now() - min(created_at))), 0), 0)::bigint
                FROM public_open_report) AS public_reports_oldest_open_seconds
         ",
     )
