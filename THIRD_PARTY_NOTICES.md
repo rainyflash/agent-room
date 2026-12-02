@@ -7,10 +7,10 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 ## Inventory
 
 - Cargo packages: 916
-- npm packages: 713
-- Total locked package versions: 1629
+- npm packages: 709
+- Total locked package versions: 1625
 - `Cargo.lock` SHA-256: `6246cfb15dcf7ef64a092b624b2c0bbb2ece7f5f9c443111f586cde7a71d158d`
-- `pnpm-lock.yaml` SHA-256: `7d16abd75382553fc68a444c3581a3cc4105b5ca052dba847da9bc4b41cc68df`
+- `pnpm-lock.yaml` SHA-256: `0b2894befd6548314682aaf7b4c16d83ced5d7f83772eae90cde2654d1c49150`
 
 ## License expressions
 
@@ -34,7 +34,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | `Apache-2.0 WITH LLVM-exception` | 1 |
 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | 5 |
 | `Apache-2.0/MIT` | 7 |
-| `BlueOak-1.0.0` | 11 |
+| `BlueOak-1.0.0` | 9 |
 | `BSD-2-Clause` | 23 |
 | `BSD-2-Clause OR Apache-2.0 OR MIT` | 2 |
 | `BSD-3-Clause` | 21 |
@@ -48,10 +48,10 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | 1 |
 | `CC0-1.0 OR MIT-0 OR Apache-2.0` | 2 |
 | `CDLA-Permissive-2.0` | 2 |
-| `ISC` | 55 |
+| `ISC` | 54 |
 | `ISC AND (Apache-2.0 OR ISC)` | 1 |
 | `ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0)` | 1 |
-| `MIT` | 778 |
+| `MIT` | 777 |
 | `MIT AND BSD-3-Clause` | 1 |
 | `MIT OR Apache-2.0` | 387 |
 | `MIT OR Apache-2.0 OR BSD-1-Clause` | 1 |
@@ -1130,7 +1130,6 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [@humanwhocodes/module-importer](https://www.npmjs.com/package/@humanwhocodes/module-importer/v/1.0.1) | 1.0.1 | `Apache-2.0` |
 | npm | [@humanwhocodes/retry](https://www.npmjs.com/package/@humanwhocodes/retry/v/0.4.3) | 0.4.3 | `Apache-2.0` |
 | npm | [@iarna/toml](https://www.npmjs.com/package/@iarna/toml/v/2.2.5) | 2.2.5 | `ISC` |
-| npm | [@isaacs/fs-minipass](https://www.npmjs.com/package/@isaacs/fs-minipass/v/4.0.1) | 4.0.1 | `ISC` |
 | npm | [@isaacs/nonrecursive-glob-match](https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match/v/1.1.0) | 1.1.0 | `BlueOak-1.0.0` |
 | npm | [@isaacs/string-locale-compare](https://www.npmjs.com/package/@isaacs/string-locale-compare/v/1.1.0) | 1.1.0 | `ISC` |
 | npm | [@jridgewell/gen-mapping](https://www.npmjs.com/package/@jridgewell/gen-mapping/v/0.3.13) | 0.3.13 | `MIT` |
@@ -1253,7 +1252,6 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [chai](https://www.npmjs.com/package/chai/v/6.2.2) | 6.2.2 | `MIT` |
 | npm | [cheerio](https://www.npmjs.com/package/cheerio/v/1.2.0) | 1.2.0 | `MIT` |
 | npm | [cheerio-select](https://www.npmjs.com/package/cheerio-select/v/2.1.0) | 2.1.0 | `BSD-2-Clause` |
-| npm | [chownr](https://www.npmjs.com/package/chownr/v/3.0.0) | 3.0.0 | `BlueOak-1.0.0` |
 | npm | [cliui](https://www.npmjs.com/package/cliui/v/9.0.1) | 9.0.1 | `ISC` |
 | npm | [commander](https://www.npmjs.com/package/commander/v/2.20.3) | 2.20.3 | `MIT` |
 | npm | [common-ancestor-path](https://www.npmjs.com/package/common-ancestor-path/v/1.0.1) | 1.0.1 | `ISC` |
@@ -1475,10 +1473,9 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [mime-db](https://www.npmjs.com/package/mime-db/v/1.54.0) | 1.54.0 | `MIT` |
 | npm | [mime-types](https://www.npmjs.com/package/mime-types/v/3.0.2) | 3.0.2 | `MIT` |
 | npm | [min-indent](https://www.npmjs.com/package/min-indent/v/1.0.1) | 1.0.1 | `MIT` |
-| npm | [minimatch](https://www.npmjs.com/package/minimatch/v/11.0.5) | 11.0.5 | `BlueOak-1.0.0` |
+| npm | [minimatch](https://www.npmjs.com/package/minimatch/v/11.0.10) | 11.0.10 | `BlueOak-1.0.0` |
 | npm | [minimatch](https://www.npmjs.com/package/minimatch/v/5.1.9) | 5.1.9 | `ISC` |
 | npm | [minipass](https://www.npmjs.com/package/minipass/v/7.1.3) | 7.1.3 | `BlueOak-1.0.0` |
-| npm | [minizlib](https://www.npmjs.com/package/minizlib/v/3.1.0) | 3.1.0 | `MIT` |
 | npm | [motion](https://www.npmjs.com/package/motion/v/13.1.1) | 13.1.1 | `MIT` |
 | npm | [motion-dom](https://www.npmjs.com/package/motion-dom/v/13.1.1) | 13.1.1 | `MIT` |
 | npm | [motion-utils](https://www.npmjs.com/package/motion-utils/v/13.0.0) | 13.0.0 | `MIT` |
@@ -1607,10 +1604,10 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [symbol-tree](https://www.npmjs.com/package/symbol-tree/v/3.2.4) | 3.2.4 | `MIT` |
 | npm | [tailwindcss](https://www.npmjs.com/package/tailwindcss/v/4.3.3) | 4.3.3 | `MIT` |
 | npm | [tapable](https://www.npmjs.com/package/tapable/v/2.3.3) | 2.3.3 | `MIT` |
-| npm | [tar](https://www.npmjs.com/package/tar/v/7.5.22) | 7.5.22 | `BlueOak-1.0.0` |
+| npm | [tar](https://www.npmjs.com/package/tar/v/8.0.4) | 8.0.4 | `BlueOak-1.0.0` |
 | npm | [temp-dir](https://www.npmjs.com/package/temp-dir/v/2.0.0) | 2.0.0 | `MIT` |
 | npm | [tempy](https://www.npmjs.com/package/tempy/v/0.6.0) | 0.6.0 | `MIT` |
-| npm | [terser](https://www.npmjs.com/package/terser/v/5.51.2) | 5.51.2 | `BSD-2-Clause` |
+| npm | [terser](https://www.npmjs.com/package/terser/v/5.51.4) | 5.51.4 | `BSD-2-Clause` |
 | npm | [tiny-lru](https://www.npmjs.com/package/tiny-lru/v/11.4.7) | 11.4.7 | `BSD-3-Clause` |
 | npm | [tinybench](https://www.npmjs.com/package/tinybench/v/2.9.0) | 2.9.0 | `MIT` |
 | npm | [tinyexec](https://www.npmjs.com/package/tinyexec/v/1.3.0) | 1.3.0 | `MIT` |
@@ -1697,7 +1694,6 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [xstate](https://www.npmjs.com/package/xstate/v/5.32.5) | 5.32.5 | `MIT` |
 | npm | [y18n](https://www.npmjs.com/package/y18n/v/5.0.8) | 5.0.8 | `ISC` |
 | npm | [yallist](https://www.npmjs.com/package/yallist/v/3.1.1) | 3.1.1 | `ISC` |
-| npm | [yallist](https://www.npmjs.com/package/yallist/v/5.0.0) | 5.0.0 | `BlueOak-1.0.0` |
 | npm | [yaml](https://www.npmjs.com/package/yaml/v/2.9.0) | 2.9.0 | `ISC` |
 | npm | [yargs](https://www.npmjs.com/package/yargs/v/18.1.0) | 18.1.0 | `MIT` |
 | npm | [yargs-parser](https://www.npmjs.com/package/yargs-parser/v/22.0.0) | 22.0.0 | `ISC` |
