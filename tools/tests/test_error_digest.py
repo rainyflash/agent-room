@@ -558,6 +558,17 @@ class NoiseTableTests(unittest.TestCase):
         self.assertEqual(digest.findings, [])
         self.assertEqual(sum(digest.ignored.values()), 1)
 
+    def test_login_address_missing_response_type_is_noise(self) -> None:
+        line = (
+            "2026-12-02 06:14:27,000 ERROR [org.keycloak.services] (executor-thread-3) "
+            "KC-SERVICES0092: Missing parameter: response_type"
+        )
+        other = line.replace("response_type", "scope")
+        digest = summarize({"identity": [line, other]}, load_noise(NOISE_FILE))
+        self.assertEqual(len(digest.findings), 1)
+        self.assertIn("Missing parameter: scope", digest.findings[0].sample)
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
     def test_client_registration_refused_by_trusted_hosts_policy_is_noise(self) -> None:
         refused = (
             "2026-11-28 02:58:12,300 WARN  [org.keycloak.services] (executor-thread-7) KC-SERVICES0099: Operation "
