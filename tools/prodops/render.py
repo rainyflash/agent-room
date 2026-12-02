@@ -64,6 +64,27 @@ PUSH_GATEWAY_ADDRESS: Final = "10.231.218.2"
 PUSH_GATEWAY_PATH: Final = "/_matrix/push/v1/notify"
 PUSH_GATEWAY_URL: Final = f"http://{PUSH_GATEWAY_ADDRESS}:8090{PUSH_GATEWAY_PATH}"
 PUSH_APNS_KEY_SECRET: Final = "push_apns_key"
+# iOS 应用的通用链接（specs/ios-app/app-store.md 第 3 步）：裸域和网页域名都回一份
+# apple-app-site-association，写着应用的团队前缀加包名。只有写进应用授权的域名（agentroom.chat、
+# app.agentroom.chat）系统才会去读，自托管的部署照样回这一份也不碍事。
+IOS_APP_ID: Final = "BU45348SS5.dev.agent-room.ios"
+APPLE_APP_SITE_ASSOCIATION_PATH: Final = "/.well-known/apple-app-site-association"
+# 裸域上交给应用的：分享页、一段对话、仓库地址，以前发出去的邀请链接和围观页（照旧跳到网页域名的那几个）。
+# 样式和脚本、预览图、实况、徽章是页面和爬虫自己取的，不是人点的，不交。第二项是“排除”。
+BARE_DOMAIN_APP_LINKS: Final = (
+    ("/r/_/*", True),
+    ("/r/*/preview.png", True),
+    ("/r/*/live", True),
+    ("/r/*", False),
+    ("/gh/*/badge.svg", True),
+    ("/gh/*", False),
+    ("/join", False),
+    ("/watch", False),
+    ("/watch/*", False),
+)
+# 网页域名上交给应用的：网页应用自己的页面，连接页除外（登录走到一半才会到那儿，交给应用没有用）。
+# 接口（/_agent-room/*）、登录回调和打包文件都不在 APP_PAGE_PATHS 里，不交。
+APP_DOMAIN_APP_LINKS: Final = tuple((path, False) for path in APP_PAGE_PATHS if path != "/connect")
 OIDC_MAPPING_SOURCE: Final = (
     Path(__file__).resolve().parents[2] / "infra" / "synapse" / "agent_room_oidc_mapping.py"
 )
@@ -713,6 +734,24 @@ def _push_attachments() -> dict[str, object]:
     }
 
 
+def apple_app_site_association(links: tuple[tuple[str, bool], ...]) -> str:
+    """一个域名的 apple-app-site-association（只写 iOS 13 起的 components，应用最低 iOS 17）。"""
+
+    components = [{"/": path, "exclude": True} if exclude else {"/": path} for path, exclude in links]
+    body = {"applinks": {"details": [{"appIDs": [IOS_APP_ID], "components": components}]}}
+    return json.dumps(body, separators=(",", ":"), ensure_ascii=True)
+
+
+def _app_site_association_handle(links: tuple[tuple[str, bool], ...]) -> str:
+    """Caddy 直接回这份 JSON：Apple 要 application/json、不跳转。"""
+
+    return f"""\thandle {APPLE_APP_SITE_ASSOCIATION_PATH} {{
+\t\theader Content-Type application/json
+\t\trespond `{apple_app_site_association(links)}` 200
+\t}}
+"""
+
+
 def _server_name_block(config: DeploymentConfig) -> str:
     """裸域：Matrix 的 .well-known、接入说明、公开房间的分享页和仓库地址，其余跳到网页，或者出 agentroom.chat 的静态网站。"""
     public = config.public
@@ -724,7 +763,7 @@ def _server_name_block(config: DeploymentConfig) -> str:
 \t\trespond /.well-known/matrix/client `{{"m.homeserver":{{"base_url":"{public.matrix_origin}"}}}}` 200
 \t\trespond 404
 \t}}
-\thandle /agents.md {{
+{_app_site_association_handle(BARE_DOMAIN_APP_LINKS)}\thandle /agents.md {{
 \t\treverse_proxy control-plane:8090
 \t}}
 \thandle /agents.txt {{
@@ -837,7 +876,7 @@ def _caddyfile(config: DeploymentConfig) -> str:
 \thandle /_agent-room/healthz {{
 \t\trespond 200
 \t}}
-\thandle /agents.md {{
+{_app_site_association_handle(APP_DOMAIN_APP_LINKS)}\thandle /agents.md {{
 \t\treverse_proxy control-plane:8090
 \t}}
 \thandle /agents.txt {{

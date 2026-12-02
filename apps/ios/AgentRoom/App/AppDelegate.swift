@@ -48,6 +48,22 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         self.shell = shell
+        // 点通用链接把应用拉起来的：网页还没开始加载，先记下从这一页开始。
+        for activity in connectionOptions.userActivities {
+            guard let url = Self.linkedURL(activity) else { continue }
+            shell.openLink(url)
+            break
+        }
+    }
+
+    /// 应用开着时点了通用链接（specs/ios-app/app-store.md 第 3 步）。
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        guard let url = Self.linkedURL(userActivity) else { return }
+        shell?.openLink(url)
+    }
+
+    private static func linkedURL(_ activity: NSUserActivity) -> URL? {
+        activity.activityType == NSUserActivityTypeBrowsingWeb ? activity.webpageURL : nil
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {

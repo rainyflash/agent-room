@@ -18,11 +18,13 @@
 		5DE687F3E431A6927DE9A501 /* UnreadBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8FAE5B484D83BA443D5AB48 /* UnreadBadge.swift */; };
 		5F351DC7777E3F22DED90BA9 /* PushPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = F492556F1A9DE5695B84038B /* PushPayload.swift */; };
 		63D9CCEC535637A1AF161809 /* NativeBridge.js in Resources */ = {isa = PBXBuildFile; fileRef = 2C5DFEC171BD544D7F7BFC71 /* NativeBridge.js */; };
+		64011D9A218AE607B2F78AB9 /* LinkedPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D80C3C2D95F4CFD113824AA /* LinkedPageTests.swift */; };
 		6972FDA13B8D5DD2D1665A72 /* ServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A42E72C5A75225E94D52185 /* ServerStore.swift */; };
 		6E5138D9479DD396D2D59B34 /* PushPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E88E6E81FABBAA2D2C6116C /* PushPreview.swift */; };
 		72220BB1D5642CAC43946650 /* AgentRoomNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1A30D6968EB6B7BD693CB914 /* AgentRoomNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		764521A8121364AB7F78A784 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FC7164523CF70233FA5D8E45 /* Localizable.xcstrings */; };
 		7B05949C78C08537849BD852 /* NotificationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D57FDC1D315348AEDE40962 /* NotificationBridge.swift */; };
+		839FEDBE02CFB9372331F8E8 /* LinkedPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 256D64745CE9AF90D5533E69 /* LinkedPage.swift */; };
 		88A36A35AE4F2232479C5D48 /* ServerConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 436EDB04A6C7B59AFB5BD860 /* ServerConfigurationTests.swift */; };
 		8957A4537779265100D819D1 /* NavigationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9DD34E4E35C4BCB6356B04 /* NavigationPolicy.swift */; };
 		8D2C83A6764A589ADB4F33B1 /* BridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A78FA643E7BB22AEBCF52E /* BridgeTests.swift */; };
@@ -79,7 +81,9 @@
 		0946627ED3057520890F96A9 /* PushPayloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushPayloadTests.swift; sourceTree = "<group>"; };
 		1A30D6968EB6B7BD693CB914 /* AgentRoomNotificationService.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AgentRoomNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A5268F551588F41B210C47A /* PushRegistrar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushRegistrar.swift; sourceTree = "<group>"; };
+		1D80C3C2D95F4CFD113824AA /* LinkedPageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkedPageTests.swift; sourceTree = "<group>"; };
 		25576B71385353861B67211A /* Push.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Push.xcstrings; sourceTree = "<group>"; };
+		256D64745CE9AF90D5533E69 /* LinkedPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkedPage.swift; sourceTree = "<group>"; };
 		28845BF7AD0C1734392800F5 /* NavigationPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationPolicyTests.swift; sourceTree = "<group>"; };
 		2AB5D017105D01069697C6D3 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		2C5DFEC171BD544D7F7BFC71 /* NativeBridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = NativeBridge.js; sourceTree = "<group>"; };
@@ -132,6 +136,7 @@
 			isa = PBXGroup;
 			children = (
 				45A78FA643E7BB22AEBCF52E /* BridgeTests.swift */,
+				1D80C3C2D95F4CFD113824AA /* LinkedPageTests.swift */,
 				28845BF7AD0C1734392800F5 /* NavigationPolicyTests.swift */,
 				4D227BBBFFF586502432830A /* push-preview-v1.json */,
 				0946627ED3057520890F96A9 /* PushPayloadTests.swift */,
@@ -157,6 +162,7 @@
 			children = (
 				30E16603E279940E92E7D0E8 /* EdgeColor.swift */,
 				789B7E9658582A8AC79BAA3C /* FileHandoff.swift */,
+				256D64745CE9AF90D5533E69 /* LinkedPage.swift */,
 				7E9DD34E4E35C4BCB6356B04 /* NavigationPolicy.swift */,
 				CC625B2FC35DD17FBD8383D8 /* ScriptBridge.swift */,
 				C4D96792796B6C1836E2299F /* ShellViewController.swift */,
@@ -395,6 +401,7 @@
 				FCF24E05ACC6D4F00A0D0C11 /* AppDelegate.swift in Sources */,
 				DC06D2C25D96550051757694 /* EdgeColor.swift in Sources */,
 				EF35436BDB73ED05EA08A18D /* FileHandoff.swift in Sources */,
+				839FEDBE02CFB9372331F8E8 /* LinkedPage.swift in Sources */,
 				8957A4537779265100D819D1 /* NavigationPolicy.swift in Sources */,
 				7B05949C78C08537849BD852 /* NotificationBridge.swift in Sources */,
 				5F351DC7777E3F22DED90BA9 /* PushPayload.swift in Sources */,
@@ -416,6 +423,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8D2C83A6764A589ADB4F33B1 /* BridgeTests.swift in Sources */,
+				64011D9A218AE607B2F78AB9 /* LinkedPageTests.swift in Sources */,
 				ACC9CFAFDE1206DCDA15D643 /* NavigationPolicyTests.swift in Sources */,
 				9EC41ACEA0D44D1287052441 /* PushPayloadTests.swift in Sources */,
 				A8A8A8F04D48B075149C23B1 /* PushPreviewTests.swift in Sources */,

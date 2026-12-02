@@ -41,6 +41,11 @@ targets:
           - $(AppIdentifierPrefix)dev.agent-room.ios.shared
         com.apple.security.application-groups:
           - group.dev.agent-room.ios
+        # 通用链接（specs/ios-app/app-store.md 第 3 步）：这两个域名回 apple-app-site-association，
+        # 上面的分享页、邀请链接点了直接在应用里打开（tools/prodops/render.py 的 IOS_APP_ID）。
+        com.apple.developer.associated-domains:
+          - applinks:agentroom.chat
+          - applinks:app.agentroom.chat
     info:
       path: AgentRoom/Info.plist
       properties:

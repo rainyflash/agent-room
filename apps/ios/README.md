@@ -79,6 +79,7 @@ xcrun simctl spawn booted log stream --predicate 'subsystem == "dev.agent-room.i
 - 应用图标和启动画面的标志照 `apps/web/public/agent-room-mark.svg` 画，换标志时一起换 `Assets.xcassets` 里的几张图。
 - 通知扩展里解开的名字和正文不进日志；日志只记“解不开”“没有钥匙”这样的话。
 - 应用和通知扩展各有一份隐私清单（`PrivacyInfo.xcprivacy`）：新用到要写理由的接口（`UserDefaults`、文件时间、开机时间、剩余空间这类）就在用到它的那一份里加上理由，不然交审核会被打回来；收的数据变了，应用那一份和 App Store Connect 里的“App 隐私”一起改，照隐私说明页。
+- 通用链接（`specs/ios-app/app-store.md` 第 3 步）：哪些地址交给应用写在两处，要一起改：服务器回的 apple-app-site-association（`tools/prodops/render.py` 的 `BARE_DOMAIN_APP_LINKS`、`APP_DOMAIN_APP_LINKS`），应用里点了以后去哪儿（`Shell/LinkedPage.swift`）。网页加了新页面会跟着 `APP_PAGE_PATHS` 自动交给应用。模拟器里没法真点（系统要从 Apple 的 CDN 读那份文件），`LinkedPageTests` 卡着规则。
 
 ## 在模拟器里发一条推送
 
