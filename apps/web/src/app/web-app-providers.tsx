@@ -280,6 +280,7 @@ export function createCloudRuntime(
     messages,
     messageTranslation: new BrowserMachineTranslationGateway(),
     moderation,
+    publicReports: moderation,
     push: { registration: pushRegistration, hints: pushHints },
     privateRoomMatrix: new MatrixSdkPrivateRoomGateway(matrixClients),
     privateRooms,

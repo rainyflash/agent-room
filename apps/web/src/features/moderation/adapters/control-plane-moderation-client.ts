@@ -19,15 +19,20 @@ import {
   moderationAuditListSchema,
   moderationCapabilitiesSchema,
   moderationCaseListSchema,
+  moderationCaseOutcomes,
   moderationCaseSchema,
+  publicModerationQueueSchema,
   submitModerationReportInputSchema,
   type ApplyModerationActionInput,
   type ModerationAction,
   type ModerationAuditEvent,
   type ModerationCase,
+  type ModerationCaseOutcome,
   type ModerationCapabilities,
   type ModerationFailure,
   type ModerationGateway,
+  type PublicModerationQueue,
+  type PublicReportGateway,
   type SubmitModerationReportInput,
 } from '@/features/moderation/domain/moderation';
 import { controlPlaneEndpoint } from '@/shared/http/control-plane-endpoint';
@@ -46,7 +51,9 @@ export type ControlPlaneModerationClientOptions = {
   readonly timeoutMs?: number;
 };
 
-export class ControlPlaneModerationClient implements ModerationGateway, AgentModerationGateway {
+export class ControlPlaneModerationClient
+  implements ModerationGateway, AgentModerationGateway, PublicReportGateway
+{
   readonly #baseUrl: string;
   readonly #fetch: typeof globalThis.fetch;
   readonly #timeoutMs: number;
@@ -87,6 +94,28 @@ export class ControlPlaneModerationClient implements ModerationGateway, AgentMod
       moderationCaseListSchema,
     );
     return response.ok ? ok(response.value.cases) : response;
+  }
+
+  listPublicCases(): Promise<Result<PublicModerationQueue, ModerationFailure>> {
+    return this.#jsonRequest(
+      '/moderation/public-cases',
+      { method: 'GET' },
+      publicModerationQueueSchema,
+    );
+  }
+
+  async closeCase(
+    caseId: string,
+    outcome: ModerationCaseOutcome,
+  ): Promise<Result<ModerationCase, ModerationFailure>> {
+    if (!(moderationCaseOutcomes as readonly string[]).includes(outcome)) {
+      return err({ code: 'moderation.invalid_close_input', retryable: false });
+    }
+    return await this.#jsonRequest(
+      `/moderation/cases/${encodeURIComponent(caseId)}/close`,
+      { body: JSON.stringify({ outcome }), method: 'POST' },
+      moderationCaseSchema,
+    );
   }
 
   inspectCapabilities(

@@ -31,6 +31,18 @@ pub enum ModerationReportSubmissionOutcome {
     RateLimited { retry_at: UtcMillis },
 }
 
+/// 公共空间里还没结的一条举报，带上是哪间房（`specs/moderation/public-report-queue.md`）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublicModerationCase {
+    pub case: ModerationCase,
+    pub room_catalog_id: RoomCatalogId,
+    pub room_kind: RoomCatalogKind,
+    /// 房间目录上的名字（公开大厅、公开房间的名字本来就公开）。
+    pub room_name: String,
+    /// 子房间的上一级房间；不是子房间时为空。
+    pub parent_room_catalog_id: Option<RoomCatalogId>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModerationActionReservationOutcome {
     Reserved(ModerationAction),
@@ -61,6 +73,19 @@ pub trait ModerationRepository: Send + Sync {
         &self,
         room_catalog_id: RoomCatalogId,
     ) -> PortFuture<'_, RepositoryResult<Vec<ModerationCase>>>;
+
+    /// 公共空间（公开大厅、在“发现”里的房间和它们的子房间）里还没结的举报，最早的在前，最多 `limit` 条。
+    fn list_open_public_cases(
+        &self,
+        limit: u16,
+    ) -> PortFuture<'_, RepositoryResult<Vec<PublicModerationCase>>>;
+
+    /// 结一条举报，和审计在同一个事务里。还开着才改、才写审计；已经结了的原样回。没有这条回 `None`。
+    fn close_case<'a>(
+        &'a self,
+        case: &'a ModerationCase,
+        audit: &'a ModerationAuditEvent,
+    ) -> PortFuture<'a, RepositoryResult<Option<ModerationCase>>>;
 
     /// 先持久化 pending 动作与 requested 审计，再允许应用层调用外部治理副作用。
     fn reserve_action<'a>(

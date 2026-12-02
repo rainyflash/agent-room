@@ -690,6 +690,11 @@ async function bootstrapFixture() {
       revokeProductDevice: unavailable,
     },
     automation: { ...runtime.services.automation, list: () => ready([reception.grant]) },
+    // 设置里的“举报”一栏先问一次平台的举报队列：夹具里的人不管平台的举报，别去连不存在的控制面。
+    publicReports: {
+      listPublicCases: () => ready({ cases: [], reviewer: false }),
+      closeCase: unavailable,
+    },
   };
   const sessionDependencies: SessionDependencies = {
     ...runtime.services.session,

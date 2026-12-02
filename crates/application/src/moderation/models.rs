@@ -1,6 +1,9 @@
 use agent_room_domain::{
     ids::{ModerationActionId, ModerationCaseId, RoomCatalogId},
-    moderation::{ModerationActionKind, ModerationEvidence, ModerationReason, ModerationTarget},
+    moderation::{
+        ModerationActionKind, ModerationCaseOutcome, ModerationEvidence, ModerationReason,
+        ModerationTarget,
+    },
     time::UtcMillis,
 };
 
@@ -25,6 +28,20 @@ pub struct ListMyModerationCases {
 pub struct ListRoomModerationCases {
     pub actor: AuthenticatedPrincipal,
     pub room_catalog_id: RoomCatalogId,
+}
+
+/// 平台治理的人看公共空间里还没结的举报（`specs/moderation/public-report-queue.md`）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListPublicModerationCases {
+    pub actor: AuthenticatedPrincipal,
+}
+
+/// 结一条举报：平台治理的人，或举报所在房间的管理者。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloseModerationCase {
+    pub actor: AuthenticatedPrincipal,
+    pub case_id: ModerationCaseId,
+    pub outcome: ModerationCaseOutcome,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

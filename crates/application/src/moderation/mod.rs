@@ -15,9 +15,9 @@ pub(crate) use expiry::homeserver_unavailable;
 pub use expiry::{ModerationExpiryOutcome, ModerationExpiryRetry, ModerationExpiryUseCases};
 pub use failure::{ModerationFailure, ModerationFailureKind, ModerationResult};
 pub use models::{
-    ApplyModerationAction, InspectModerationCapabilities, ListModerationAudit,
-    ListMyModerationCases, ListRoomModeration, ListRoomModerationCases, ModerationCapabilities,
-    ReverseModerationAction, SubmitModerationReport,
+    ApplyModerationAction, CloseModerationCase, InspectModerationCapabilities, ListModerationAudit,
+    ListMyModerationCases, ListPublicModerationCases, ListRoomModeration, ListRoomModerationCases,
+    ModerationCapabilities, ReverseModerationAction, SubmitModerationReport,
 };
 pub(crate) use service::matrix_failure_code;
 pub use service::{ModerationDependencies, ModerationService, ModerationUseCases};

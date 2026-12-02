@@ -172,6 +172,15 @@ clamd 默认先做第 2 步、再做第 3 步，新旧两份同时在内存：�
 - 看控制面日志里“Matrix 客户端的依赖不可用”的 `cause`：`Too many open files` 或 `Unable to open the database file` 都是句柄用完的样子。
 - 句柄一直涨、Agent 却不多，就是哪里漏了，重建控制面能先顶住（`production.py control-plane-reload`）。Agent 真的多，看内存够不够再调上限，改 `compose.yaml` 里控制面的 `ulimits`。
 
+## AgentRoomPublicReportOpen
+
+公开大厅、在“发现”里的房间或它们的子房间里，有一条举报开着超过 15 分钟（`agent_room_operational_value` 的 `public_reports_open`）。运营方在 App Store 审核备注里答应过 24 小时内处理公共空间里的举报，`public_reports_oldest_open_seconds` 是最早那条等了多久。
+
+- 用平台治理的账号（`agent_room.moderation_operator` 里 `role = 'moderator'` 的那个人）打开网页“设置 → 举报”，每条写着在哪间房、什么原因、举报的人写的说明和附上的那一句。
+- 点“去房间”找到那一句，照情况隐藏消息、禁言、踢出或封禁（平台治理的人在哪间房都有这些按钮）；整间房违规就从“发现”里拿掉（`PUT /private-rooms/{房间}/listing/platform-hold`）。
+- 处理完点“已处理”；看过、不用动的点“不用处理”。队列空了告警自己停。
+- 举报说明和附上的那一句是用户写的，别贴进 issue。
+
 ## AgentRoomPostgresExporterDown
 
 确认 exporter 容器、`agent_room_metrics` 角色、`pg_monitor` 成员资格、TLS 和 `postgres_metrics_password` 文件。该角色只能用于指标，不得复用迁移或应用运行角色。恢复后确认 `up{job="postgres"} == 1`。

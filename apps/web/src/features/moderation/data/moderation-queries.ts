@@ -6,6 +6,7 @@ import {
   type ModerationAction,
   type ModerationFailure,
   type ModerationGateway,
+  type PublicReportGateway,
 } from '@/features/moderation/domain/moderation';
 import { err, type Result } from '@/shared/result';
 
@@ -25,6 +26,19 @@ export const roomModerationGrantListQueryKey = (catalogId: string) =>
   ['control-plane', 'moderation', 'grants', catalogId] as const;
 export const agentModerationLedgerQueryKey = (catalogId: string) =>
   ['control-plane', 'moderation', 'agent-actions', catalogId] as const;
+
+export const publicReportQueueQueryKey = ['control-plane', 'moderation', 'public-cases'] as const;
+
+/** 平台的举报队列。设置页靠它决定显不显示“举报”这一栏，所以别人也会问一次（回 `reviewer: false`）。 */
+export function publicReportQueueQueryOptions(gateway: PublicReportGateway) {
+  return queryOptions({
+    queryFn: async () => await gateway.listPublicCases(),
+    queryKey: publicReportQueueQueryKey,
+    networkMode: 'always',
+    retry: false,
+    staleTime: 30_000,
+  });
+}
 
 export function moderationActionListQueryOptions(gateway: ModerationGateway, catalogId: string) {
   return queryOptions({

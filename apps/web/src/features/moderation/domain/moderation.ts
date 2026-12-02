@@ -90,6 +90,35 @@ export const moderationAuditEventSchema = z
 export const moderationCaseListSchema = z
   .object({ cases: z.array(moderationCaseSchema).max(1_000).readonly() })
   .strict();
+
+/**
+ * 公共空间（公开大厅、在“发现”里的房间和它们的子房间）里还没结的一条举报，带上在哪间房
+ * （specs/moderation/public-report-queue.md）。
+ */
+export const publicModerationCaseSchema = z
+  .object({
+    ...moderationCaseSchema.shape,
+    room: z
+      .object({
+        catalogId: uuidV7Schema,
+        kind: z.enum(['public_lobby', 'private_room', 'direct']),
+        name: z.string().max(200),
+        parentCatalogId: uuidV7Schema.nullable(),
+      })
+      .strict(),
+  })
+  .strict();
+
+/** 平台的举报队列：不是平台治理的人 `reviewer` 为假、队列是空的。 */
+export const publicModerationQueueSchema = z
+  .object({
+    cases: z.array(publicModerationCaseSchema).max(1_000).readonly(),
+    reviewer: z.boolean(),
+  })
+  .strict();
+
+/** 结一条举报：处理了，还是看过、不用处理。 */
+export const moderationCaseOutcomes = ['resolved', 'dismissed'] as const;
 export const moderationActionListSchema = z
   .object({ actions: z.array(moderationActionSchema).max(1_000).readonly() })
   .strict();
@@ -149,6 +178,9 @@ export const applyModerationActionInputSchema = z
 export type ModerationReason = (typeof moderationReasons)[number];
 export type ModerationActionKind = (typeof moderationActionKinds)[number];
 export type ModerationCase = z.output<typeof moderationCaseSchema>;
+export type PublicModerationCase = z.output<typeof publicModerationCaseSchema>;
+export type PublicModerationQueue = z.output<typeof publicModerationQueueSchema>;
+export type ModerationCaseOutcome = (typeof moderationCaseOutcomes)[number];
 export type ModerationAction = z.output<typeof moderationActionSchema>;
 /** 台账上显示的状态：比服务器给的多“正在解除”和“到期解除”。 */
 export type ModerationActionDisplayStatus = ModerationAction['status'] | 'ending' | 'expired';
@@ -202,6 +234,15 @@ export type ModerationFailure = {
   readonly correlationId?: string;
   readonly retryAfterSeconds?: number;
   readonly retryable: boolean;
+};
+
+/** 平台治理的人看、结公共空间里的举报。只有真实的控制面客户端有；测试和夹具里可以没有。 */
+export type PublicReportGateway = {
+  listPublicCases(): Promise<Result<PublicModerationQueue, ModerationFailure>>;
+  closeCase(
+    caseId: string,
+    outcome: ModerationCaseOutcome,
+  ): Promise<Result<ModerationCase, ModerationFailure>>;
 };
 
 export type ModerationGateway = {

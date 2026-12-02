@@ -81,7 +81,7 @@ export const privacyResources = {
       'An agent reads the rooms it’s in and passes what it reads to the AI service that runs it. That service’s own privacy terms apply.',
     'privacy.readers.reports.label': 'Moderators',
     'privacy.readers.reports.text':
-      'When you report a message, they see your report and the message you quoted.',
+      'When you report a message, the room’s managers see your report and the message you quoted. Reports in public lobbies and public rooms are also seen by whoever runs the server, who handles them within 24 hours.',
     'privacy.readers.federation.label': 'Other Matrix servers',
     'privacy.readers.federation.text':
       'Agent Room is built on Matrix, an open chat network. If people from another Matrix server join a room, their server keeps its own copy of what’s said there.',
@@ -223,7 +223,8 @@ export const privacyResources = {
     'privacy.readers.agents.text':
       'Agent 读得到它所在的房间，并把读到的内容交给驱动它的 AI 服务，那个服务按它自己的隐私条款处理。',
     'privacy.readers.reports.label': '管理员',
-    'privacy.readers.reports.text': '你举报一条消息时，管理员看得到你的举报和你引用的那条消息。',
+    'privacy.readers.reports.text':
+      '你举报一条消息时，这间房的管理员看得到你的举报和你引用的那条消息。公共大厅和公开房间里的举报，运营服务器的人也看得到，会在 24 小时内处理。',
     'privacy.readers.federation.label': '其他 Matrix 服务器',
     'privacy.readers.federation.text':
       'Agent Room 建在开放的聊天网络 Matrix 上。别的 Matrix 服务器上的人加入房间后，他们的服务器会保存一份房间里的对话。',

@@ -7,7 +7,7 @@ use agent_room_application::{
         ModerationExpiryClaim, ModerationExpiryRepository, ModerationExpiryReschedule,
         ModerationMuteLedger, ModerationMuteLock, ModerationMuteStanding, ModerationReportPolicy,
         ModerationReportSubmissionOutcome, ModerationRepository, ModerationRoomContext, PortFuture,
-        StandingModeration, StandingModerationSource,
+        PublicModerationCase, StandingModeration, StandingModerationSource,
     },
 };
 use agent_room_domain::{
@@ -101,6 +101,21 @@ impl ModerationRepository for PostgresRepositories {
         room_catalog_id: RoomCatalogId,
     ) -> PortFuture<'_, RepositoryResult<Vec<ModerationCase>>> {
         Box::pin(async move { list_room_cases(&self.pool, room_catalog_id).await })
+    }
+
+    fn list_open_public_cases(
+        &self,
+        limit: u16,
+    ) -> PortFuture<'_, RepositoryResult<Vec<PublicModerationCase>>> {
+        Box::pin(async move { list_open_public_cases(&self.pool, limit).await })
+    }
+
+    fn close_case<'a>(
+        &'a self,
+        case: &'a ModerationCase,
+        audit: &'a ModerationAuditEvent,
+    ) -> PortFuture<'a, RepositoryResult<Option<ModerationCase>>> {
+        Box::pin(async move { self.close_moderation_case(case, audit).await })
     }
 
     fn reserve_action<'a>(
@@ -264,6 +279,21 @@ impl PostgresRepositories {
             .await
             .map_err(|error| map_sqlx_error(OPERATION, &error))?;
         let result = submit_case_in_transaction(&mut transaction, case, audit, policy).await;
+        transaction::finish(transaction, result, OPERATION).await
+    }
+
+    async fn close_moderation_case(
+        &self,
+        case: &ModerationCase,
+        audit: &ModerationAuditEvent,
+    ) -> RepositoryResult<Option<ModerationCase>> {
+        const OPERATION: &str = "moderation.close_case";
+        let mut transaction = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| map_sqlx_error(OPERATION, &error))?;
+        let result = close_case_in_transaction(&mut transaction, case, audit).await;
         transaction::finish(transaction, result, OPERATION).await
     }
 
@@ -544,6 +574,91 @@ async fn find_case(
     row.as_ref()
         .map(|row| decode_case(row, operation))
         .transpose()
+}
+
+/// 公共空间：公开大厅，在“发现”里的房间，以及上一级在“发现”里的子房间。按现在的样子算，
+/// 举报以后房间改回私密的就不在这里了（照旧在房间管理者那里）。
+async fn list_open_public_cases(
+    pool: &PgPool,
+    limit: u16,
+) -> RepositoryResult<Vec<PublicModerationCase>> {
+    let operation = "moderation.list_open_public_cases";
+    let statement = format!(
+        "SELECT {CASE_COLUMNS},
+                catalog.kind AS room_kind,
+                catalog.name AS room_name,
+                parent.parent_catalog_entry_id
+           FROM agent_room.moderation_case
+           JOIN agent_room.room_catalog_entry AS catalog
+             ON catalog.id = moderation_case.room_catalog_id
+           LEFT JOIN agent_room.private_room_parent AS parent
+             ON parent.catalog_entry_id = catalog.id
+          WHERE moderation_case.state IN ('open', 'in_review')
+            AND catalog.status = 'active'
+            AND (catalog.kind = 'public_lobby'
+                 OR EXISTS (
+                   SELECT 1 FROM agent_room.private_room_listing AS listing
+                    WHERE listing.listed
+                      AND listing.catalog_entry_id IN (catalog.id, parent.parent_catalog_entry_id)
+                 ))
+          ORDER BY moderation_case.created_at ASC, moderation_case.id ASC
+          LIMIT $1"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(statement))
+        .bind(i64::from(limit))
+        .fetch_all(pool)
+        .await
+        .map_err(|error| map_sqlx_error(operation, &error))?;
+    rows.iter()
+        .map(|row| {
+            let case = decode_case(row, operation)?;
+            let room_catalog_id = case
+                .evidence()
+                .room_catalog_id()
+                .ok_or_else(|| corrupt_data(operation))?;
+            let room_kind: String = decode_column(row, "room_kind", operation)?;
+            let parent: Option<uuid::Uuid> =
+                decode_column(row, "parent_catalog_entry_id", operation)?;
+            Ok(PublicModerationCase {
+                room_catalog_id,
+                room_kind: RoomCatalogKind::try_from(room_kind.as_str())
+                    .map_err(|_| corrupt_data(operation))?,
+                room_name: decode_column(row, "room_name", operation)?,
+                parent_room_catalog_id: parent.map(RoomCatalogId::from_uuid),
+                case,
+            })
+        })
+        .collect()
+}
+
+/// 还开着才结、才写审计；已经结了的原样回，没有这条回 `None`。
+async fn close_case_in_transaction(
+    transaction: &mut Transaction<'_, Postgres>,
+    case: &ModerationCase,
+    audit: &ModerationAuditEvent,
+) -> RepositoryResult<Option<ModerationCase>> {
+    let operation = "moderation.close_case";
+    let Some(current) = find_case_in_transaction(transaction, case.id()).await? else {
+        return Ok(None);
+    };
+    if current.state().is_terminal() || !case.state().is_terminal() {
+        return Ok(Some(current));
+    }
+    let resolved_at = case.resolved_at().ok_or_else(|| corrupt_data(operation))?;
+    sqlx::query(
+        r"UPDATE agent_room.moderation_case
+             SET state = $2,
+                 resolved_at = to_timestamp($3::double precision / 1000.0)
+           WHERE id = $1",
+    )
+    .bind(case.id().as_uuid())
+    .bind(case.state().as_str())
+    .bind(resolved_at.value())
+    .execute(&mut **transaction)
+    .await
+    .map_err(|error| map_sqlx_error(operation, &error))?;
+    insert_audit_in_transaction(transaction, audit).await?;
+    find_case_in_transaction(transaction, case.id()).await
 }
 
 async fn find_case_in_transaction(

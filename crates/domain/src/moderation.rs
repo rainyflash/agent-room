@@ -354,6 +354,59 @@ impl ModerationCase {
     pub const fn resolved_at(&self) -> Option<UtcMillis> {
         self.resolved_at
     }
+
+    /// 处理完一条举报（`specs/moderation/public-report-queue.md`）：处理了还是不用处理。已经结了的不再改，
+    /// 回假。
+    ///
+    /// # Errors
+    ///
+    /// 结案时间早于举报时间时返回错误。
+    pub fn close(&mut self, outcome: ModerationCaseOutcome, at: UtcMillis) -> DomainResult<bool> {
+        if self.state.is_terminal() {
+            return Ok(false);
+        }
+        if at < self.created_at {
+            return Err(invariant("moderation_case", "结案时间不能早于举报时间"));
+        }
+        self.state = outcome.state();
+        self.resolved_at = Some(at);
+        Ok(true)
+    }
+}
+
+/// 结一条举报时选的：处理了（删了话、管了人、拿掉了房间），还是看过、不用处理。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModerationCaseOutcome {
+    Resolved,
+    Dismissed,
+}
+
+impl ModerationCaseOutcome {
+    pub const fn state(self) -> ModerationCaseState {
+        match self {
+            Self::Resolved => ModerationCaseState::Resolved,
+            Self::Dismissed => ModerationCaseState::Dismissed,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        self.state().as_str()
+    }
+}
+
+impl TryFrom<&str> for ModerationCaseOutcome {
+    type Error = DomainError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "resolved" => Ok(Self::Resolved),
+            "dismissed" => Ok(Self::Dismissed),
+            _ => Err(validation(
+                "moderation_case_outcome",
+                "只能是 resolved 或 dismissed",
+            )),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -842,11 +895,12 @@ mod tests {
     use uuid::Uuid;
 
     use super::{
-        ModerationAction, ModerationActionKind, ModerationActionStatus, ModerationEvidence,
-        ModerationReason, ModerationRole, ModerationTarget, ModerationTargetKind,
+        ModerationAction, ModerationActionKind, ModerationActionStatus, ModerationCase,
+        ModerationCaseOutcome, ModerationCaseState, ModerationEvidence, ModerationReason,
+        ModerationRole, ModerationTarget, ModerationTargetKind,
     };
     use crate::{
-        ids::{ModerationActionId, PrincipalId, RoomCatalogId},
+        ids::{ModerationActionId, ModerationCaseId, PrincipalId, RoomCatalogId},
         time::UtcMillis,
     };
 
@@ -966,6 +1020,48 @@ mod tests {
         assert!(!ModerationRole::RoomManager.can_read_audit());
         assert!(!ModerationRole::AuditReader.allows(ModerationActionKind::Ban));
         assert!(ModerationRole::AuditReader.can_read_audit());
+    }
+
+    #[test]
+    fn 结一条举报只结一次且不能早于举报() {
+        let mut case = ModerationCase::open(
+            ModerationCaseId::from_uuid(Uuid::now_v7()),
+            principal_id(),
+            ModerationTarget::new(ModerationTargetKind::Event, "$event:matrix.test")
+                .expect("目标有效"),
+            ModerationReason::Spam,
+            "",
+            ModerationEvidence::new(
+                Some(room_id()),
+                Some("$event:matrix.test".to_owned()),
+                None,
+                false,
+            )
+            .expect("证据有效"),
+            time(1_000),
+        )
+        .expect("举报有效");
+        assert!(
+            case.close(ModerationCaseOutcome::Dismissed, time(999))
+                .is_err()
+        );
+        assert!(
+            case.close(ModerationCaseOutcome::Dismissed, time(2_000))
+                .expect("能结")
+        );
+        assert_eq!(case.state(), ModerationCaseState::Dismissed);
+        assert_eq!(case.resolved_at(), Some(time(2_000)));
+        assert!(
+            !case
+                .close(ModerationCaseOutcome::Resolved, time(3_000))
+                .expect("结过的不报错")
+        );
+        assert_eq!(case.state(), ModerationCaseState::Dismissed);
+        assert_eq!(
+            ModerationCaseOutcome::try_from("resolved").ok(),
+            Some(ModerationCaseOutcome::Resolved)
+        );
+        assert!(ModerationCaseOutcome::try_from("open").is_err());
     }
 
     fn mute(expires_at: Option<UtcMillis>) -> ModerationAction {
