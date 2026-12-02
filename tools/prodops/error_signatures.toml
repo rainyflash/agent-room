@@ -455,5 +455,10 @@ reason = "有人向身份服务匿名注册 OIDC 客户端（/clients-registrati
 
 [[ignore]]
 service = "identity"
+summary = '^RESTART_AUTHENTICATION_ERROR error=invalid_request clientId=agent-room-bridge reason=Missing parameter: response_type\b'
+reason = "电脑授权（设备码）的批准页上，人点了登录页上的“换一个账户”（Keycloak 的重新开始登录链接）：设备码流程没有 response_type，重新开始时 Keycloak 拒收、给人一页错误，回到授权页重新开始即可（2026-12-02 生产上那次只有一条，和下面 KC-SERVICES0092 在同一毫秒）。是人点的、不是服务出错；成片出现、或者别的客户端也报，才要查登录主题"
+
+[[ignore]]
+service = "identity"
 summary = '^ERROR org\.keycloak\.services KC-SERVICES0092: Missing parameter: response_type$'
 reason = "有人打开了缺 response_type 的身份服务登录地址（扫描器、手敲或被截断的网址、很旧的书签），Keycloak 直接回错误页，没有登录被挡住；我们的网页和桌面端发起登录时一定带齐 response_type。2026-12-02 生产上只有一条（agent-room-ops#156）。只认这一个缺参数的写法：别的 KC-SERVICES0092 原因、别的缺参数照常会报；成片出现、或同时有正常登录失败，才要查网页是不是少带了参数"

@@ -475,6 +475,21 @@ class NoiseTableTests(unittest.TestCase):
         self.assertIn("Invalid scopes", digest.findings[0].sample)
         self.assertEqual(sum(digest.ignored.values()), 1)
 
+    def test_restarting_a_device_sign_in_without_response_type_is_noise(self) -> None:
+        restart = KEYCLOAK_LOGIN_ERROR.replace("LOGIN_ERROR", "RESTART_AUTHENTICATION_ERROR").replace(
+            'clientId="agent-room-web"', 'clientId="agent-room-bridge"'
+        ).replace("Invalid scopes: openidprofile", "Missing parameter: response_type")
+        services = KEYCLOAK_SERVICES.replace(
+            "KC-SERVICES0093: Invalid parameter value for: scope",
+            "KC-SERVICES0092: Missing parameter: response_type",
+        )
+        digest = summarize({"identity": [restart, services, KEYCLOAK_LOGIN_ERROR]}, load_noise(NOISE_FILE))
+        self.assertEqual(
+            [finding.signature.summary for finding in digest.findings],
+            ["LOGIN_ERROR error=invalid_request"],
+        )
+        self.assertEqual(sum(digest.ignored.values()), 2)
+
     def test_anonymous_client_registration_attempt_is_noise(self) -> None:
         def register(error: str, client: str) -> str:
             return (
