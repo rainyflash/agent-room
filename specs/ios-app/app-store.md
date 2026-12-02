@@ -6,6 +6,7 @@
 - 第 1 步（隐私清单、只上 iPhone）做了。
 - 第 2 步（每条消息能举报、能屏蔽）做了，和下面写的一样：房间页给对话一份 `MessageSafetyContext`（`features/moderation/ui/message-safety.ts`），对话里别人说的、这间房的、没删的句子才有“更多”（`MessageSafetyMenu`）；屏蔽人走 `DirectSessionCoordinator.setPersonBlocked`（只动忽略名单），对话照忽略名单把他说的话先藏起来。私聊里不加：私聊那一栏本来就有屏蔽这个 Agent 的按钮。浏览器验收在 `e2e/message-safety.e2e.ts`。
 - 第 3 步（通用链接）做了，比下面原来写的收得紧一些：裸域只交人会点的那几种（样式脚本、预览图、实况、徽章排除），网页域名只交网页应用自己的页面（`APP_PAGE_PATHS`，连接页除外），不是“除了接口都算”；分享页 `/r/<码>` 在应用里打开网页的 `/explore/<码>`（这间房的详情），一段对话和仓库地址是控制面出的页面，原样在应用的网页里打开。规则在应用的 `LinkedPage` 和 `render.py` 的 `BARE_DOMAIN_APP_LINKS`、`APP_DOMAIN_APP_LINKS`。真机上点得到要等两样：带它的那一版发出去、服务器回了这份文件（Apple 的 CDN 还会缓存一阵）；新的构建传到 TestFlight（App ID 的 Associated Domains 由自动签名在打包时打开，打包前在 Apple Developer 里看一眼）。
+- 2026-12-02 第 3 步随 Alpha 107 发布（[发布记录](../agent-access/alpha107-release.md)）。`agentroom.chat` 和 `app.agentroom.chat` 上的 `/.well-known/apple-app-site-association` 都回 200、`application/json`，规则和上面一样。TestFlight 第 2 个构建（0.1.0 (2)）带着 Associated Domains 传上去了：App ID 原来没开这一项，导出时 `-allowProvisioningUpdates` 自己打开了它、新建了描述文件。还差维护者装上第 2 个构建、在手机上点一个分享链接看是不是直接在应用里打开，以及第 4 步。
 
 ## 要补的
 
