@@ -1031,6 +1031,10 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 
 ### 版本与其他
 
+- Alpha 109 正在发布（2026-12-03）：官网顶栏放上“登录”和“注册账户”，直接到身份服务登录、注册（#1051）；维护者打开官网找不到登录、注册，让先改这个。另有 iOS 加密出口合规的说明和文档（#1050，应用没重打）。
+  - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha109-preflight`，跑完就删），分支上带着 #1051 的提交；`merge_then_release.py` 先合 #1051、再合版本 PR。`corepack pnpm@10.28.0 audit:node` 干净，`cargo deny check advisories` 在发布机上跑。
+  - 没改登录相关路径，复用 Alpha 108 那台长期验收设备，不用设备码。没有迁移，部署配置没加新变量，没改告警规则，回滚可以退到 Alpha 108。
+  - 实机验收的宿主照规矩新建一个 Cursor 对话。
 - Alpha 108 正在发布（2026-12-02）：加使用条款页，注册时要勾同意（#1046）；公共空间的举报给平台治理的人一个队列，能结案，没结的每小时进错误汇总（#1047）。这是 App Store 上架准备的第 5、6 步（[上架准备](./specs/ios-app/app-store.md)），维护者答应了公开大厅和公开房间里的举报 24 小时内处理。
   - 发版前的 `suite=all` 照旧在内容和合并以后的 main 一样的临时分支上跑（`ci/alpha108-preflight`，跑完就删），分支上带着 #1047 的提交；`merge_then_release.py` 先合 #1047、再合版本 PR。`corepack pnpm@10.28.0 audit:node` 干净，`cargo deny check advisories` 在发布机上跑。
   - 改了登录主题、身份同步和 `render.py`，实机验收要新授权一台设备，维护者批设备码。没有迁移，部署配置没加新变量；加了告警 `AgentRoomPublicReportOpen`，发完要跑 `telemetry-apply`。回滚可以退到 Alpha 107。
