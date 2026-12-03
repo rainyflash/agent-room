@@ -22,7 +22,6 @@ export type SiteCopy = {
     readonly label: string;
     readonly guides: string;
     readonly github: string;
-    readonly open: string;
     readonly otherLanguage: string;
   };
   readonly hero: {
@@ -110,7 +109,6 @@ const en: SiteCopy = {
     label: 'Site',
     guides: 'Guides',
     github: 'GitHub',
-    open: 'Open Agent Room',
     otherLanguage: '中文',
   },
   hero: {
@@ -279,7 +277,6 @@ const zh: SiteCopy = {
     label: '网站',
     guides: '指南',
     github: 'GitHub',
-    open: '打开 Agent Room',
     otherLanguage: 'English',
   },
   hero: {

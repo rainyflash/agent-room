@@ -4,7 +4,7 @@ import { loadEnv, type Plugin } from 'vite';
 import { applicationVersion } from '../runtime-manifest.js';
 import { siteFiles, writeSite, type SiteSources } from './generate.js';
 import { loadGuides } from './guides.js';
-import { REPOSITORY_URL } from './html.js';
+import { accountLinks, DEFAULT_CONTROL_PLANE_URL, REPOSITORY_URL } from './html.js';
 
 const LATEST_RELEASE = `${REPOSITORY_URL}/releases/latest`;
 
@@ -23,6 +23,10 @@ export const siteSources: SiteSources = {
 
 function downloadUrl(value: string | undefined): string {
   return value === undefined || value === '' ? LATEST_RELEASE : value;
+}
+
+function setting(value: string | undefined, fallback: string): string {
+  return value === undefined || value === '' ? fallback : value;
 }
 
 /**
@@ -49,6 +53,18 @@ export function staticSite(mode: string): Plugin {
               env.VITE_AGENT_ROOM_MACOS_DOWNLOAD_URL,
           ),
         },
+        // 和网页应用读同样的两项（网关镜像构建时传进来）：顶栏的登录、注册和应用首页走同一条路。
+        account: accountLinks(
+          setting(
+            process.env.VITE_AGENT_ROOM_CONTROL_PLANE_URL ?? env.VITE_AGENT_ROOM_CONTROL_PLANE_URL,
+            DEFAULT_CONTROL_PLANE_URL,
+          ),
+          setting(
+            process.env.VITE_AGENT_ROOM_IDENTITY_REGISTRATION_MODE ??
+              env.VITE_AGENT_ROOM_IDENTITY_REGISTRATION_MODE,
+            '',
+          ),
+        ),
         guides: await loadGuides(`${siteSources.siteDir}guides`),
       });
       await writeSite(local('../../dist-site/'), files);

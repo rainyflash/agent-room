@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { siteFiles } from './generate.js';
 import { loadGuides, parseGuide } from './guides.js';
+import { accountLinks, DEFAULT_CONTROL_PLANE_URL } from './html.js';
 import { PROJECT_GUIDE } from './pages.js';
 import { siteSources } from './plugin.js';
 
@@ -67,6 +68,7 @@ describe('仓库里的指南', () => {
         windows: 'https://example.invalid/w.exe',
         macos: 'https://example.invalid/m.dmg',
       },
+      account: accountLinks(DEFAULT_CONTROL_PLANE_URL, 'open-email'),
       guides,
     });
     const paths = new Set(files.map((file) => file.path));
@@ -87,6 +89,7 @@ describe('仓库里的指南', () => {
         windows: 'https://example.invalid/w.exe',
         macos: 'https://example.invalid/m.dmg',
       },
+      account: accountLinks(DEFAULT_CONTROL_PLANE_URL, 'open-email'),
       guides,
     });
     const paths = new Set(files.map((file) => file.path));

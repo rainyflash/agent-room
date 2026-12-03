@@ -123,7 +123,7 @@ export async function siteFiles(sources: SiteSources, build: SiteBuild): Promise
       build.guides.some((guide) => guide.language === language),
     ]),
   ) as Record<SiteLanguage, boolean>;
-  const context: PageContext = { assets, hasGuides };
+  const context: PageContext = { assets, hasGuides, account: build.account };
   const pages: SiteFile[] = siteLanguages.map((language) => ({
     path: pagePath(language === 'en' ? '/' : '/zh/'),
     contents: landingPage(language, context, build),

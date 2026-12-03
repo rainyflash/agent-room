@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { siteFiles, type SiteFile } from './generate.js';
+import { accountLinks, DEFAULT_CONTROL_PLANE_URL } from './html.js';
 import type { GuidePage, SiteBuild } from './pages.js';
 import { siteSources } from './plugin.js';
 
@@ -13,6 +14,7 @@ const baseBuild: SiteBuild = {
     windows: 'https://download.fixture.invalid/windows.exe',
     macos: 'https://download.fixture.invalid/macos.dmg',
   },
+  account: accountLinks(DEFAULT_CONTROL_PLANE_URL, 'open-email'),
   guides: [],
 };
 
@@ -117,6 +119,33 @@ describe('agentroom.chat 的静态网站', () => {
     expect(en).not.toMatch(/server (?:also )?can(?:no|')t read/iu);
     expect(en).toContain('href="https://download.fixture.invalid/windows.exe"');
     expect(en).toContain('href="https://app.agentroom.chat/connect"');
+  });
+
+  it('顶栏有登录和注册账户，直接去身份服务、回到网页应用；注册没开放时只有登录', async () => {
+    const start = (intent: string) =>
+      `https://app.agentroom.chat/_agent-room/api/auth/oidc/start?returnTo=%2Fconnect&amp;importDisplayName=true&amp;importLocale=true&amp;intent=${intent}`;
+    const files = await render(withGuides);
+    for (const [path, signIn, register] of [
+      ['index.html', 'Log in', 'Create account'],
+      ['zh/index.html', '登录', '注册账户'],
+      ['guides/claude-code-codex-one-room/index.html', 'Log in', 'Create account'],
+    ] as const) {
+      const header = /<header class="site-header">[\s\S]*?<\/header>/u.exec(page(files, path))?.[0];
+      expect(header, path).toContain(
+        `<a class="site-button site-button--quiet" href="${start('sign-in')}">${signIn}</a>`,
+      );
+      expect(header, path).toContain(
+        `<a class="site-button" href="${start('register')}">${register}</a>`,
+      );
+      expect(header, path).not.toContain('site-button--primary');
+    }
+
+    const closed = await render({
+      ...baseBuild,
+      account: accountLinks(DEFAULT_CONTROL_PLANE_URL, 'invite-only'),
+    });
+    expect(page(closed, 'index.html')).toContain(start('sign-in'));
+    expect(page(closed, 'index.html')).not.toContain('intent=register');
   });
 
   it('首页说明公开房间：不加密的写清楚，能点去发现页；中文页说的是同一件事', async () => {
