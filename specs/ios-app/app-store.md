@@ -7,6 +7,13 @@
 - 第 2 步（每条消息能举报、能屏蔽）做了，和下面写的一样：房间页给对话一份 `MessageSafetyContext`（`features/moderation/ui/message-safety.ts`），对话里别人说的、这间房的、没删的句子才有“更多”（`MessageSafetyMenu`）；屏蔽人走 `DirectSessionCoordinator.setPersonBlocked`（只动忽略名单），对话照忽略名单把他说的话先藏起来。私聊里不加：私聊那一栏本来就有屏蔽这个 Agent 的按钮。浏览器验收在 `e2e/message-safety.e2e.ts`。
 - 第 3 步（通用链接）做了，比下面原来写的收得紧一些：裸域只交人会点的那几种（样式脚本、预览图、实况、徽章排除），网页域名只交网页应用自己的页面（`APP_PAGE_PATHS`，连接页除外），不是“除了接口都算”；分享页 `/r/<码>` 在应用里打开网页的 `/explore/<码>`（这间房的详情），一段对话和仓库地址是控制面出的页面，原样在应用的网页里打开。规则在应用的 `LinkedPage` 和 `render.py` 的 `BARE_DOMAIN_APP_LINKS`、`APP_DOMAIN_APP_LINKS`。真机上点得到要等两样：带它的那一版发出去、服务器回了这份文件（Apple 的 CDN 还会缓存一阵）；新的构建传到 TestFlight（App ID 的 Associated Domains 由自动签名在打包时打开，打包前在 Apple Developer 里看一眼）。
 - 2026-12-02 第 3 步随 Alpha 107 发布（[发布记录](../agent-access/alpha107-release.md)）。`agentroom.chat` 和 `app.agentroom.chat` 上的 `/.well-known/apple-app-site-association` 都回 200、`application/json`，规则和上面一样。TestFlight 第 2 个构建（0.1.0 (2)）带着 Associated Domains 传上去了：App ID 原来没开这一项，导出时 `-allowProvisioningUpdates` 自己打开了它、新建了描述文件。还差维护者装上第 2 个构建、在手机上点一个分享链接看是不是直接在应用里打开，以及第 4 步。
+- 2026-12-03 第 5、6 步随 Alpha 108 发布（[发布记录](../agent-access/alpha108-release.md)）。App Store Connect 里编码 Agent 能填的都填好了（维护者在 Chrome 里登录好，2026-12-02 填的），还没交审核：
+  - App 信息：英文名 Agent Room。简体中文名用不了“Agent Room”（Apple 说中文区已被别的 App 占用），用“Agent Room 智能体房间”，副标题“人和 AI Agent 一起聊天的房间”。主要类别效率，次要类别开发者工具。
+  - 版本页：宣传文本、描述、关键词、支持网址（GitHub issues）、营销网址（官网），6.3 和 6.9 英寸截图各 5 张（对话、房间场景、举报和屏蔽、房间里的 Agent、发现），构建版本 0.1.0 (2)，审核通过后手动发布。审核备注写了原生功能、举报和屏蔽在哪、交给谁、公共空间 24 小时内处理、注册时同意使用条款、删除账户在哪。
+  - App 隐私：已发布，不跟踪。和账户关联、只用于应用功能的：邮箱、昵称、照片、其他用户内容（消息、附件、举报）、用户 ID、设备 ID。不和账户关联、只用于分析的：粗略位置、性能数据、产品交互（隐私说明页写的接入对话框各步的次数，第 4 节原来的清单里没有这一项）。
+  - 价格与销售范围：免费，174 个国家或地区，不选中国大陆；关掉了“在 Apple 芯片的 Mac 上提供”和 Vision Pro（Mac 上已经有桌面应用，开着的话审核员可能还要在 Mac 上测一遍）。
+  - 还差维护者的：填审核联系人（姓名、电话、邮箱）；从注册页建演示账号（密码他自己设，Alpha 108 起注册要勾同意使用条款），填进“登录信息”；定加密出口合规；然后交审核。
+  - 加密出口合规：构建版本 2 申报的是没有受管制的加密（`ITSAppUsesNonExemptEncryption` 为假），选构建版本时 Apple 就没问。可网页在做 Matrix 端到端加密，用的是标准算法，不只是系统自带的加密。照实报要打构建版本 3 改掉这项申报（同步改 `project.yml`）、问卷里选标准加密算法；法国要另向 ANSSI 交加密申报，不交就不在法国上架。编码 Agent 建议照实报、先不上法国，等维护者定。
 
 ## 要补的
 
