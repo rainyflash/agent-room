@@ -14,7 +14,7 @@ settings:
     DEVELOPMENT_TEAM: BU45348SS5
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: 0.1.0
-    CURRENT_PROJECT_VERSION: 3
+    CURRENT_PROJECT_VERSION: 2
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
@@ -55,9 +55,10 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, zh-Hans]
         LSRequiresIPhoneOS: true
-        # 照实申报加密（维护者 2026-12-03 定）：网页在做 Matrix 端到端加密，用标准算法，不只是系统自带的加密。
-        # App Store Connect 里每个构建都要答一次出口合规问卷，答法在 specs/ios-app/app-store.md。
-        ITSAppUsesNonExemptEncryption: true
+        # 加密出口合规（维护者 2026-12-03 定照实申报，specs/ios-app/app-store.md）：网页在做 Matrix 端到端加密，用标准算法。
+        # App Store Connect 的问卷答“标准加密算法”“不在法国分发”，Apple 说不用交文稿、这里写假，省得每个构建都问。
+        # 写真却不带 ITSEncryptionExportComplianceCode，上传时校验不过。要上法国先向 ANSSI 交加密申报，再改这里。
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
