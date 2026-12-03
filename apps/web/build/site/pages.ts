@@ -9,6 +9,7 @@ import {
   layout,
   REPOSITORY_URL,
   SITE_ORIGIN,
+  type AccountLinks,
   type PageContext,
 } from './html.js';
 import { DESK, PHONE, PLANT, SOFA, YOU } from './room-art.js';
@@ -29,6 +30,7 @@ export type SiteBuild = {
   /** `YYYY-MM-DD`，首页和指南目录在站点地图里的更新日期。 */
   readonly builtOn: string;
   readonly downloads: { readonly windows: string; readonly macos: string };
+  readonly account: AccountLinks;
   readonly guides: readonly GuidePage[];
 };
 

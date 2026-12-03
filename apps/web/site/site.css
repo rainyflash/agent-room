@@ -230,6 +230,17 @@ code {
   background: var(--ar-primary-hover);
 }
 
+/* 顶栏的“登录”不垫底色，“注册账户”是浅灰的按钮：黑色的（primary）留给首页正文那一个。 */
+.site-button--quiet {
+  background: transparent;
+}
+
+.site-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .site-button--large {
   min-height: 48px;
   padding: 0.7rem 1.4rem;
@@ -1217,8 +1228,12 @@ main.landing + .site-footer {
 }
 
 @media (max-width: 560px) {
-  .site-header__open {
+  .site-account {
     width: 100%;
+  }
+
+  .site-account .site-button {
+    flex: 1 1 0;
   }
 
   .actions .site-button {

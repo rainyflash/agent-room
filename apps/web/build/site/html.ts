@@ -1,9 +1,38 @@
+import { controlPlaneEndpoint } from '../../src/shared/http/control-plane-endpoint.js';
 import { siteCopy, type SiteLanguage } from './copy.js';
 
 export const SITE_ORIGIN = 'https://agentroom.chat';
 export const APP_ORIGIN = 'https://app.agentroom.chat';
 export const API_ORIGIN = 'https://api.agentroom.chat';
 export const REPOSITORY_URL = 'https://github.com/rainyflash/agent-room';
+/** 生产网页应用的控制面地址（和网关镜像构建时的 `VITE_AGENT_ROOM_CONTROL_PLANE_URL` 一样）。 */
+export const DEFAULT_CONTROL_PLANE_URL = `${APP_ORIGIN}/_agent-room/api`;
+
+/** 顶栏的“登录”“注册账户”直接去的地方；注册没开放时只有登录。 */
+export type AccountLinks = {
+  readonly signIn: string;
+  readonly register: string | null;
+};
+
+/**
+ * 和网页应用首页那两个按钮走同一条路（`beginAuthentication('/connect', …)`）：控制面的
+ * `/auth/oidc/start` 带上意图跳到身份服务，登录或注册完回到网页应用的 `/connect`。
+ * 网站和网页应用不同域，读不到登录状态，所以两个都一直摆着。
+ */
+export function accountLinks(controlPlaneUrl: string, registrationMode: string): AccountLinks {
+  const start = (intent: 'register' | 'sign-in'): string => {
+    const target = controlPlaneEndpoint(controlPlaneUrl, '/auth/oidc/start');
+    target.searchParams.set('returnTo', '/connect');
+    target.searchParams.set('importDisplayName', 'true');
+    target.searchParams.set('importLocale', 'true');
+    target.searchParams.set('intent', intent);
+    return target.toString();
+  };
+  return {
+    signIn: start('sign-in'),
+    register: registrationMode === 'open-email' ? start('register') : null,
+  };
+}
 
 /** 构建时给静态文件起的带摘要的地址（`/_site/` 下，Caddy 给它们长缓存）。 */
 export type SiteAssets = {
@@ -37,6 +66,7 @@ export type PageContext = {
   readonly assets: SiteAssets;
   /** 这种语言有没有指南：没有就不在顶栏放“指南”。 */
   readonly hasGuides: Readonly<Record<SiteLanguage, boolean>>;
+  readonly account: AccountLinks;
 };
 
 export function escapeHtml(text: string): string {
@@ -122,6 +152,10 @@ function header(page: PageHead, context: PageContext): string {
   const guides = context.hasGuides[page.language]
     ? `<a href="${guidesPath(page.language)}">${escapeHtml(copy.nav.guides)}</a>`
     : '';
+  const { register, signIn } = context.account;
+  const account = `<div class="site-account">
+<a class="site-button site-button--quiet" href="${escapeHtml(signIn)}">${escapeHtml(copy.landing['landing.login'])}</a>
+${register === null ? '' : `<a class="site-button" href="${escapeHtml(register)}">${escapeHtml(copy.landing['landing.register'])}</a>\n`}</div>`;
   return `<header class="site-header">
 <a class="site-brand" href="${homePath(page.language)}"><img alt="" src="${context.assets.mark}" width="32" height="32"><span>Agent Room</span></a>
 <nav class="site-nav" aria-label="${escapeHtml(copy.nav.label)}">
@@ -129,7 +163,7 @@ ${guides}
 <a href="${REPOSITORY_URL}">${escapeHtml(copy.nav.github)}</a>
 <a href="${otherPath}" hreflang="${other}" lang="${other}" data-language="${other}">${escapeHtml(copy.nav.otherLanguage)}</a>
 </nav>
-<a class="site-button site-header__open" href="${appUrl('/connect')}">${escapeHtml(copy.nav.open)}</a>
+${account}
 </header>`;
 }
 
