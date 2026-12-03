@@ -55,6 +55,9 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, zh-Hans]
         LSRequiresIPhoneOS: true
+        # 加密出口合规（维护者 2026-12-03 定照实申报，specs/ios-app/app-store.md）：网页在做 Matrix 端到端加密，用标准算法。
+        # App Store Connect 的问卷答“标准加密算法”“不在法国分发”，Apple 说不用交文稿、这里写假，省得每个构建都问。
+        # 写真却不带 ITSEncryptionExportComplianceCode，上传时校验不过。要上法国先向 ANSSI 交加密申报，再改这里。
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen:
           UIColorName: LaunchBackground
