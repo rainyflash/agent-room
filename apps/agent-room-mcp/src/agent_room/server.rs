@@ -1005,9 +1005,21 @@ impl AgentRoomMcpServer {
         &self,
         Parameters(input): Parameters<SendMessageInput>,
     ) -> CallToolResult {
+        let session_id = input.session_id.clone();
+        let mut request = input.into();
+        // 点名可以写房间里的名字，正文里的 @名字 也算（A4）：照这间房的分工换成 Matrix 用户 ID。
+        if let Err(failure) = agent_room_agent_client::resolve_send_mentions(
+            self.backend.as_ref(),
+            &session_id,
+            &mut request,
+        )
+        .await
+        {
+            return failure_result(&failure);
+        }
         self.execute_scoped(
-            input.session_id.clone(),
-            IpcMethod::SendMessage(input.into()),
+            session_id,
+            IpcMethod::SendMessage(request),
             ExpectedResponse::SentMessage,
             ResponseTrust::Local,
         )
@@ -1880,6 +1892,82 @@ mod tests {
         assert_eq!(
             hints["agent_room_leave_room"],
             (Some(false), Some(true), Some(true), Some(true))
+        );
+    }
+
+    #[tokio::test]
+    async fn 点名写名字时先问分工_换成_matrix_用户_id_再发() {
+        use agent_room_bridge_ipc::{IpcCrewMember, IpcCrewPerson, IpcRoomCrew};
+
+        let agent = |user: &str, name: &str| IpcCrewMember {
+            matrix_user_id: user.to_owned(),
+            name: name.to_owned(),
+            original_name: None,
+            role: "assistant".to_owned(),
+            focus: None,
+            owner: None,
+        };
+        let crew = IpcRoomCrew {
+            room_id: "!room:example.test".to_owned(),
+            you: agent("@me:example.test", "Scout #0001"),
+            lead: None,
+            agents: vec![agent("@front:example.test", "前端 #2316")],
+            other_agents: 0,
+            people: vec![IpcCrewPerson {
+                matrix_user_id: "@zhang:example.test".to_owned(),
+                name: "小张".to_owned(),
+                role: "owner".to_owned(),
+            }],
+            other_people: 0,
+            guide: String::new(),
+        };
+        let fake = Arc::new(FakeBridgeClient::with_responses(vec![
+            Ok(IpcResponse::RoomCrew { rooms: vec![crew] }),
+            Err(BridgeToolFailure::new(
+                "bridge.test_stop",
+                IpcErrorCategory::Internal,
+                false,
+                BTreeMap::new(),
+            )),
+        ]));
+        let server = AgentRoomMcpServer::new(fake.clone());
+        let input = |mentions: &[&str]| SendMessageInput {
+            session_id: SESSION_ID.to_owned(),
+            chat: true,
+            mentions: mentions.iter().map(|value| (*value).to_owned()).collect(),
+            mentions_everyone: false,
+            submission_id: None,
+            automation_grant_id: None,
+            room_id: "!room:example.test".to_owned(),
+            title: String::new(),
+            summary: String::new(),
+            body: "@小张 你看下".to_owned(),
+            media_type: "text/plain".to_owned(),
+            language: None,
+            sensitivity: MessageSensitivityInput::Normal,
+            risk_flags: Vec::new(),
+            provenance: MessageProvenanceInput::HumanConfirmedAgent,
+            reply_to_message_id: None,
+        };
+
+        server
+            .send_message(Parameters(input(&["前端 #2316"])))
+            .await;
+        let calls = fake.calls.lock().expect("调用记录锁未污染").clone();
+        let [
+            IpcMethod::WithSession { method: read, .. },
+            IpcMethod::WithSession { method: sent, .. },
+        ] = calls.as_slice()
+        else {
+            panic!("先问分工再发：{calls:?}");
+        };
+        assert!(matches!(read.as_ref(), IpcMethod::ReadRoomCrew(request) if request.known));
+        let IpcMethod::SendMessage(sent) = sent.as_ref() else {
+            panic!("第二个是发消息");
+        };
+        assert_eq!(
+            sent.mentions,
+            ["@front:example.test", "@zhang:example.test"]
         );
     }
 

@@ -109,6 +109,12 @@ fn focus_hint(code: &str) -> Option<&'static str> {
         "bridge.focus.unavailable" => {
             "Agent Room can't be reached right now; retry later with the same text."
         }
+        "agent.mentions.unknown" => {
+            "Nobody in this room goes by that name (details.name): pass the Matrix user ID from a message's actor instead. Names only work in private rooms, as crew shows them."
+        }
+        "agent.mentions.ambiguous" => {
+            "More than one agent or person in this room has that name (details.name): pass the Matrix user ID from a message's actor or from crew instead."
+        }
         _ => return None,
     })
 }
