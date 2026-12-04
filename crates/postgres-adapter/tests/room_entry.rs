@@ -453,6 +453,21 @@ async fn 大厅里的本机_agent_写主人的名字_不在的不回答() {
     assert_eq!(owner.display_name, "纵向测试主体");
     assert_eq!(owners[0].admitted_by, None);
 
+    // 分工里列房主、管理员时要 Matrix 用户 ID（A2b）；没有的人不回答。
+    let nobody = PrincipalId::from_uuid(Uuid::now_v7());
+    let accounts = repositories
+        .accounts(&[owner.principal_id, nobody])
+        .await
+        .expect("可查询");
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].principal_id, owner.principal_id);
+    assert_eq!(accounts[0].display_name, "纵向测试主体");
+    assert!(
+        accounts[0].matrix_user_id.starts_with("@principal-"),
+        "{}",
+        accounts[0].matrix_user_id
+    );
+
     database.close().await;
 }
 
