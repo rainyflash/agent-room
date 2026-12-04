@@ -313,3 +313,50 @@ async fn 没有分工的房间不给_也不读整份房间状态() {
         "不在的房间没有分工"
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn 等消息时照交过的分工判断角色_变过的现算_不记成交过() {
+    use agent_room_bridge_ipc::wake::RoomStanding;
+
+    let roles = Arc::new(FakeRoles::default());
+    *roles.crew.lock().unwrap() = crew(false);
+    let people = Arc::new(FakePeople::default());
+    let harness = in_private(
+        vec![batch("e1", vec![role_event("$r1:matrix.test")])],
+        &roles,
+        &people,
+    );
+    let session = harness.agents.own_session();
+    let none = harness.gateway.crew_standings(&session, None).await;
+    assert_eq!(none.get(PRIVATE_ROOM), None, "没交过、也没变过：不知道");
+
+    harness
+        .gateway
+        .current_crew(TOKEN, PRIVATE_ROOM)
+        .await
+        .expect("进房间");
+    let entered = harness.gateway.crew_standings(&session, None).await;
+    assert_eq!(
+        entered.get(PRIVATE_ROOM),
+        Some(&RoomStanding::default()),
+        "没有负责人的助手和以前一样"
+    );
+
+    // 同步里看到变了，还没交：判断时现算，交一批时照样交。
+    *roles.crew.lock().unwrap() = crew(true);
+    let reads = *roles.reads.lock().unwrap();
+    harness.inbox.state.lock().unwrap().touch_crew(
+        &[MatrixRoomId::new(PRIVATE_ROOM).unwrap()],
+        UtcMillis::new(i64::MAX / 2).unwrap(),
+    );
+    let changed = harness.gateway.crew_standings(&session, None).await;
+    assert_eq!(
+        changed.get(PRIVATE_ROOM),
+        Some(&RoomStanding {
+            addressed_only: true,
+            lead: Some(matrix_user(OTHER_AGENT)),
+        })
+    );
+    assert_eq!(*roles.reads.lock().unwrap(), reads + 1, "变过的现算");
+    assert_eq!(take(&harness).await.crew.len(), 1, "判断时算过的不算交过");
+}

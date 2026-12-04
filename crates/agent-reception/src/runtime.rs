@@ -217,7 +217,9 @@ async fn poll_inbox(
             50,
             rules,
         )
-        .with_wakes(move |message| policy.wakes(message, private_room));
+        .with_wakes(move |message, standings| {
+            policy.wakes(message, private_room, standings.get(&message.room_id))
+        });
         let batch = waiter
             .next(context.backend, MessageWait::UntilMessage)
             .await

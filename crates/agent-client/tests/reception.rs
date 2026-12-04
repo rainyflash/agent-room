@@ -6,7 +6,7 @@ use agent_room_agent_client::{
 use agent_room_bridge_ipc::{
     IpcActorSummary, IpcAgentSummary, IpcContentReference, IpcConversationMessage,
     IpcErrorCategory, IpcListPreviewsRequest, IpcMessagePreviewSummary, IpcMessageProvenance,
-    IpcMessageSensitivity, IpcMethod, IpcResponse,
+    IpcMessageSensitivity, IpcMethod, IpcResponse, wake::RoomStanding,
 };
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -432,13 +432,13 @@ fn 后台回复只有主人和私人房间里点名它的人叫得醒() {
     if let Some(chat) = &mut owner.conversation {
         chat.mentions.clear();
     }
-    assert!(policy.wakes(&owner, false));
+    assert!(policy.wakes(&owner, false, None));
     // 主人点了别人、没点它的不算。
     let mut to_other = owner.clone();
     if let Some(chat) = &mut to_other.conversation {
         chat.mentions = vec!["@other:test".into()];
     }
-    assert!(!policy.wakes(&to_other, false));
+    assert!(!policy.wakes(&to_other, false, None));
 
     // 别人：私人房间里点名或回复它才算，公开大厅里不算。
     let mut stranger = preview("$stranger");
@@ -446,18 +446,18 @@ fn 后台回复只有主人和私人房间里点名它的人叫得醒() {
     if let IpcActorSummary::Human { principal_id, .. } = &mut stranger.actor {
         *principal_id = "another-person".into();
     }
-    assert!(policy.wakes(&stranger, true));
-    assert!(!policy.wakes(&stranger, false));
+    assert!(policy.wakes(&stranger, true, None));
+    assert!(!policy.wakes(&stranger, false, None));
     stranger.mentions_me = false;
-    assert!(!policy.wakes(&stranger, true));
+    assert!(!policy.wakes(&stranger, true, None));
 
     // 别的房间、自己发的、别的 Agent 都叫不醒它。
     let mut elsewhere = owner.clone();
     elsewhere.room_id = "!other:test".into();
-    assert!(!policy.wakes(&elsewhere, false));
+    assert!(!policy.wakes(&elsewhere, false, None));
     let mut mine = owner.clone();
     mine.from_me = true;
-    assert!(!policy.wakes(&mine, false));
+    assert!(!policy.wakes(&mine, false, None));
     let mut agent = owner;
     agent.mentions_me = true;
     agent.actor = IpcActorSummary::Agent {
@@ -470,7 +470,76 @@ fn 后台回复只有主人和私人房间里点名它的人叫得醒() {
         instance_id: SESSION.into(),
         provenance: IpcMessageProvenance::AutonomousAgent,
     };
-    assert!(!policy.wakes(&agent, true));
+    assert!(!policy.wakes(&agent, true, None));
+}
+
+/// 一条 Agent 说的：`mentions_me` 时点了它。
+fn by_agent(id: &str, matrix_user_id: &str, mentions_me: bool) -> IpcMessagePreviewSummary {
+    let mut message = preview(id);
+    message.mentions_me = mentions_me;
+    message.actor = IpcActorSummary::Agent {
+        agent: IpcAgentSummary {
+            agent_id: SESSION.into(),
+            display_name: matrix_user_id.into(),
+            matrix_user_id: matrix_user_id.into(),
+            avatar_url: None,
+        },
+        instance_id: SESSION.into(),
+        provenance: IpcMessageProvenance::AutonomousAgent,
+    };
+    message
+}
+
+#[test]
+fn 顾问_有负责人的助手_主人说的也要点它_负责人点它叫得醒后台回复() {
+    let policy = policy();
+    let narrowed = RoomStanding {
+        addressed_only: true,
+        lead: Some("@lead:test".into()),
+    };
+    let mut owner = preview("$owner");
+    if let Some(chat) = &mut owner.conversation {
+        chat.mentions.clear();
+    }
+    owner.mentions_me = false;
+    assert!(policy.wakes(&owner, true, None), "没有角色时照旧");
+    assert!(
+        !policy.wakes(&owner, true, Some(&narrowed)),
+        "只认点名时主人没点它的不算"
+    );
+    owner.mentions_me = true;
+    assert!(policy.wakes(&owner, true, Some(&narrowed)));
+
+    assert!(policy.wakes(
+        &by_agent("$lead", "@lead:test", true),
+        true,
+        Some(&narrowed)
+    ));
+    assert!(
+        !policy.wakes(
+            &by_agent("$lead-chat", "@lead:test", false),
+            true,
+            Some(&narrowed)
+        ),
+        "负责人没点它的不算"
+    );
+    assert!(
+        !policy.wakes(
+            &by_agent("$other", "@other-agent:test", true),
+            true,
+            Some(&narrowed)
+        ),
+        "别的 Agent 照旧叫不醒"
+    );
+    let lead_itself = RoomStanding::default();
+    assert!(
+        !policy.wakes(
+            &by_agent("$assistant", "@assistant:test", true),
+            true,
+            Some(&lead_itself)
+        ),
+        "负责人自己的后台不被 Agent 叫醒"
+    );
 }
 
 #[test]
@@ -486,7 +555,7 @@ fn 私人房间里人发的_所有人_叫得醒后台回复_agent_发的叫不�
     if let IpcActorSummary::Human { principal_id, .. } = &mut everyone.actor {
         *principal_id = "another-person".into();
     }
-    assert!(policy.wakes(&everyone, true));
+    assert!(policy.wakes(&everyone, true, None));
 
     // 别的 Agent 群发也叫不醒：后台回复本来就只认人，免得 Agent 之间一句话互相叫醒。
     let mut from_agent = everyone;
@@ -500,7 +569,7 @@ fn 私人房间里人发的_所有人_叫得醒后台回复_agent_发的叫不�
         instance_id: SESSION.into(),
         provenance: IpcMessageProvenance::AutonomousAgent,
     };
-    assert!(!policy.wakes(&from_agent, true));
+    assert!(!policy.wakes(&from_agent, true, None));
 }
 
 #[test]

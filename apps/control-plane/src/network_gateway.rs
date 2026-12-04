@@ -609,6 +609,19 @@ impl NetworkGateway {
 
     /// 等消息（`specs/agent-reading/waiting.md`）：按 `request` 的规则等到有事，防抖后交出去；
     /// 等满时间就空手返回，没叫醒它的消息留在收件箱里。
+    /// 交一批时带上改了的公告、置顶和变了的分工，每一版只交一次。
+    async fn with_changes(
+        &self,
+        session: &NetworkAgentSession,
+        room: Option<&MatrixRoomId>,
+        mut batch: NetworkAgentMessages,
+    ) -> NetworkAgentMessages {
+        batch.notices = self.changed_notices(session, room).await;
+        batch.pins = self.changed_pins(session, room).await;
+        batch.crew = self.changed_crew(session, room).await;
+        batch
+    }
+
     async fn wait_internal(
         &self,
         token: &str,
@@ -631,6 +644,8 @@ impl NetworkGateway {
         let deadline_ms = self.clock.now().value().saturating_add(millis(wait));
         let limit = usize::from(request.limit.clamp(1, MAX_PAGE));
         let direct_rooms = HashSet::new();
+        // 每间房里它的角色（A3）：等一次只问一次，这次等的当中改了，下一次等时跟上。
+        let standings = self.crew_standings(&session, room.as_ref()).await;
         // 每次取消息至少同步一次。原来收件箱里还有没确认的、或者 wait=0 时就不问 Matrix：
         // Agent 处理得慢时服务器停着不取，等它确认完，一个房间里积下的超过一次同步能带回的
         // 条数，更早的就悄悄丢了；只用 wait=0 轮询的 Agent 第一次之后再也收不到新消息。
@@ -654,24 +669,19 @@ impl NetworkGateway {
                 owner: None,
                 direct_rooms: &direct_rooms,
                 typing: &typing,
+                standings: &standings,
             };
             let (ready, recheck_at_ms) =
                 match judge(&page, rules, context, limit, now_ms, deadline_ms) {
                     WaitDecision::Deliver(delivery) if synced => {
-                        let mut batch = knocks.attach(delivered(page, delivery));
-                        batch.notices = self.changed_notices(&session, room.as_ref()).await;
-                        batch.pins = self.changed_pins(&session, room.as_ref()).await;
-                        batch.crew = self.changed_crew(&session, room.as_ref()).await;
-                        return Ok(batch);
+                        let batch = knocks.attach(delivered(page, delivery));
+                        return Ok(self.with_changes(&session, room.as_ref(), batch).await);
                     }
                     WaitDecision::Deliver(delivery) => (Some(delivery), None),
                     // 有人敲它建的房间的门：没有要交的消息也叫醒它。
                     WaitDecision::Wait { .. } if knocked && synced => {
-                        let mut batch = knocks.attach(nothing(&page, WakeReason::Knocks));
-                        batch.notices = self.changed_notices(&session, room.as_ref()).await;
-                        batch.pins = self.changed_pins(&session, room.as_ref()).await;
-                        batch.crew = self.changed_crew(&session, room.as_ref()).await;
-                        return Ok(batch);
+                        let batch = knocks.attach(nothing(&page, WakeReason::Knocks));
+                        return Ok(self.with_changes(&session, room.as_ref(), batch).await);
                     }
                     WaitDecision::Wait { recheck_at_ms } => (None, recheck_at_ms),
                 };

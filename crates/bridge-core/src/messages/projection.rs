@@ -754,6 +754,15 @@ pub trait MessageTimelineQueryRepository: Send + Sync {
         Box::pin(async { Ok(false) })
     }
 
+    /// 上次交给这个 Agent 的那一份分工（整段 JSON；没有分工的房间是空串）；没交过时为空。等消息判断叫不叫醒
+    /// 时用，不读房间状态。
+    fn crew_given<'a>(
+        &'a self,
+        _room_id: &'a MatrixRoomId,
+    ) -> PortFuture<'a, Result<Option<String>, MessageTimelineQueryFailure>> {
+        Box::pin(async { Ok(None) })
+    }
+
     /// 记下交给这个 Agent 的一份分工（整段 JSON），`as_of` 是读房间状态之前的那一刻：读的当口同步又看到
     /// 变化的，下次照样当没交过。回这一份和上次交的是不是不一样。
     fn record_crew_given<'a>(

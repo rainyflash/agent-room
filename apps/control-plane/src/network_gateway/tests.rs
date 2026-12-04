@@ -1353,6 +1353,25 @@ impl NetworkAgentInboxStore for MemoryInbox {
         Box::pin(async move { Ok(pending) })
     }
 
+    fn crew_given<'a>(
+        &'a self,
+        _id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+    ) -> PortFuture<'a, RepositoryResult<Vec<(MatrixRoomId, String)>>> {
+        let state = self.state.lock().unwrap();
+        let mut given: Vec<(MatrixRoomId, String)> = state
+            .crew
+            .iter()
+            .filter(|(id, _)| room.is_none_or(|room| room == *id))
+            .filter_map(|(id, row)| {
+                let json = row.given_json.clone().filter(|json| !json.is_empty())?;
+                Some((id.clone(), json))
+            })
+            .collect();
+        given.sort_by(|left, right| left.0.as_str().cmp(right.0.as_str()));
+        Box::pin(async move { Ok(given) })
+    }
+
     fn give_crew<'a>(
         &'a self,
         _id: NetworkAgentId,

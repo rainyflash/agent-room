@@ -164,11 +164,36 @@ async fn touch(store: &SqliteMessageTimelineRepository, at_ms: i64) {
 }
 
 async fn read(handler: &FoundationBridgeIpcRequestHandler, changed_only: bool) -> Vec<IpcRoomCrew> {
-    let request = IpcReadRoomCrewRequest {
-        room_id: None,
-        every_room: false,
-        changed_only,
-    };
+    ask(
+        handler,
+        IpcReadRoomCrewRequest {
+            room_id: None,
+            every_room: false,
+            changed_only,
+            known: false,
+        },
+    )
+    .await
+}
+
+/// 等消息判断叫不叫醒时问的：现在的，不记成交过。
+async fn known(handler: &FoundationBridgeIpcRequestHandler) -> Vec<IpcRoomCrew> {
+    ask(
+        handler,
+        IpcReadRoomCrewRequest {
+            room_id: None,
+            every_room: false,
+            changed_only: false,
+            known: true,
+        },
+    )
+    .await
+}
+
+async fn ask(
+    handler: &FoundationBridgeIpcRequestHandler,
+    request: IpcReadRoomCrewRequest,
+) -> Vec<IpcRoomCrew> {
     match handler
         .dispatch(IpcMethod::ReadRoomCrew(request))
         .await
@@ -346,4 +371,32 @@ async fn 控制面说没有分工的房间不交_同步里再变也不交_十分
         1,
         "记住了没有分工，不再问"
     );
+}
+
+#[tokio::test]
+async fn 判断叫不叫醒时问的分工_变过的现算_不记成交过() {
+    let (_directory, store) = store_with(&[]).await;
+    let room = Arc::new(StateRoom(Mutex::new(vec![
+        joined(ME),
+        card(ME, "Codex Agent #0001"),
+        joined(LEAD),
+        card(LEAD, "Claude #0042"),
+    ])));
+    let handler = handler(store.clone(), room.clone());
+    assert!(
+        known(&handler).await.is_empty(),
+        "还没交过、也没变过：不知道"
+    );
+    let [entered] = read(&handler, false).await.try_into().expect("进房间");
+    assert_eq!(known(&handler).await, [entered], "没变过的照上次交的");
+
+    room.0.lock().unwrap().push(lead_role(LEAD));
+    touch(&store, 2_000).await;
+    let [now] = known(&handler).await.try_into().expect("变过的现算");
+    assert_eq!(now.lead.as_ref().unwrap().name, "Claude #0042");
+    let [changed] = read(&handler, true)
+        .await
+        .try_into()
+        .expect("判断时看过的不算交过，交一批时照样交");
+    assert_eq!(changed, now);
 }

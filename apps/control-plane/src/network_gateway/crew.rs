@@ -21,6 +21,7 @@ use agent_room_application::{
 use agent_room_bridge_core::messages::room_state_changes;
 use agent_room_bridge_ipc::{
     IpcCrewPerson, IpcRoomCrew, NETWORK_OWNER, ROOM_CREW_PER_RESPONSE, fill_people, room_crew,
+    wake::RoomStandings,
 };
 use agent_room_domain::ids::AgentId;
 
@@ -81,6 +82,40 @@ impl NetworkGateway {
             }
         }
         taken
+    }
+
+    /// 等消息判断叫不叫醒用的：每间房里它现在的角色（A3）。没变过的照上次交给它的那一份，变过的现算；都不
+    /// 记成交过，交一批时变了的照样交。读不到的房间照没有角色算。
+    pub(super) async fn crew_standings(
+        &self,
+        session: &NetworkAgentSession,
+        room: Option<&MatrixRoomId>,
+    ) -> RoomStandings {
+        let mut standings = RoomStandings::new();
+        if self.crew.is_none() {
+            return standings;
+        }
+        let id = session.network_agent_id;
+        let pending = self
+            .inbox
+            .crew_pending(id, room, u16::MAX)
+            .await
+            .unwrap_or_default();
+        let given = self.inbox.crew_given(id, room).await.unwrap_or_default();
+        for (room_id, json) in given {
+            if pending.contains(&room_id) {
+                continue;
+            }
+            if let Ok(crew) = serde_json::from_str::<IpcRoomCrew>(&json) {
+                standings.set(&crew);
+            }
+        }
+        for room_id in pending {
+            if let Some(Computed::Crew(crew)) = self.compute(session, &room_id).await {
+                standings.set(&crew);
+            }
+        }
+        standings
     }
 
     /// 进房间时拿这个房间现在的分工，记成交过了。没有分工的房间、读不到都是没有。

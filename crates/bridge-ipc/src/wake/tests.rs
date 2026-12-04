@@ -1,9 +1,9 @@
 use std::{collections::HashSet, time::Duration};
 
 use super::{
-    Arrival, Delivery, IpcWake, MAX_PEOPLE, Typist, WaitDecision, WaitOptions, WaitOptionsField,
-    WaitParams, WaitRules, WakeContext, WakeReason, WakeRule, decide, decide_with,
-    mentioned_people, wakes,
+    Arrival, Delivery, IpcWake, MAX_PEOPLE, NO_STANDINGS, Typist, WaitDecision, WaitOptions,
+    WaitOptionsField, WaitParams, WaitRules, WakeContext, WakeReason, WakeRule, decide,
+    decide_with, mentioned_people, wakes,
 };
 use crate::{
     IpcActorSummary, IpcAgentSummary, IpcContentReference, IpcConversationMessage,
@@ -118,6 +118,7 @@ fn context(direct_rooms: &HashSet<String>) -> WakeContext<'_> {
         owner: Some(OWNER),
         direct_rooms,
         typing: &[],
+        standings: &NO_STANDINGS,
     }
 }
 
@@ -1049,4 +1050,154 @@ fn 只要点我的不能和别的叫醒条件一起用() {
         .parse()
         .is_ok()
     );
+}
+
+mod roles {
+    //! 角色改的默认叫醒规则（`specs/agent-roles/design.md` 的“三种角色”那张表），一格一格走一遍。
+
+    use std::collections::HashSet;
+
+    use super::super::{RoomStanding, RoomStandings};
+    use super::{
+        ADA, BOB, ME, NO_STANDINGS, NOVA, OTHER_ROOM, OWNER, ROOM, WaitOptions, WakeContext, agent,
+        human, in_room, mentioning, replying, wakes,
+    };
+    use crate::{IpcCrewMember, IpcRoomCrew};
+
+    const LEAD: &str = "@lead:matrix.test";
+
+    fn member(user: &str, role: &str) -> IpcCrewMember {
+        IpcCrewMember {
+            matrix_user_id: user.to_owned(),
+            name: user.to_owned(),
+            original_name: None,
+            role: role.to_owned(),
+            focus: None,
+            owner: None,
+        }
+    }
+
+    /// 我在 `ROOM` 里是 `role`；`lead` 是房间的负责人（可能就是我）。
+    fn crew(role: &str, lead: Option<&str>) -> IpcRoomCrew {
+        IpcRoomCrew {
+            room_id: ROOM.to_owned(),
+            you: member(ME, role),
+            lead: lead.map(|lead| member(lead, "lead")),
+            agents: Vec::new(),
+            other_agents: 0,
+            people: Vec::new(),
+            other_people: 0,
+            guide: String::new(),
+        }
+    }
+
+    fn woken(standings: &RoomStandings, preview: &crate::IpcMessagePreviewSummary) -> bool {
+        let direct = HashSet::new();
+        wakes(
+            preview,
+            &WaitOptions::default(),
+            WakeContext {
+                owner: Some(OWNER),
+                direct_rooms: &direct,
+                typing: &[],
+                standings,
+            },
+        )
+    }
+
+    /// 一行：没点名的人话、主人没点名的话、主人点我、人点我、人回复我、@所有人、Agent 没点名、
+    /// 负责人点我、别的 Agent 点我。
+    fn row(standings: &RoomStandings) -> [bool; 9] {
+        let mut everyone = human(ADA, "大家看一下");
+        everyone.mentions_me = true;
+        everyone.mentions_everyone = true;
+        [
+            woken(standings, &human(ADA, "谁来改一下登录页")),
+            woken(standings, &human(OWNER, "登录页要改")),
+            woken(standings, &mentioning(human(OWNER, "你来改"), &[ME])),
+            woken(standings, &mentioning(human(BOB, "你来改"), &[ME])),
+            woken(standings, &replying(human(BOB, "好的"), "m-mine", Some(ME))),
+            woken(standings, &everyone),
+            woken(standings, &agent(NOVA, "我做完了")),
+            woken(standings, &mentioning(agent(LEAD, "你来改"), &[ME])),
+            woken(standings, &mentioning(agent(NOVA, "你来改"), &[ME])),
+        ]
+    }
+
+    #[test]
+    fn 没有负责人的助手和不知道角色的房间_和以前一样() {
+        let before = row(&NO_STANDINGS);
+        assert_eq!(
+            before,
+            [true, true, true, true, true, true, false, true, true]
+        );
+        assert_eq!(
+            row(&RoomStandings::from_crews([&crew("assistant", None)])),
+            before
+        );
+    }
+
+    #[test]
+    fn 负责人_和以前一样() {
+        assert_eq!(
+            row(&RoomStandings::from_crews([&crew("lead", Some(ME))])),
+            row(&NO_STANDINGS)
+        );
+    }
+
+    #[test]
+    fn 顾问_有负责人的助手_只认点我回复我_主人说的也一样() {
+        let narrowed = [false, false, true, true, true, true, false, true, true];
+        for standings in [
+            RoomStandings::from_crews([&crew("advisor", None)]),
+            RoomStandings::from_crews([&crew("advisor", Some(LEAD))]),
+            RoomStandings::from_crews([&crew("assistant", Some(LEAD))]),
+        ] {
+            assert_eq!(row(&standings), narrowed, "{standings:?}");
+        }
+    }
+
+    #[test]
+    fn 角色是房间里的事_别的房间照旧_自己说了要什么照它说的() {
+        let standings = RoomStandings::from_crews([&crew("advisor", None)]);
+        assert!(woken(
+            &standings,
+            &in_room(human(ADA, "谁来改一下"), OTHER_ROOM)
+        ));
+        let direct = HashSet::new();
+        let context = WakeContext {
+            owner: Some(OWNER),
+            direct_rooms: &direct,
+            typing: &[],
+            standings: &standings,
+        };
+        let all = WaitOptions {
+            wake: super::WakeRule::All,
+            ..WaitOptions::default()
+        };
+        assert!(wakes(&human(ADA, "谁来改一下"), &all, context));
+        let from_owner = WaitOptions {
+            from: vec![OWNER.to_owned()],
+            ..WaitOptions::default()
+        };
+        assert!(wakes(&human(OWNER, "登录页要改"), &from_owner, context));
+    }
+
+    #[test]
+    fn 负责人是自己时不记成别人() {
+        assert_eq!(
+            RoomStanding::of(&crew("lead", Some(ME))),
+            RoomStanding {
+                addressed_only: false,
+                lead: None,
+            }
+        );
+        assert_eq!(
+            RoomStanding::of(&crew("assistant", Some(LEAD))),
+            RoomStanding {
+                addressed_only: true,
+                lead: Some(LEAD.to_owned()),
+            }
+        );
+    }
 }
