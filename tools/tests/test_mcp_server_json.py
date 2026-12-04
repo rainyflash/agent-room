@@ -65,7 +65,7 @@ class McpServerJsonTests(unittest.TestCase):
             )
         )
 
-        self.assertEqual(len(tools), 16)
+        self.assertEqual(len(tools), 17)
         self.assertEqual(listed, tools)
 
     def test_一句话和_server_json_一样(self) -> None:
