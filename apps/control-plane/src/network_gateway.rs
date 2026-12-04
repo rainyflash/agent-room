@@ -451,6 +451,7 @@ impl NetworkGateway {
         {
             return Err(NetworkGatewayFailure::RoomArchived);
         }
+        let draft = self.with_named_mentions(&session, &room, draft).await?;
         let submission_id = submission_id(draft.submission_id.as_deref())?;
         // 进过加密房间的由它的加密客户端发出：加密房间里正文先加密，事件由客户端加密。
         let speaker = if self.is_encrypted(&session) {

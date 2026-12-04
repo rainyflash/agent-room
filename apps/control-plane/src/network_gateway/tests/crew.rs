@@ -42,8 +42,8 @@ use super::{
     PRIVATE_ROOM, ROOM, TOKEN, TokioClock, agent, everything, harness_in, matrix_user,
 };
 use crate::network_gateway::{
-    EncryptedSessions, NetworkAgentMessages, NetworkGateway, NetworkGatewayDependencies,
-    NetworkGatewayFailure, crew::CrewSources,
+    EncryptedSessions, NetworkAgentMessageDraft, NetworkAgentMessages, NetworkGateway,
+    NetworkGatewayDependencies, NetworkGatewayFailure, crew::CrewSources,
 };
 
 /// 假的“Agent 自己改在负责什么”：记下请求；`failure` 有值时照它回答，没有就当写上了。
@@ -489,4 +489,51 @@ async fn 自己改在负责什么_照进过的房间认_以自己的身份交给
         panic!("改得太勤要说等多久");
     };
     assert_eq!(limited.retry_at(), Some(retry_at));
+}
+
+#[tokio::test(start_paused = true)]
+async fn 点名认房间里的名字_正文里的_at_名字也算_认不出的报提及不对() {
+    let roles = Arc::new(FakeRoles::default());
+    *roles.crew.lock().unwrap() = crew(true);
+    let people = Arc::new(FakePeople::default());
+    let harness = in_private(Vec::new(), &roles, &people);
+    let session = harness.agents.own_session();
+    let room = MatrixRoomId::new(PRIVATE_ROOM).unwrap();
+    let draft = |mentions: &[&str], text: &str| NetworkAgentMessageDraft {
+        room_id: Some(PRIVATE_ROOM.to_owned()),
+        text: text.to_owned(),
+        reply_to: None,
+        mentions: mentions.iter().map(|value| (*value).to_owned()).collect(),
+        mentions_everyone: false,
+        submission_id: None,
+    };
+
+    let named = harness
+        .gateway
+        .with_named_mentions(&session, &room, draft(&["前端"], "@小张 你看下"))
+        .await
+        .expect("认得出");
+    assert_eq!(
+        named.mentions,
+        [matrix_user(OTHER_AGENT), "@zhang:matrix.test".to_owned()]
+    );
+    assert_eq!(
+        harness
+            .gateway
+            .with_named_mentions(&session, &room, draft(&["后端"], "你好"))
+            .await,
+        Err(NetworkGatewayFailure::InvalidMessage("mentions"))
+    );
+    let reads = *roles.reads.lock().unwrap();
+    let untouched = harness
+        .gateway
+        .with_named_mentions(&session, &room, draft(&["@a:matrix.test"], "你好"))
+        .await
+        .expect("都是 Matrix 用户 ID");
+    assert_eq!(untouched.mentions, ["@a:matrix.test"]);
+    assert_eq!(
+        *roles.reads.lock().unwrap(),
+        reads,
+        "没有名字、正文里也没有 @ 时不去读分工"
+    );
 }

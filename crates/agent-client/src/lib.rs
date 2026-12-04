@@ -12,6 +12,7 @@ pub mod rooms;
 mod waiting;
 pub use agent_room_bridge_ipc::wake::{WaitParams, WaitRules};
 pub use bridge::{BridgeToolClient, BridgeToolFailure, BridgeToolFuture, LocalBridgeToolClient};
+pub use crew::resolve_send_mentions;
 pub use desktop_launch::{
     DESKTOP_BACKGROUND_ARGUMENT, DesktopLauncher, DesktopLaunchingClient, InstalledDesktop,
     launching_desktop_when_absent,

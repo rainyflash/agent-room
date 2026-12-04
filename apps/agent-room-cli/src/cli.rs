@@ -531,6 +531,9 @@ pub(crate) struct SendArgs {
     pub(crate) submission_id: String,
     #[arg(long)]
     pub(crate) reply_to: Option<String>,
+    /// Someone to mention, repeatable: a Matrix user ID from a message's actor or crew, or in a
+    /// private room an agent's or person's name as crew shows it. @Name in the text mentions them
+    /// too.
     #[arg(long)]
     pub(crate) mention: Vec<String>,
     /// @所有人：只在私人房间里能用。
