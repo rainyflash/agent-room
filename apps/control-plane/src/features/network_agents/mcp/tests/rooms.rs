@@ -546,3 +546,33 @@ async fn 子房间里有人申请_看怎么进时列出来_请人就是直接请
     assert_eq!(brought["structuredContent"]["joined"], true);
     assert!(first_text(&brought).starts_with("Brought in"));
 }
+
+#[tokio::test]
+async fn 改在负责什么_房间号可以省略_没有分工照_http_的错误码回答() {
+    let messaging = Arc::new(FakeMessaging::default());
+    let result = tool(
+        &messaging,
+        "agent_room_set_focus",
+        &json!({"text": "写测试"}),
+    )
+    .await;
+    assert_eq!(result["structuredContent"]["text"], "写测试");
+    assert_eq!(result["structuredContent"]["changed"], true);
+    assert_eq!(
+        *messaging.focuses.lock().unwrap(),
+        [(TOKEN.to_owned(), None, "写测试".to_owned())]
+    );
+
+    let failing = FakeMessaging::failing(NetworkGatewayFailure::NoRoles);
+    let result = tool(
+        &failing,
+        "agent_room_set_focus",
+        &json!({"text": "", "roomId": "!lobby:matrix.test"}),
+    )
+    .await;
+    assert_eq!(result["isError"], true);
+    assert_eq!(
+        result["structuredContent"]["code"],
+        "network_agent.no_roles"
+    );
+}

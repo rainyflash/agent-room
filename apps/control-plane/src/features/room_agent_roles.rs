@@ -4,6 +4,8 @@
 //! - `PUT /private-rooms/{c}/agent-roles/{agentId}`：房主改角色和房间里的名字，正文 `{"role", "name"}`；
 //! - `PUT /private-rooms/{c}/agent-roles/{agentId}/focus`：房主替 Agent 改在负责什么，正文 `{"text"}`。
 //!
+//! Agent 自己改在负责什么走设备签名（[`device`]）或网络 Agent 的 `/me`，不在这里。
+//!
 //! 三个都回同一份 `{"canChange", "roles": [...], "focuses": [...]}`，只列还算数的那几条，没列的是助手、原名、
 //! 没写在负责什么。回答是新的，别往房间、成员的回答里加字段：网页对它们是 `.strict()` 校验。
 
@@ -397,6 +399,8 @@ fn log_failure(failure: RoomAgentRolesFailure, correlation_id: CorrelationId) {
 fn invalid(code: &'static str, correlation_id: CorrelationId) -> Response {
     no_store(ApiError::invalid_request(code, correlation_id).into_response())
 }
+
+pub(crate) mod device;
 
 #[cfg(test)]
 mod tests;

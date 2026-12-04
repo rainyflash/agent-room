@@ -6,6 +6,7 @@
 
 pub mod content;
 pub mod crew;
+pub mod own_focus;
 
 use std::sync::Arc;
 

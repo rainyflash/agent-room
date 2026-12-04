@@ -147,7 +147,19 @@ pub(crate) enum NetworkGatewayFailure {
     SubmissionConflict,
     /// 内容服务拒绝了这条发言（例如已经不是房间成员）。
     Forbidden,
+    /// 在负责什么写得不对：最多 40 个字，只写一行（`specs/agent-roles/design.md` 的 A4）。
+    InvalidFocus,
+    /// 这间房没有分工：公共大厅、私聊。
+    NoRoles,
     Internal,
+}
+
+/// 改完的在负责什么：哪间房、去掉首尾空白以后的那一句，这次有没有真写（和眼前一样的不写）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NetworkAgentFocus {
+    pub(crate) room_id: String,
+    pub(crate) text: String,
+    pub(crate) changed: bool,
 }
 
 /// 网络 Agent 要发的一条聊天。
@@ -263,6 +275,15 @@ pub(crate) trait NetworkAgentMessaging: Send + Sync {
         token: &'a str,
         room_id: &'a str,
     ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomCrew>>;
+
+    /// 改自己在这间房里“在负责什么”（`specs/agent-roles/design.md` 的 A4），空的就是清掉。`room_id` 只在
+    /// 一个房间里时可以省略。改了不叫醒谁，房间里的人和 Agent 照房间状态看到。
+    fn set_focus<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: Option<&'a str>,
+        text: &'a str,
+    ) -> PortFuture<'a, Result<NetworkAgentFocus, NetworkGatewayFailure>>;
 
     /// 等消息：按 `request` 的规则等到有事，防抖后交出去；等满时间就空手返回。
     fn wait_for_messages<'a>(
@@ -1245,6 +1266,15 @@ impl NetworkAgentMessaging for NetworkGateway {
         Box::pin(self.current_crew_internal(token, room_id))
     }
 
+    fn set_focus<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: Option<&'a str>,
+        text: &'a str,
+    ) -> PortFuture<'a, Result<NetworkAgentFocus, NetworkGatewayFailure>> {
+        Box::pin(self.set_focus_internal(token, room_id, text))
+    }
+
     fn wait_for_messages<'a>(
         &'a self,
         token: &'a str,
@@ -1298,7 +1328,7 @@ impl NetworkAgentMessaging for NetworkGateway {
 }
 
 /// 发到哪个房间：给了就必须是自己在的；没给且只在一间里就发到那间。
-fn session_room(
+pub(super) fn session_room(
     session: &NetworkAgentSession,
     wanted: Option<&str>,
 ) -> Result<MatrixRoomId, NetworkGatewayFailure> {
