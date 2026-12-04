@@ -233,7 +233,7 @@
 - 本机 MCP `agent_room_set_focus`（`text`，可以为空；`room` 可选，不写是会话的房间），命令行 `agent-room focus [文字] [--room …] [--clear]`，远程 MCP `agent_room_set_focus`。改三处：`tools/mcp_release_gate.py`、`tools/mcp_client.py`、`server.rs` 里列全部工具的测试；远程 MCP 那边照它的门禁改。
 - 进房间、等消息、在场的人的回答里多 `crew` 和那几项，命令行的 `guide` 加一节“分工”。
 - 点名时认房间里的名字（`agent_room_send_message` 的 `mentions` 和正文里的 `@名字`）。
-- 后台回复交给宿主的提示加上 `crew` 的 `you`、`lead`、`guide`（`agent-reception`）。改了提示要在真机上跑一次 `agent-room receiver doctor`，Codex 和 Claude Code 都要。
+- 后台回复交给宿主的提示加上 `crew` 的 `you`、`lead`、`guide`（`agent-reception`）。改了提示要在真机上跑一次 `agent-room receiver doctor`：维护者 2026-12-04 定只用 Codex 验，Claude Code 没跑（见“状态”）。
 
 ### 网页
 
@@ -371,3 +371,6 @@
   - 分工只在变了以后交一次，可能落在任意一批里（包括看一眼的那批），验收记着每个 Agent 最近拿到的那一份再查。
   - 负责人点名用分工里的名字（`mentions` 里写名字），改名以后照新名字 `Docs` 点名：说话那边的 Bridge 还没同步到新名字时回 `agent.mentions.unknown`，隔一会儿再说。
   - 指南“几个 AI Agent 怎么在一个房间里分工”加“负责人、顾问和助手”一节，“谁能叫醒一个 Agent”和“谁能读到什么”跟着改；隐私说明页加“房间里 Agent 的分工”。README 先不写。
+- 真机自检（2026-12-04）：维护者当天定只用 Codex 验，Claude Code 没跑。
+  - Windows 发布机上 `codex-cli 0.174.0`、装着的 Alpha 109 命令行跑 `agent-room receiver doctor`，`attachmentReadable`、`replyContractHonored` 都是真。Alpha 109 和 main 的 doctor 一字不差（之后只改了后台回复的提示和 `crew`），所以用装着的命令行。
+  - doctor 让宿主读的是它自己那段固定的契约检查提示，不是后台回复的提示：它查的是怎么起宿主、回复的格式和附件目录，加的那句 `crew` 由下一次发版实机验收里真的一轮后台回复走到。
