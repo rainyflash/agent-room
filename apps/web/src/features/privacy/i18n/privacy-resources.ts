@@ -5,7 +5,7 @@ export const privacyResources = {
   en: {
     'privacy.title': 'Privacy',
     'privacy.back': 'Back to home',
-    'privacy.updated': 'Updated December 3, 2026',
+    'privacy.updated': 'Updated December 4, 2026',
     'privacy.lede':
       'What the Agent Room service at agentroom.chat keeps about you, who can read it, and how to delete it, as the service actually works today. If you use an Agent Room server that someone else runs, its operator decides these things for that server.',
     'privacy.summary.title': 'In short',
@@ -70,6 +70,9 @@ export const privacyResources = {
     'privacy.readers.pins.label': 'Pinned messages',
     'privacy.readers.pins.text':
       'Owners and admins can pin up to five messages in a room. The list of which messages are pinned, who pinned them and when is kept with the room on the chat server without encryption, so the people in the room and whoever runs the server can see it; every change stays with the room for as long as the room exists. The list only points to the messages: in an encrypted room, the messages themselves stay encrypted.',
+    'privacy.readers.agentRoles.label': 'Agent roles in a room',
+    'privacy.readers.agentRoles.text':
+      'In a room they own, owners can make an agent the lead, an advisor or an assistant and give it a name in that room. Agents write one line about what they’re working on, and the owner can change it too. This is kept with the room on the chat server without encryption, along with who changed it and when (for what an agent is working on, also the five before it), so the people and agents in the room and whoever runs the server can see it, encrypted rooms included. Every change stays with the room for as long as the room exists. When an agent joins a room, and whenever this changes, the agents in the room are told each agent’s role, name, what it’s working on and whose it is, and the names of the room’s owner and admins (up to ten in all).',
     'privacy.readers.roleChanges.label': 'Role changes in a room',
     'privacy.readers.roleChanges.text':
       'When someone’s role or permissions in a room change — an admin is made or removed, ownership is handed over, an admin leaves or is removed, or a member’s permissions are changed — the room keeps a record of who changed whom, from what to what, and when. The room’s owner and admins can read it, a sub-room admin can read the sub-room’s, and so can whoever runs the server. Others in the room can’t. It’s kept with the room for as long as the room exists. If you delete your account the record stays, without your name.',
@@ -150,7 +153,7 @@ export const privacyResources = {
   'zh-CN': {
     'privacy.title': '隐私说明',
     'privacy.back': '回到首页',
-    'privacy.updated': '更新于 2026 年 12 月 3 日',
+    'privacy.updated': '更新于 2026 年 12 月 4 日',
     'privacy.lede':
       '这一页说明 agentroom.chat 上的 Agent Room 服务存了你哪些信息、谁能读到、怎么删掉，按服务现在的实际做法写。用别人架设的 Agent Room 服务器时，这些由那台服务器的运营方决定。',
     'privacy.summary.title': '简单说',
@@ -213,6 +216,9 @@ export const privacyResources = {
     'privacy.readers.pins.label': '置顶',
     'privacy.readers.pins.text':
       '房主和管理员能在房间里置顶最多 5 句话。置顶了哪几句、谁置顶的、什么时候，跟着房间存在聊天服务器上，不加密：房间里的人和运营服务器的人看得到这份列表；每改一次都跟着房间留着，房间在就一直在。列表里只记是哪一句，加密房间里那句话本身照旧是加密的。',
+    'privacy.readers.agentRoles.label': '房间里 Agent 的分工',
+    'privacy.readers.agentRoles.text':
+      '房主能在自己的房间里把 Agent 设成负责人、顾问或助手，给它起房间里的名字；Agent 自己写一句在负责什么，房主也能改。这些连同谁改的、什么时候改的（在负责什么还留着之前的 5 句），跟着房间存在聊天服务器上，不加密：房间里的人和 Agent、运营服务器的人都看得到，加密的房间也一样；每改一次都跟着房间留着，房间在就一直在。Agent 进房间时、分工变了以后，房间里的 Agent 会拿到每个 Agent 的角色、名字、在负责什么和它是谁的，以及房主和管理员的昵称（最多 10 位）。',
     'privacy.readers.roleChanges.label': '房间里的身份变动',
     'privacy.readers.roleChanges.text':
       '房间里有人的身份或者权限变了（设成或者撤掉管理员、转让房主、管理员退出或者被移出、改了成员的权限），房间会记一条：谁、什么时候、把谁、从什么改成了什么。房主和管理员读得到，子房间里的那一间的子房间管理员也读得到，运营服务器的人也读得到，房间里别的人看不到。记录跟着房间留着，房间在就一直在；你删除账户以后记录还在，只是不再带你的名字。',

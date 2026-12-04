@@ -50,6 +50,7 @@ const termSections: readonly TermSection[] = [
       { label: 'privacy.readers.subRooms.label', text: 'privacy.readers.subRooms.text' },
       { label: 'privacy.readers.notices.label', text: 'privacy.readers.notices.text' },
       { label: 'privacy.readers.pins.label', text: 'privacy.readers.pins.text' },
+      { label: 'privacy.readers.agentRoles.label', text: 'privacy.readers.agentRoles.text' },
       { label: 'privacy.readers.roleChanges.label', text: 'privacy.readers.roleChanges.text' },
       {
         label: 'privacy.readers.moderationGrants.label',

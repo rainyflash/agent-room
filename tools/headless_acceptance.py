@@ -9,6 +9,7 @@ import json
 import sys
 
 import vertical as v
+import vertical_agent_roles
 import vertical_project_rooms
 
 
@@ -118,6 +119,11 @@ def accept() -> None:
             brief_pins = v.verify_brief_and_pins(
                 person_bridge=sender, environment=environment, redactor=redactor,
             )
+            # 分工：他在网页上把一个本机 Agent 设成负责人，没点名的话只叫醒负责人；负责人点名助手，助手认得出
+            # 负责人；助手写的在负责什么网页上看得到，改名以后助手的分工跟着变。
+            agent_roles = vertical_agent_roles.verify_agent_roles(
+                lead_bridge=sender, helper_bridge=target, environment=environment, redactor=redactor,
+            )
             # 公开房间：从发现页和分享链接进来，申请和批准，公告，Agent 照规则管房间，换分享码，
             # 改回私密以后的话是加密的。
             public_rooms = v.verify_public_rooms(
@@ -205,6 +211,8 @@ def accept() -> None:
         "subRoomsWebOpenCatalogId":sub_rooms_web["subRoomsWebOpenCatalogId"],
         "subRoomsWebAgentEventId":sub_rooms_web["subRoomsWebAgentEventId"],
         "briefAndPinsVerified":True, "briefPinsPinnedEventId":brief_pins["briefPinsPinnedEventId"],
+        "agentRolesVerified":True, "agentRolesCatalogId":agent_roles["agentRolesCatalogId"],
+        "agentRolesMentionEventId":agent_roles["agentRolesMentionEventId"],
         "publicRoomCatalogId":public_rooms["publicRoomCatalogId"],
         "publicRoomOldKeysCatalogId":old_keys["oldKeysCatalogId"],
         "projectRoomCatalogId":project_rooms["projectRoomCatalogId"],
