@@ -53,9 +53,27 @@ async function assetFiles(
     await readFile(path.join(sources.siteDir, 'site.js'), 'utf8'),
   );
   const robot = async (name: string) =>
-    hashed(`robot-${name}`, 'png', await readFile(path.join(sources.siteDir, `robot-${name}.png`)));
-  const [square, round, capsule] = await Promise.all(['square', 'round', 'capsule'].map(robot));
-  if (square === undefined || round === undefined || capsule === undefined) {
+    hashed(
+      `robot-${name}`,
+      'webp',
+      await readFile(path.join(sources.siteDir, `robot-${name}.webp`)),
+    );
+  // 首屏那扇窗里两台电脑上的 Agent：Windows 上的是胶囊，Mac 上的是圆的。
+  const [round, capsule] = await Promise.all(['round', 'capsule'].map(robot));
+  // 分享图中英文各一张（`e2e/social-preview.e2e.ts` 生成），带摘要：换了图，社交平台按新地址重新抓。
+  const preview = async (language: SiteLanguage) =>
+    hashed(
+      `social-preview-${language}`,
+      'png',
+      await readFile(path.join(sources.siteDir, `social-preview-${language}.png`)),
+    );
+  const [previewEn, previewZh] = await Promise.all(siteLanguages.map(preview));
+  if (
+    round === undefined ||
+    capsule === undefined ||
+    previewEn === undefined ||
+    previewZh === undefined
+  ) {
     throw new Error('Static site assets are incomplete.');
   }
   const fixed: SiteFile[] = [
@@ -71,18 +89,9 @@ async function assetFiles(
       path: '_site/icon-512.png',
       contents: await readFile(path.join(sources.publicDir, 'icons', '512x512.png')),
     },
-    {
-      path: '_site/social-preview.png',
-      contents: await readFile(path.join(sources.publicDir, 'social-preview.png')),
-    },
   ];
-  const [mark, icon, logo, socialPreview] = fixed.map((file) => `/${file.path}`);
-  if (
-    mark === undefined ||
-    icon === undefined ||
-    logo === undefined ||
-    socialPreview === undefined
-  ) {
+  const [mark, icon, logo] = fixed.map((file) => `/${file.path}`);
+  if (mark === undefined || icon === undefined || logo === undefined) {
     throw new Error('Static site assets are incomplete.');
   }
   return {
@@ -91,16 +100,15 @@ async function assetFiles(
       script: `/${script.path}`,
       font: `/${font.path}`,
       robots: {
-        square: `/${square.path}`,
         round: `/${round.path}`,
         capsule: `/${capsule.path}`,
       },
       mark,
       icon,
       logo,
-      socialPreview,
+      socialPreview: { en: `/${previewEn.path}`, 'zh-CN': `/${previewZh.path}` },
     },
-    files: [font, css, script, square, round, capsule, ...fixed],
+    files: [font, css, script, round, capsule, previewEn, previewZh, ...fixed],
   };
 }
 

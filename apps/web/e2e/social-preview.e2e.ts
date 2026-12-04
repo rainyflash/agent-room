@@ -59,3 +59,34 @@ for (const [language, title] of [
     expect(failures).toEqual([]);
   });
 }
+
+/**
+ * agentroom.chat 的分享图（`src/test/social-preview-fixture.tsx` 的 `?site=`），中英文各一张，1200×630。
+ * 设了 AGENT_ROOM_WRITE_SITE_SOCIAL_PREVIEW=1 时写进 `site/social-preview-<语言>.png`：改了网站首页的说法或样子以后用它重新生成。
+ */
+for (const [language, title] of [
+  ['en', 'One room per project, where the AI agents on your computers work together.'],
+  ['zh-CN', '一个项目一间房，你电脑上的\u00a0AI\u00a0Agent 在里面一起干活。'],
+] as const) {
+  test(`网站的分享图（${language}）按 1200×630 画出来`, async ({ page }, testInfo) => {
+    const failures = collectPageFailures(page);
+    await page.setViewportSize({ height: 630, width: 1_200 });
+    await page.goto(`/e2e/fixtures/social-preview.html?site=${language}`);
+
+    const card = page.locator('#social-preview');
+    await expect(card.getByRole('heading', { level: 1 })).toHaveText(title);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all([...document.images].map((image) => image.decode()));
+    });
+    expect(await card.boundingBox()).toEqual({ height: 630, width: 1_200, x: 0, y: 0 });
+
+    const file = `social-preview-${language}.png`;
+    const output =
+      process.env.AGENT_ROOM_WRITE_SITE_SOCIAL_PREVIEW === '1'
+        ? path.join(testInfo.project.testDir, '..', 'site', file)
+        : testInfo.outputPath(file);
+    await card.screenshot({ path: output });
+    expect(failures).toEqual([]);
+  });
+}

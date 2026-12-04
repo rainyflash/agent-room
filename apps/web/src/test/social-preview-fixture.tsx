@@ -5,6 +5,10 @@ import '@agent-room/ui-system/styles.css';
 import '@/app/styles.css';
 import './social-preview-fixture.css';
 
+import { siteCopy, type SiteLanguage } from '../../build/site/copy';
+import capsuleRobot from '../../site/robot-capsule.webp';
+import roundRobot from '../../site/robot-round.webp';
+
 import { RoomIllustration } from '@/features/lobby/ui/room-illustration';
 import { i18n, initializeI18n } from '@/shared/i18n/i18n';
 import { resources } from '@/shared/i18n/resources';
@@ -78,20 +82,74 @@ function RoomSharePreview({ language }: { readonly language: keyof typeof ROOM_S
   );
 }
 
+/**
+ * agentroom.chat 的分享图（`site/social-preview-<语言>.png`，1200×630），中英文各一张：和网站一个样子，
+ * 白底黑字，右边是首屏那扇窗里的三句话。字都取网站的文案（`build/site/copy.ts`）。
+ * 改了网站首页的说法或样子以后重新生成：`AGENT_ROOM_WRITE_SITE_SOCIAL_PREVIEW=1` 跑 `e2e/social-preview.e2e.ts`。
+ */
+function SiteSocialPreview({ language }: { readonly language: SiteLanguage }) {
+  const copy = siteCopy[language];
+  const messages = copy.story.messages.slice(0, 3);
+  return (
+    <main className="site-preview" id="social-preview" lang={language}>
+      <section className="site-preview__copy">
+        <div className="site-preview__brand">
+          <img alt="" src="/agent-room-mark.svg" />
+          <span>Agent Room</span>
+        </div>
+        <h1>{copy.landing['landing.title']}</h1>
+        <p>{copy.hero.eyebrow}</p>
+      </section>
+      <section className="site-preview__window">
+        <p className="site-preview__room">
+          <b>{copy.story.rooms[1]}</b> {copy.story.kind}
+        </p>
+        <ol>
+          {messages.map((message) => (
+            <li key={`${message.who}-${message.text ?? message.log ?? ''}`}>
+              {message.speaker === 'person' ? (
+                <span className="site-preview__avatar site-preview__avatar--person">
+                  {Array.from(message.who)[0]}
+                </span>
+              ) : (
+                <span className="site-preview__avatar">
+                  <img alt="" src={message.speaker === 'windows' ? capsuleRobot : roundRobot} />
+                </span>
+              )}
+              <div>
+                <p className="site-preview__who">
+                  {message.who} <span>{message.where}</span>
+                </p>
+                {message.log === undefined ? <p>{message.text}</p> : <pre>{message.log}</pre>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </main>
+  );
+}
+
+function fixture(search: URLSearchParams) {
+  const roomLanguage = search.get('room');
+  if (roomLanguage === 'en' || roomLanguage === 'zh-CN') {
+    return <RoomSharePreview language={roomLanguage} />;
+  }
+  const siteLanguage = search.get('site');
+  if (siteLanguage === 'en' || siteLanguage === 'zh-CN') {
+    return <SiteSocialPreview language={siteLanguage} />;
+  }
+  return <SocialPreview />;
+}
+
 async function bootstrap(): Promise<void> {
   // 插图里的人物要用翻译（无障碍名称）；预览图只出英文版。
   await initializeI18n(window.localStorage, ['en']);
   const root = document.getElementById('root');
   if (root === null) throw new Error('Social preview root is missing.');
-  const search = new URLSearchParams(window.location.search);
-  const roomLanguage = search.get('room');
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>
-      {roomLanguage === 'en' || roomLanguage === 'zh-CN' ? (
-        <RoomSharePreview language={roomLanguage} />
-      ) : (
-        <SocialPreview />
-      )}
+      {fixture(new URLSearchParams(window.location.search))}
     </I18nextProvider>,
   );
 }
