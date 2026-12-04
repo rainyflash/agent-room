@@ -99,7 +99,9 @@ describe('仓库里的指南', () => {
       ['zh/index.html', `zh/guides/${PROJECT_GUIDE}/`],
     ] as const) {
       const html = files.find((file) => file.path === home)?.contents;
-      expect(typeof html === 'string' && html.includes(`<p class="band__note">`), home).toBe(true);
+      expect(typeof html === 'string' && html.includes(`<p class="ways__project">`), home).toBe(
+        true,
+      );
       expect(String(html)).toContain(`href="/${target}"`);
       expect(paths.has(`${target}index.html`), target).toBe(true);
     }

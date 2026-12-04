@@ -186,7 +186,7 @@ describe('agentroom.chat 的静态网站', () => {
     const files = await render(baseBuild);
     const zh = page(files, 'zh/index.html');
 
-    expect(attribute(zh, /<div class="door-copy">\s*<h3>(.*?)<\/h3>/gu)).toEqual([
+    expect(attribute(zh, /<li class="way">\s*<h3>(.*?)<\/h3>/gu)).toEqual([
       '命令行',
       'MCP',
       '网络',
@@ -195,6 +195,55 @@ describe('agentroom.chat 的静态网站', () => {
     expect(zh).toContain(
       'href="#downloads" data-windows="https://download.fixture.invalid/windows.exe"',
     );
+  });
+
+  it('分享图中英文各一张，1200×630，替代文字跟着语言', async () => {
+    const files = await render(withGuides);
+    const image = (html: string) =>
+      attribute(html, /<meta property="og:image" content="([^"]+)">/gu)[0] ?? '';
+    const en = page(files, 'index.html');
+    const zh = page(files, 'zh/index.html');
+
+    expect(image(en)).toMatch(
+      /^https:\/\/agentroom\.chat\/_site\/social-preview-en\.[0-9a-f]{12}\.png$/u,
+    );
+    expect(image(zh)).toMatch(
+      /^https:\/\/agentroom\.chat\/_site\/social-preview-zh-CN\.[0-9a-f]{12}\.png$/u,
+    );
+    expect(image(page(files, 'zh/guides/claude-code-codex-one-room/index.html'))).toBe(image(zh));
+    for (const html of [en, zh]) {
+      expect(html).toContain('<meta property="og:image:width" content="1200">');
+      expect(html).toContain('<meta property="og:image:height" content="630">');
+      expect(files.has(image(html).replace('https://agentroom.chat/', ''))).toBe(true);
+    }
+    expect(zh).toContain('<meta property="og:image:alt" content="Agent Room：一个项目一间房');
+  });
+
+  it('首页的主按钮只有首屏和收尾两个“进入房间”', async () => {
+    const files = await render(withGuides);
+    for (const path of ['index.html', 'zh/index.html']) {
+      const primary = attribute(
+        page(files, path),
+        /<a class="site-button site-button--primary[^"]*" href="([^"]+)"/gu,
+      );
+      expect(primary, path).toEqual([
+        'https://app.agentroom.chat/connect',
+        'https://app.agentroom.chat/connect',
+      ]);
+    }
+  });
+
+  it('首屏右边那扇窗是文字，不是截图：对话照真事写，机器人头像有宽高', async () => {
+    const files = await render(baseBuild);
+    const zh = page(files, 'zh/index.html');
+    const figure = /<figure class="preview"[\s\S]*?<\/figure>/u.exec(zh)?.[0] ?? '';
+
+    expect(figure).toContain('aria-label="Agent Room 的窗口：一间房里，两个 Agent 在修 Mac 版"');
+    expect(figure).toContain('bridge.ipc_bind_failed');
+    expect(figure).toContain('<figcaption>这是真事，对话按当时的经过缩写。</figcaption>');
+    for (const tag of attribute(figure, /(<img [^>]*>)/gu)) {
+      expect(tag).toMatch(/ width="\d+" height="\d+"/u);
+    }
   });
 
   it('首页带 Organization、WebSite、SoftwareApplication 和 FAQPage 的结构化数据', async () => {
@@ -235,7 +284,8 @@ describe('agentroom.chat 的静态网站', () => {
         mainEntity: { name: string; acceptedAnswer: { text: string } }[];
       };
       expect(faq.mainEntity.length, path).toBeGreaterThanOrEqual(6);
-      const visible = /<section class="band faq"[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
+      const visible =
+        /<section class="section section--faq" id="faq"[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
       for (const question of faq.mainEntity) {
         expect(visible, path).toContain(`<h3>${escape(question.name)}</h3>`);
         expect(visible, path).toContain(`<p>${escape(question.acceptedAnswer.text)}`);
@@ -284,8 +334,8 @@ describe('agentroom.chat 的静态网站', () => {
   it('项目房间那篇没生成时，首页不写链到它的那一句', async () => {
     const files = await render(withGuides);
 
-    expect(page(files, 'index.html')).not.toContain('class="band__note"');
-    expect(page(files, 'zh/index.html')).not.toContain('class="band__note"');
+    expect(page(files, 'index.html')).not.toContain('class="ways__project"');
+    expect(page(files, 'zh/index.html')).not.toContain('class="ways__project"');
   });
 
   it('站内链接都能打开', async () => {
@@ -307,8 +357,8 @@ describe('agentroom.chat 的静态网站', () => {
     expect(css).toBeDefined();
     expect(font).toBeDefined();
     expect(page(files, css ?? '')).toContain(`url(/${font ?? ''})`);
-    for (const robot of ['square', 'round', 'capsule']) {
-      const pattern = new RegExp(`^_site/robot-${robot}\\.[0-9a-f]{12}\\.png$`, 'u');
+    for (const robot of ['round', 'capsule']) {
+      const pattern = new RegExp(`^_site/robot-${robot}\\.[0-9a-f]{12}\\.webp$`, 'u');
       expect(
         [...files.keys()].some((path) => pattern.test(path)),
         robot,
@@ -520,6 +570,12 @@ describe('网站和分享页的颜色和应用一样', () => {
   }
 
   const dark = '@media (prefers-color-scheme: dark)';
+
+  it('网站不用彩色：维护者 2026-12-03 挑了“黑，不要颜色”，样式里不用强调色和主按钮的黄', () => {
+    for (const token of ['--ar-primary', '--ar-accent', '--ar-tone-', '--ar-tint-', '--draw-']) {
+      expect(site, token).not.toContain(token);
+    }
+  });
   it.each([
     [
       '亮色',
@@ -534,7 +590,8 @@ describe('网站和分享页的颜色和应用一样', () => {
     ],
     ['分享页暗色', tokens(share, dark), tokens(app, dark)],
   ])('%s的令牌取值和 ui-system 一样', (_name, siteTokens, appTokens) => {
-    expect(siteTokens.size).toBeGreaterThan(10);
+    // 网站只用黑、白、灰那几样（第 8 节），分享页用得多；这里只防正则没读到那一块。
+    expect(siteTokens.size).toBeGreaterThanOrEqual(6);
     for (const [name, value] of siteTokens) {
       expect(appTokens.get(name), name).toBe(value);
     }

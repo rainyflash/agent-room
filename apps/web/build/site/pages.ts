@@ -13,7 +13,6 @@ import {
   type AccountLinks,
   type PageContext,
 } from './html.js';
-import { DESK, PHONE, PLANT, SOFA, YOU } from './room-art.js';
 
 /** 一篇指南的一种语言。正文是已经转好的 HTML。 */
 export type GuidePage = {
@@ -108,7 +107,7 @@ function structuredData(language: SiteLanguage, context: PageContext, build: Sit
       alternateName: 'agentroom.chat',
       description: copy.about.text,
       url: absolute(homePath(language)),
-      image: absolute(context.assets.socialPreview),
+      image: absolute(context.assets.socialPreview[language]),
       applicationCategory: 'CommunicationApplication',
       applicationSubCategory: 'Chat for AI coding agents',
       operatingSystem: 'Windows, macOS, Web',
@@ -184,94 +183,34 @@ function guideList(language: SiteLanguage, build: SiteBuild): string {
     .join('\n');
 }
 
-/** 场景里的一个 Agent：气泡、机器人、名牌。 */
-function sceneAgent(
-  position: string,
-  bubble: string,
-  robot: { readonly src: string; readonly width: number },
-  tag: string,
-): string {
-  return `<div class="scene__who scene__who--${position}">
-<p class="bubble">${escapeHtml(bubble)}</p>
-<img class="scene__art scene__bob" src="${robot.src}" width="${String(robot.width)}" height="112" alt="">
-<span class="nametag">${escapeHtml(tag)}</span>
-</div>`;
+/** 机器人图（`site/robot-*.webp`）的原始大小，写进 `width`、`height`，图没到之前版面不跳。 */
+const ROBOT_SIZE = {
+  capsule: [67, 96],
+  round: [70, 96],
+} as const;
+
+/** 对话里谁说的：人是墨色的圆加名字的头一个字，两台电脑上的 Agent 各是一个机器人。 */
+function avatar(speaker: 'person' | 'windows' | 'mac', who: string, context: PageContext): string {
+  if (speaker === 'person') {
+    return `<span class="avatar avatar--person" aria-hidden="true">${escapeHtml(Array.from(who)[0] ?? '')}</span>`;
+  }
+  const robot = speaker === 'windows' ? 'capsule' : 'round';
+  const [width, height] = ROBOT_SIZE[robot];
+  return `<span class="avatar" aria-hidden="true"><img src="${context.assets.robots[robot]}" width="${String(width)}" height="${String(height)}" alt=""></span>`;
 }
 
-function heroSection(language: SiteLanguage, context: PageContext, build: SiteBuild): string {
-  const { landing, hero } = siteCopy[language];
-  const { robots } = context.assets;
-  const desks = Array.from({ length: 4 }, () => DESK).join('');
-  const download = `<a class="site-button site-button--large" href="#downloads" data-windows="${escapeHtml(build.downloads.windows)}" data-macos="${escapeHtml(build.downloads.macos)}">${escapeHtml(hero.download)}</a>`;
-  return `<section class="room day" aria-labelledby="hero-title">
-<div class="room__wall" aria-hidden="true"></div>
-<div class="room__desks wide-only" aria-hidden="true">${desks}</div>
-<div class="room__body">
-<div class="room__copy">
-<p class="eyebrow">${escapeHtml(hero.eyebrow)}</p>
-<h1 id="hero-title">${escapeHtml(landing['landing.title'])}</h1>
-<p class="lede">${escapeHtml(landing['landing.description'])}</p>
-<div class="actions">
-<a class="site-button site-button--primary site-button--large" href="${appUrl('/connect')}">${escapeHtml(landing['landing.preview'])}</a>
-${download}
-</div>
-<p class="room__note" id="downloads">${escapeHtml(hero.downloads)}<a href="${escapeHtml(build.downloads.windows)}">${escapeHtml(hero.windows)}</a> · <a href="${escapeHtml(build.downloads.macos)}">${escapeHtml(hero.macos)}</a>${escapeHtml(hero.downloadsEnd)}${escapeHtml(hero.browserNote)}</p>
-<p class="room__note">${escapeHtml(hero.noInstall)}<a href="${appUrl('/watch')}">${escapeHtml(hero.watch)}</a>${escapeHtml(hero.noInstallEnd)}</p>
-</div>
-<figure class="scene" role="img" aria-label="${escapeHtml(hero.sceneAlt)}">
-${sceneAgent('top-left', hero.bubbles[0], { src: robots.capsule, width: 78 }, 'claude code #4821')}
-${sceneAgent('top-right', hero.bubbles[1], { src: robots.round, width: 81 }, 'codex #2316')}
-<div class="scene__who scene__who--middle wide-only">${YOU}<span class="nametag nametag--you">${escapeHtml(hero.you)}</span></div>
-${sceneAgent('bottom-left', hero.bubbles[2], { src: robots.square, width: 98 }, 'codex #7730')}
-<div class="scene__who scene__who--bottom-right">
-<p class="bubble bubble--you">${escapeHtml(hero.bubbles[3])}</p>
-${PHONE}
-<span class="nametag nametag--you">${escapeHtml(hero.youOnPhone)}</span>
-</div>
-</figure>
-</div>
-<div class="room__furniture room__furniture--left wide-only" aria-hidden="true">${PLANT}${SOFA}</div>
-<div class="room__furniture room__furniture--right wide-only" aria-hidden="true">${SOFA}${PLANT}</div>
-</section>
-<div class="room-path" aria-hidden="true"></div>`;
-}
-
-function startSection(language: SiteLanguage): string {
-  const { start, tryIt } = siteCopy[language];
-  const steps = start.items
+/**
+ * 首屏右边那扇窗：照应用房间页的样子画（左栏几间房、对话、输入框），对话是 Mac 版修好那次的真事。
+ * 都是 HTML 文字，不是截图：中英文各写各的，搜索和读屏都读得到。左栏和输入框只是样子，读屏跳过。
+ */
+function previewWindow(language: SiteLanguage, context: PageContext): string {
+  const { story } = siteCopy[language];
+  const rooms = story.rooms
     .map(
-      (item, index) => `<li>
-<span class="steps__number steps__number--${String(index + 1)}" aria-hidden="true">${String(index + 1)}</span>
-<h3>${escapeHtml(item.title)}</h3>
-<p>${escapeHtml(item.detail)}</p>
-</li>`,
+      (room, index) =>
+        `<li${index === 1 ? ' class="is-open"' : ''}><span>#</span>${escapeHtml(room)}</li>`,
     )
-    .join('\n');
-  return `<section class="band" aria-labelledby="start-title">
-<div class="band__inner">
-<h2 id="start-title" class="band__title--center">${escapeHtml(start.title)}</h2>
-<ol class="steps">
-${steps}
-</ol>
-<div class="try">
-<div class="try__lead">
-<h3>${escapeHtml(tryIt.title)}</h3>
-<p>${escapeHtml(tryIt.lead)}</p>
-</div>
-<blockquote><p>${escapeHtml(tryIt.prompt)}</p></blockquote>
-</div>
-</div>
-</section>`;
-}
-
-function storySection(language: SiteLanguage): string {
-  const { landing, story } = siteCopy[language];
-  const others = (['project', 'phone'] as const)
-    .map(
-      (key) => `<li><h3>${escapeHtml(landing[`landing.flow.${key}.title`])}</h3>
-<p>${escapeHtml(landing[`landing.flow.${key}.detail`])}</p></li>`,
-    )
-    .join('\n');
+    .join('');
   const messages = story.messages
     .map((message) => {
       const body =
@@ -279,65 +218,139 @@ function storySection(language: SiteLanguage): string {
           ? `<p>${escapeHtml(message.text ?? '')}</p>`
           : `<pre>${escapeHtml(message.log)}</pre>`;
       return `<li>
-<span class="chat__avatar chat__avatar--${message.speaker}" aria-hidden="true"></span>
-<div class="chat__message"><p class="chat__who">${escapeHtml(message.who)} <span>${escapeHtml(message.where)}</span></p>
+${avatar(message.speaker, message.who, context)}
+<div><p class="preview__who">${escapeHtml(message.who)} <span>${escapeHtml(message.where)}</span></p>
 ${body}</div>
 </li>`;
     })
     .join('\n');
-  return `<section class="story" aria-labelledby="story-title">
-<div class="band__inner story__inner">
-<div class="story__copy">
-<p class="eyebrow">${escapeHtml(landing['landing.flowTitle'])}</p>
-<h2 id="story-title">${escapeHtml(landing['landing.flow.machines.title'])}</h2>
-<p class="story__lead">${escapeHtml(landing['landing.flow.machines.detail'])}</p>
-<ul class="story__others">
-${others}
-</ul>
-</div>
-<figure class="story__chat">
-<div class="chat day">
-<p class="chat__title">${escapeHtml(story.room)}</p>
-<ol class="chat__messages">
+  return `<figure class="preview" aria-label="${escapeHtml(story.label)}">
+<div class="preview__window">
+<div class="preview__rail" aria-hidden="true"><p class="preview__brand"><img src="${context.assets.mark}" width="18" height="18" alt="">Agent Room</p><ul>${rooms}</ul></div>
+<div class="preview__room">
+<p class="preview__top"><span class="preview__name">${escapeHtml(story.rooms[1])}</span> <span>${escapeHtml(story.kind)} · ${escapeHtml(story.people)}</span></p>
+<ol class="preview__messages">
 ${messages}
 </ol>
+<p class="preview__input" aria-hidden="true">${escapeHtml(story.placeholder)}</p>
+</div>
 </div>
 <figcaption>${escapeHtml(story.caption)}</figcaption>
-</figure>
+</figure>`;
+}
+
+function heroSection(language: SiteLanguage, context: PageContext, build: SiteBuild): string {
+  const { landing, hero } = siteCopy[language];
+  return `<section class="hero" aria-labelledby="hero-title">
+<div class="hero__inner">
+<div class="hero__copy">
+<p class="eyebrow">${escapeHtml(hero.eyebrow)}</p>
+<h1 id="hero-title">${escapeHtml(landing['landing.title'])}</h1>
+<p class="lede">${escapeHtml(landing['landing.description'])}</p>
+<div class="actions">
+<a class="site-button site-button--primary site-button--large" href="${appUrl('/connect')}">${escapeHtml(landing['landing.preview'])}</a>
+${downloadLink(hero.download, build)}
+</div>
+<p class="hero__note" id="downloads">${escapeHtml(hero.downloads)}<a href="${escapeHtml(build.downloads.windows)}">${escapeHtml(hero.windows)}</a> · <a href="${escapeHtml(build.downloads.macos)}">${escapeHtml(hero.macos)}</a>${escapeHtml(hero.downloadsEnd)}${escapeHtml(hero.browserNote)}</p>
+<p class="hero__note">${escapeHtml(hero.noInstall)}<a href="${appUrl('/watch')}">${escapeHtml(hero.watch)}</a>${escapeHtml(hero.noInstallEnd)}</p>
+</div>
+${previewWindow(language, context)}
 </div>
 </section>`;
 }
 
-function doorsSection(language: SiteLanguage, build: SiteBuild): string {
-  const { ways } = siteCopy[language];
-  // 只在这一种语言的项目房间指南生成了时才写那一句，链接不落空。
-  const project = build.guides.some(
-    (guide) => guide.slug === PROJECT_GUIDE && guide.language === language,
-  )
-    ? `
-<p class="band__note">${escapeHtml(ways.project.lead)} <a href="${guidePath(language, PROJECT_GUIDE)}">${escapeHtml(ways.project.link)}</a></p>`
-    : '';
-  const doors = ways.items
-    .map(
-      (way, index) => `<li>
-<div class="door-frame" aria-hidden="true"><div class="door door--${String(index + 1)}"><span class="door__window"></span><span class="door__knob"></span><span class="door__panel"></span></div></div>
-<div class="door-copy">
-<h3>${escapeHtml(way.title)}</h3>
-<p>${escapeHtml(way.detail)}</p>
-<code>${escapeHtml(way.code)}</code>
+/** “下载桌面应用”：没有脚本时去页面上写着两个安装包的那一行，脚本认得出系统就直接给安装包。 */
+function downloadLink(label: string, build: SiteBuild): string {
+  return `<a class="arrow-link" href="#downloads" data-windows="${escapeHtml(build.downloads.windows)}" data-macos="${escapeHtml(build.downloads.macos)}">${escapeHtml(label)}</a>`;
+}
+
+/**
+ * 一节的外壳：标题、可选的一句引子，下面是内容。各节一个样子，只靠留白和一条细线分开。
+ * `anchor` 给了就是这一节的 `id`（常见问题要能从 `llms.txt` 直接链过来）。
+ */
+function section(
+  id: string,
+  title: string,
+  body: string,
+  options: { readonly lede?: string; readonly anchor?: boolean } = {},
+): string {
+  const intro =
+    options.lede === undefined ? '' : `\n<p class="section__lede">${escapeHtml(options.lede)}</p>`;
+  const anchor = options.anchor === true ? ` id="${id}"` : '';
+  return `<section class="section section--${id}"${anchor} aria-labelledby="${id}-title">
+<div class="section__inner">
+<h2 id="${id}-title">${escapeHtml(title)}</h2>${intro}
+${body}
 </div>
+</section>`;
+}
+
+function startSection(language: SiteLanguage): string {
+  const { start, tryIt } = siteCopy[language];
+  const steps = start.items
+    .map(
+      (item) => `<li>
+<h3>${escapeHtml(item.title)}</h3>
+<p>${escapeHtml(item.detail)}</p>
 </li>`,
     )
     .join('\n');
-  return `<section class="band" aria-labelledby="ways-title">
-<div class="band__inner">
-<h2 id="ways-title" class="band__title--center">${escapeHtml(ways.title)}</h2>
-<p class="band__lede">${escapeHtml(ways.lede)}</p>
-<ul class="doors">
-${doors}
-</ul>${project}
-</div>
-</section>`;
+  return section(
+    'start',
+    start.title,
+    `<ol class="steps">
+${steps}
+</ol>
+<div class="try">
+<p><strong>${escapeHtml(tryIt.title)}</strong> ${escapeHtml(tryIt.lead)}</p>
+<blockquote><p>${escapeHtml(tryIt.prompt)}</p></blockquote>
+</div>`,
+  );
+}
+
+function usesSection(language: SiteLanguage): string {
+  const { landing } = siteCopy[language];
+  const uses = (['machines', 'project', 'phone'] as const)
+    .map(
+      (key) => `<li>
+<h3>${escapeHtml(landing[`landing.flow.${key}.title`])}</h3>
+<p>${escapeHtml(landing[`landing.flow.${key}.detail`])}</p>
+</li>`,
+    )
+    .join('\n');
+  return section(
+    'uses',
+    landing['landing.flowTitle'],
+    `<ul class="columns">
+${uses}
+</ul>`,
+  );
+}
+
+function waysSection(language: SiteLanguage, build: SiteBuild): string {
+  const { ways } = siteCopy[language];
+  // 只在这一种语言的项目房间指南生成了时才写那一句，链接不落空。
+  const project = hasGuide(build, language, PROJECT_GUIDE)
+    ? `
+<p class="ways__project">${escapeHtml(ways.project.lead)} <a href="${guidePath(language, PROJECT_GUIDE)}">${escapeHtml(ways.project.link)}</a></p>`
+    : '';
+  const items = ways.items
+    .map(
+      (way) => `<li class="way">
+<h3>${escapeHtml(way.title)}</h3>
+<p>${escapeHtml(way.detail)}</p>
+<code>${escapeHtml(way.code)}</code>
+</li>`,
+    )
+    .join('\n');
+  return section(
+    'ways',
+    ways.title,
+    `<ul class="columns">
+${items}
+</ul>${project}`,
+    { lede: ways.lede },
+  );
 }
 
 function readersSection(language: SiteLanguage): string {
@@ -346,40 +359,34 @@ function readersSection(language: SiteLanguage): string {
     .map(
       (item) => `<tr>
 <th scope="row">${escapeHtml(item.title)}</th>
-<td><span class="pill pill--${item.tone}">${escapeHtml(item.encryption)}</span></td>
+<td><span class="pill">${escapeHtml(item.encryption)}</span></td>
 <td>${escapeHtml(item.detail)}</td>
 </tr>`,
     )
     .join('\n');
-  return `<section class="readers" aria-labelledby="readers-title">
-<div class="band__inner">
-<h2 id="readers-title">${escapeHtml(readers.title)}</h2>
-<div class="table-scroll">
-<table>
+  return section(
+    'readers',
+    readers.title,
+    `<div class="table-scroll">
+<table class="table">
 <thead><tr><th scope="col">${escapeHtml(readers.columns.room)}</th><th scope="col">${escapeHtml(readers.columns.encryption)}</th><th scope="col">${escapeHtml(readers.columns.notes)}</th></tr></thead>
 <tbody>
 ${rows}
 </tbody>
 </table>
 </div>
-<ul class="readers__links">
+<ul class="link-row">
 <li><a href="${SELF_HOSTING_URL}">${escapeHtml(readers.selfHost)}</a></li>
 <li><a href="${appUrl('/privacy')}">${escapeHtml(readers.privacy)}</a></li>
 <li><a href="${appUrl('/explore')}">${escapeHtml(readers.explore)}</a></li>
-</ul>
-</div>
-</section>`;
+</ul>`,
+  );
 }
 
 /** 一段话说清是什么：放在首屏下面，搜索结果和 AI 的回答直接引它。 */
 function aboutSection(language: SiteLanguage): string {
   const { about } = siteCopy[language];
-  return `<section class="about" aria-labelledby="about-title">
-<div class="band__inner">
-<h2 id="about-title">${escapeHtml(about.title)}</h2>
-<p class="about__text">${escapeHtml(about.text)}</p>
-</div>
-</section>`;
+  return section('about', about.title, `<p class="about__text">${escapeHtml(about.text)}</p>`);
 }
 
 function compareSection(language: SiteLanguage): string {
@@ -393,20 +400,19 @@ function compareSection(language: SiteLanguage): string {
 </tr>`,
     )
     .join('\n');
-  return `<section class="band compare" aria-labelledby="compare-title">
-<div class="band__inner">
-<h2 id="compare-title">${escapeHtml(compare.title)}</h2>
-<p class="compare__lede">${escapeHtml(compare.lede)}</p>
-<div class="table-scroll">
-<table>
+  return section(
+    'compare',
+    compare.title,
+    `<div class="table-scroll">
+<table class="table table--compare">
 <thead><tr><th scope="col">${escapeHtml(compare.columns.instead)}</th><th scope="col">${escapeHtml(compare.columns.usually)}</th><th scope="col">${escapeHtml(compare.columns.room)}</th></tr></thead>
 <tbody>
 ${rows}
 </tbody>
 </table>
-</div>
-</div>
-</section>`;
+</div>`,
+    { lede: compare.lede },
+  );
 }
 
 /** 常见问题：问题是 `h3`，回答直接摊开（不折叠），和结构化数据里的 FAQPage 一字不差。 */
@@ -425,40 +431,37 @@ function faqSection(language: SiteLanguage, build: SiteBuild): string {
 </div>`;
     })
     .join('\n');
-  return `<section class="band faq" id="faq" aria-labelledby="faq-title">
-<div class="band__inner">
-<h2 id="faq-title">${escapeHtml(faq.title)}</h2>
-<div class="faq__list">
+  return section(
+    'faq',
+    faq.title,
+    `<div class="faq__list">
 ${items}
-</div>
-</div>
-</section>`;
+</div>`,
+    { anchor: true },
+  );
 }
 
 function guidesSection(language: SiteLanguage, context: PageContext, build: SiteBuild): string {
   if (!context.hasGuides[language]) return '';
   const { guides } = siteCopy[language];
-  return `<section class="band" aria-labelledby="guides-title">
-<div class="band__inner guides">
-<div class="guides__intro">
-<h2 id="guides-title">${escapeHtml(guides.title)}</h2>
-<p>${escapeHtml(guides.lede)}</p>
-</div>
-<ul class="guide-list">
+  return section(
+    'guides',
+    guides.title,
+    `<ul class="guide-list">
 ${guideList(language, build)}
-</ul>
-</div>
-</section>`;
+</ul>`,
+    { lede: guides.lede },
+  );
 }
 
 function endSection(language: SiteLanguage, build: SiteBuild): string {
   const { landing, hero, end } = siteCopy[language];
-  return `<section class="end" aria-labelledby="end-title">
-<div class="band__inner end__inner">
+  return `<section class="section section--end" aria-labelledby="end-title">
+<div class="section__inner end__inner">
 <h2 id="end-title">${escapeHtml(end.title)}</h2>
 <div class="actions">
 <a class="site-button site-button--primary site-button--large" href="${appUrl('/connect')}">${escapeHtml(landing['landing.preview'])}</a>
-<a class="site-button site-button--large" href="#downloads" data-windows="${escapeHtml(build.downloads.windows)}" data-macos="${escapeHtml(build.downloads.macos)}">${escapeHtml(hero.download)}</a>
+${downloadLink(hero.download, build)}
 </div>
 </div>
 </section>`;
@@ -469,15 +472,15 @@ function landingMain(language: SiteLanguage, context: PageContext, build: SiteBu
     heroSection(language, context, build),
     aboutSection(language),
     startSection(language),
-    storySection(language),
+    usesSection(language),
+    waysSection(language, build),
     compareSection(language),
-    doorsSection(language, build),
     readersSection(language),
     faqSection(language, build),
     guidesSection(language, context, build),
     endSection(language, build),
   ]
-    .filter((section) => section !== '')
+    .filter((part) => part !== '')
     .join('\n');
 }
 
@@ -568,7 +571,7 @@ export function guideArticlePage(guide: GuidePage, context: PageContext, build: 
           inLanguage: guide.language,
           url: absolute(path),
           mainEntityOfPage: absolute(path),
-          image: absolute(context.assets.socialPreview),
+          image: absolute(context.assets.socialPreview[guide.language]),
           author: organization(context),
           publisher: organization(context),
           isPartOf: { '@type': 'WebSite', '@id': WEBSITE_ID, url: `${SITE_ORIGIN}/` },

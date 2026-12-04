@@ -644,7 +644,8 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 部署配置 `public.site`：`redirect`（缺省，和以前一样）或 `static`（出网站）。
   - 网站的标题、简介和三个用法跟应用首页用同一份文字（`features/landing/i18n/landing-resources.ts`），改首页说法时两边一起变；别的文字在 `apps/web/build/site/copy.ts`。网站地址写死 `https://agentroom.chat`：换成构建参数要改工作流。
   - 裸域的内容安全策略不许内联脚本和样式，生成器的测试卡着；`site.css` 的颜色令牌和 ui-system 一致，也有测试卡着。
-  - 首页的房间是 HTML 和 CSS（2026-11-09 重做，见设计文档“状态”）：机器人是从 `public/studio/flat-robots.png` 抠出来的 `site/robot-*.png`，家具和“你”是矢量（`build/site/room-art.ts`，只用表现属性，裸域不许 `style`）。房间和对话窗口在暗色下也是白天的配色（`.day`）。
+  - 官网是白底黑字、不用彩色（维护者 2026-12-03 看了两轮稿挑的“黑，不要颜色”，设计文档第 8 节）：主按钮是黑的，只有首屏和收尾两个“进入房间”；有颜色的只有标志和首屏那扇窗里的两个机器人头像。样式里别用 `--ar-primary`、`--ar-accent`、机器人的颜色，测试卡着；要浅灰用网站自己的 `--site-soft`。首屏右边那扇窗是照房间页画的 HTML，对话是 Mac 版修好那次的真事，别换成编的。
+  - 头像用 `site/robot-*.webp`（由同名 PNG 缩出来，命令在 `html.ts` 的注释里）。PNG 别删：控制面画房间分享图时把它们编进程序（`draw.rs`）。网站的分享图是 `site/social-preview-<语言>.png`，改了首页说法或样子设 `AGENT_ROOM_WRITE_SITE_SOCIAL_PREVIEW=1` 跑 `e2e/social-preview.e2e.ts` 重新生成。
   - 新加应用路由要加进 `tools/prodops/render.py` 的 `APP_PAGE_PATHS`，不然在 app 子域上回 404；测试拿它和 `router.tsx` 对比。
   - 指南是 `apps/web/site/guides/<slug>.<en|zh-CN>.md`，两种语言都要有，不然构建失败。改了指南顺手改 front matter 里的 `updated`。
   - MCP 目录：根目录的 `server.json` 跟着发布版本走（`bump_release_version.py`）；目录上用的英文文案、每个目录怎么提交和提交记录在 `docs/mcp-directories.md`。每个目录提交前先问维护者，要登录的由他自己登录；官方 Registry 同一个版本号只能发一次。

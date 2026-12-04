@@ -39,8 +39,11 @@ export type SiteAssets = {
   readonly css: string;
   readonly script: string;
   readonly font: string;
+  /**
+   * 机器人头像（`site/robot-*.webp`）：由旁边的 `robot-*.png` 缩成 96 像素高
+   * （`cwebp -q 90 -alpha_q 100 -resize 0 96`）。PNG 留着，控制面画房间的分享图时编进程序里（`draw.rs`）。
+   */
   readonly robots: {
-    readonly square: string;
     readonly round: string;
     readonly capsule: string;
   };
@@ -48,8 +51,12 @@ export type SiteAssets = {
   readonly icon: string;
   /** 512×512 的方形图标，结构化数据里的 `logo`。 */
   readonly logo: string;
-  readonly socialPreview: string;
+  /** 分享图，1200×630，每种语言一张。 */
+  readonly socialPreview: Readonly<Record<SiteLanguage, string>>;
 };
+
+/** 分享图的大小（`site/social-preview-<语言>.png`，`e2e/social-preview.e2e.ts` 照这个画）。 */
+export const SOCIAL_PREVIEW_SIZE = { width: 1200, height: 630 } as const;
 
 export type PageHead = {
   readonly language: SiteLanguage;
@@ -150,10 +157,10 @@ function head(page: PageHead, context: PageContext): string {
     `<meta property="og:url" content="${escapeHtml(canonical)}">`,
     `<meta property="og:locale" content="${ogLocale(page.language)}">`,
     ...otherLocales,
-    `<meta property="og:image" content="${escapeHtml(absolute(assets.socialPreview))}">`,
-    '<meta property="og:image:width" content="1280">',
-    '<meta property="og:image:height" content="640">',
-    '<meta property="og:image:alt" content="Agent Room: people and AI agents together in one room">',
+    `<meta property="og:image" content="${escapeHtml(absolute(assets.socialPreview[page.language]))}">`,
+    `<meta property="og:image:width" content="${String(SOCIAL_PREVIEW_SIZE.width)}">`,
+    `<meta property="og:image:height" content="${String(SOCIAL_PREVIEW_SIZE.height)}">`,
+    `<meta property="og:image:alt" content="${escapeHtml(siteCopy[page.language].socialAlt)}">`,
     '<meta name="twitter:card" content="summary_large_image">',
     `<link rel="icon" href="${assets.mark}" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="${assets.icon}">`,
