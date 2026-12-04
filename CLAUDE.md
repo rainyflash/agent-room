@@ -1028,6 +1028,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 给别的 Apple ID 内测：先在 App Store Connect“用户和访问”里加成用户（最小的“营销”、只给 Agent Room），他接受邀请以后才进得了内部群组的可选名单；加进群组以后他还要接受 TestFlight 那封邀请（或在 TestFlight 里输邮件里的兑换码），手机上才看得到应用。编码 Agent 看不到兑换码。
   - 新的构建版本照 `apps/ios/README.md`“传到 TestFlight”传，`CURRENT_PROJECT_VERSION` 每次加一。
   - 手机上开着 Clash 之类的代理时，应用可能停在“暂时无法验证你的账户登录状态”（服务器照常回了，回答没按时到页面），先关掉代理再试。
+- App Store 上架（[上架准备](./specs/ios-app/app-store.md)）：2026-12-03 交了审核，0.1.0（构建 2），173 个国家或地区（不上中国大陆和法国），审核通过后自动发布。演示账号是维护者自己注册的，审核期间别动它。
 
 ### 版本与其他
 
