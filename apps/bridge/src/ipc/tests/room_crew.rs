@@ -212,9 +212,12 @@ async fn 进房间拿现在的分工_没变不再交_变了交一次整份() {
     assert!(read(&handler, true).await.is_empty());
 }
 
-/// 控制面：负责人是小张的，房主是小张，另外还有两个人。
+/// 控制面：负责人是小张的，房主是小张，另外还有两个人。`no_roles` 时说这间房没有分工（公共大厅）。
 #[derive(Default)]
-struct FakeCrewPeople(Mutex<Vec<(RoomCatalogId, AgentId, Vec<AgentId>)>>);
+struct FakeCrewPeople {
+    asked: Mutex<Vec<(RoomCatalogId, AgentId, Vec<AgentId>)>>,
+    no_roles: bool,
+}
 
 impl ControlPlaneCrewPeople for FakeCrewPeople {
     fn crew_people<'a>(
@@ -223,11 +226,15 @@ impl ControlPlaneCrewPeople for FakeCrewPeople {
         me: AgentId,
         others: &'a [AgentId],
     ) -> PortFuture<'a, Result<CrewPeopleAnswer, CrewPeopleFailure>> {
-        self.0
+        self.asked
             .lock()
             .unwrap()
             .push((catalog_id, me, others.to_vec()));
-        Box::pin(async {
+        let no_roles = self.no_roles;
+        Box::pin(async move {
+            if no_roles {
+                return Err(CrewPeopleFailure::NotFound);
+            }
             Ok(CrewPeopleAnswer {
                 agents: vec![CrewAgentOwner {
                     agent_id: agent(LEAD_AGENT),
@@ -249,17 +256,13 @@ fn agent(value: &str) -> AgentId {
     AgentId::from_uuid(Uuid::parse_str(value).unwrap())
 }
 
-#[tokio::test]
-async fn 分工里写上别的_agent_是谁的和房主_问的是会话那间房() {
-    let (_directory, store) = store_with(&[]).await;
-    let temporary = tempdir().expect("测试目录可创建");
-    let room = Arc::new(StateRoom(Mutex::new(vec![
-        joined(ME),
-        card(ME, "Codex Agent #0001"),
-        joined(LEAD),
-        card(LEAD, "Claude #0042"),
-        lead_role(LEAD),
-    ])));
+/// 带控制面的处理器：分工里的人从 `gateway` 问。
+async fn handler_with_people(
+    store: Arc<SqliteMessageTimelineRepository>,
+    room: Arc<StateRoom>,
+    gateway: Arc<FakeCrewPeople>,
+    temporary: &tempfile::TempDir,
+) -> FoundationBridgeIpcRequestHandler {
     let publication = Arc::new(MessagePublicationService::new(
         MessagePublicationDependencies {
             identity: 测试_agent_身份(),
@@ -275,8 +278,7 @@ async fn 分工里写上别的_agent_是谁的和房主_问的是会话那间房
             room_catalog_id: 测试房间目录标识(),
         },
     ));
-    let gateway = Arc::new(FakeCrewPeople::default());
-    let handler = FoundationBridgeIpcRequestHandler::with_agent_runtime(
+    FoundationBridgeIpcRequestHandler::with_agent_runtime(
         super::super::AgentRuntimeConsumer::HostSession,
         Arc::new(固定状态),
         Arc::new(固定Agent运行时(
@@ -288,14 +290,30 @@ async fn 分工里写上别的_agent_是谁的和房主_问的是会话那间房
             )
             .with_room_authority(room)
             .with_message_publication(publication)
-            .with_crew_people(Arc::new(crate::crew_people::CrewPeople::new(
-                gateway.clone(),
-            ))),
+            .with_crew_people(Arc::new(crate::crew_people::CrewPeople::new(gateway))),
         )),
         store.clone(),
         空正文服务(store),
         Arc::new(固定时钟),
-    );
+    )
+}
+
+fn led_room() -> Arc<StateRoom> {
+    Arc::new(StateRoom(Mutex::new(vec![
+        joined(ME),
+        card(ME, "Codex Agent #0001"),
+        joined(LEAD),
+        card(LEAD, "Claude #0042"),
+        lead_role(LEAD),
+    ])))
+}
+
+#[tokio::test]
+async fn 分工里写上别的_agent_是谁的和房主_问的是会话那间房() {
+    let (_directory, store) = store_with(&[]).await;
+    let temporary = tempdir().expect("测试目录可创建");
+    let gateway = Arc::new(FakeCrewPeople::default());
+    let handler = handler_with_people(store, led_room(), gateway.clone(), &temporary).await;
 
     let [crew] = read(&handler, false).await.try_into().expect("一个房间");
     assert_eq!(crew.lead.as_ref().unwrap().owner.as_deref(), Some("小张"));
@@ -304,7 +322,28 @@ async fn 分工里写上别的_agent_是谁的和房主_问的是会话那间房
     assert_eq!(crew.people[0].role, "owner");
     assert_eq!(crew.other_people, 2);
     assert_eq!(
-        *gateway.0.lock().unwrap(),
+        *gateway.asked.lock().unwrap(),
         vec![(测试房间目录标识(), agent(MY_AGENT), vec![agent(LEAD_AGENT)])]
+    );
+}
+
+#[tokio::test]
+async fn 控制面说没有分工的房间不交_同步里再变也不交_十分钟内不再问() {
+    let (_directory, store) = store_with(&[]).await;
+    let temporary = tempdir().expect("测试目录可创建");
+    let gateway = Arc::new(FakeCrewPeople {
+        no_roles: true,
+        ..FakeCrewPeople::default()
+    });
+    let handler = handler_with_people(store.clone(), led_room(), gateway.clone(), &temporary).await;
+
+    assert!(read(&handler, false).await.is_empty(), "进公共大厅不给分工");
+    touch(&store, 2_000).await;
+    assert!(read(&handler, true).await.is_empty(), "名片变了也不交");
+    assert!(read(&handler, false).await.is_empty());
+    assert_eq!(
+        gateway.asked.lock().unwrap().len(),
+        1,
+        "记住了没有分工，不再问"
     );
 }
