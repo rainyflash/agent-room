@@ -1,12 +1,14 @@
 //! iOS 推送（`specs/ios-app/push.md`）：控制面以应用服务冒充本地的人，在 Synapse 上登记、删 pusher，
-//! 设“提到我”的推送规则，读事件、房间里的人和个人工作区。冒充本地的人要求应用服务注册里有覆盖本地
-//! 用户的非独占命名空间（`tools/dev-infra.ps1`）。
+//! 设“提到我”的推送规则和每个房间的档，读事件、房间里的人和个人工作区。冒充本地的人要求应用服务注册里
+//! 有覆盖本地用户的非独占命名空间（`tools/dev-infra.ps1`）。
 
 use std::time::Duration;
 
-use agent_room_application::ports::{
-    MatrixHumanSessionIssuer, MatrixPusher, MatrixUserId, PushMatrixGateway, SecretValue,
+use agent_room_application::{
+    ports::{MatrixHumanSessionIssuer, MatrixPusher, MatrixUserId, PushMatrixGateway, SecretValue},
+    push::RoomPushRules,
 };
+use agent_room_domain::push::PushRoomLevel;
 use agent_room_matrix_provisioning_adapter::{
     MatrixApplicationServiceConfiguration, MatrixApplicationServiceProvisioner,
 };
@@ -114,6 +116,79 @@ async fn 真实_synapse_提到我的推送规则设几遍都只有一条_点了�
     assert!(
         !notified.contains(&elsewhere),
         "没点他的那条不该通知：{notified:?}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "需要由 tools/matrix.py 提供真实 Synapse Application Service 配置"]
+async fn 真实_synapse_房间的档存成推送规则_一间房只留一条_有消息就推时没点他的也算通知() {
+    let homeserver = Homeserver::from_environment();
+    let person = homeserver.person().await;
+    let sender = homeserver.person().await;
+    let room = homeserver.shared_room(&person, &sender).await;
+    let gateway = &homeserver.provisioner;
+    gateway
+        .ensure_mention_rule(&person.id)
+        .await
+        .expect("设好提到我的推送规则");
+
+    for level in [
+        PushRoomLevel::All,
+        PushRoomLevel::Off,
+        PushRoomLevel::Mentions,
+    ] {
+        gateway
+            .set_room_push_level(&person.id, &room, level)
+            .await
+            .expect("Synapse 认这一档的规则");
+        let ruleset = gateway
+            .push_rules(&person.id)
+            .await
+            .expect("读得到推送规则");
+        assert_eq!(
+            RoomPushRules::parse(ruleset.as_ref()).explicit(&room),
+            Some(level),
+            "{ruleset:?}"
+        );
+        let ruleset = ruleset.expect("有推送规则");
+        let with_room_id = |kind: &str| {
+            ruleset["global"][kind]
+                .as_array()
+                .expect("规则列表")
+                .iter()
+                .filter(|rule| rule["rule_id"] == room.as_str())
+                .count()
+        };
+        let (overrides, rooms) = (with_room_id("override"), with_room_id("room"));
+        assert_eq!(
+            (overrides, rooms),
+            if level == PushRoomLevel::Off {
+                (1, 0)
+            } else {
+                (0, 1)
+            },
+            "一间房只留一条：{level:?}"
+        );
+        if level == PushRoomLevel::All {
+            // 不加密的房间里没点他的消息也记成通知：Synapse 会把它交给推送网关。
+            let plain = homeserver
+                .send(&sender, &room, &preview("大家好", &sender.id))
+                .await;
+            homeserver.wait_for_notification(&person, &plain).await;
+        }
+    }
+
+    // 只推 @ 我：没点他的不算通知，点了他的照旧算（“提到我”的 override 规则排在 room 规则前面）。
+    let plain = homeserver
+        .send(&sender, &room, &preview("又说一句", &sender.id))
+        .await;
+    let mentioned = homeserver
+        .send(&sender, &room, &preview("找你", &person.id))
+        .await;
+    let notified = homeserver.wait_for_notification(&person, &mentioned).await;
+    assert!(
+        !notified.contains(&plain),
+        "只推 @ 我时没点他的不算：{notified:?}"
     );
 }
 

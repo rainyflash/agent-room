@@ -33,6 +33,8 @@ export type LobbyFixtureControls = {
   savedFiles(): readonly { readonly fileName: string; readonly contentBase64: string }[];
   /** `?desktop` 时请原生层在文件夹里指出来的文件名，按先后。 */
   shownFiles(): readonly string[];
+  /** `?push` 时“推送”一节存过的档（Matrix 房间号和那一档），按先后。 */
+  pushLevels(): readonly { readonly roomId: string; readonly level: string }[];
 };
 export type LobbyFixtureWindow = Window &
   typeof globalThis & {

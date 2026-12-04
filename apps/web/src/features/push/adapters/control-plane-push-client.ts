@@ -3,13 +3,17 @@ import { z } from 'zod';
 import { controlPlaneEndpoint } from '@/shared/http/control-plane-endpoint';
 import { err, ok, type Result } from '@/shared/result';
 
-import type {
-  PushDevice,
-  PushFailure,
-  PushGateway,
-  PushHint,
-  PushHintRequest,
-  SealedPushText,
+import {
+  pushRoomLevels,
+  type PushDevice,
+  type PushFailure,
+  type PushGateway,
+  type PushHint,
+  type PushHintRequest,
+  type PushRoomLevel,
+  type PushRoomLevelGateway,
+  type RoomPushLevel,
+  type SealedPushText,
 } from '../domain/push';
 
 /** base64url（不带 `=`）的 65 字节未压缩 P-256 点：87 个字符，第一个字节是 `04`，所以以 `B` 开头。 */
@@ -25,10 +29,18 @@ const hintSchema = z
       .max(50),
   })
   .strict();
+const roomLevelSchema = z
+  .object({ level: z.enum(pushRoomLevels), defaultLevel: z.enum(pushRoomLevels) })
+  .strict();
 const errorEnvelopeSchema = z.looseObject({ code: z.string().min(1) });
 
 /** 控制面直接说出来、网页认得的几个错误码，别的按状态码归。 */
-const knownCodes = ['push.unavailable', 'push.hint_rejected', 'push.hint_expired'] as const;
+const knownCodes = [
+  'push.unavailable',
+  'push.hint_rejected',
+  'push.hint_expired',
+  'push.room_unknown',
+] as const;
 
 export type ControlPlanePushClientOptions = {
   readonly baseUrl: string;
@@ -37,10 +49,10 @@ export type ControlPlanePushClientOptions = {
 };
 
 /**
- * 推送的五个接口（specs/ios-app/push.md“接口”）。经组合根注入的控制面 fetch 带着登录发请求，回答按
- * `.strict()` 的 schema 校验，出错时给认得出的 `push.*` 错误码。
+ * 推送的接口（specs/ios-app/push.md“接口”“每个房间推什么”）。经组合根注入的控制面 fetch 带着登录发请求，
+ * 回答按 `.strict()` 的 schema 校验，出错时给认得出的 `push.*` 错误码。
  */
-export class ControlPlanePushClient implements PushGateway {
+export class ControlPlanePushClient implements PushGateway, PushRoomLevelGateway {
   readonly #baseUrl: string;
   readonly #fetch: typeof globalThis.fetch;
   readonly #timeoutMs: number;
@@ -117,6 +129,18 @@ export class ControlPlanePushClient implements PushGateway {
     );
   }
 
+  roomLevel(roomId: string): Promise<Result<RoomPushLevel, PushFailure>> {
+    return this.#request(roomPath(roomId), { method: 'GET' }, roomLevelSchema);
+  }
+
+  setRoomLevel(roomId: string, level: PushRoomLevel): Promise<Result<RoomPushLevel, PushFailure>> {
+    return this.#request(
+      roomPath(roomId),
+      { method: 'PUT', body: JSON.stringify({ level }) },
+      roomLevelSchema,
+    );
+  }
+
   #request<T>(
     path: string,
     init: RequestInit,
@@ -163,6 +187,11 @@ export class ControlPlanePushClient implements PushGateway {
       signal?.removeEventListener('abort', abort);
     }
   }
+}
+
+/** Matrix 房间号里有 `!` 和 `:`，整个编码进一段路径。 */
+function roomPath(roomId: string): string {
+  return `/push/rooms/${encodeURIComponent(roomId)}`;
 }
 
 function devicePath(installationId: string): string {

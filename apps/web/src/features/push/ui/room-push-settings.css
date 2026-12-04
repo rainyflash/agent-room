@@ -1,0 +1,108 @@
+/* 房间设置的“推送”一节（specs/ios-app/push.md“每个房间推什么”）：三档单选一列排，手机上也放得下说明。 */
+.room-push {
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+}
+
+.room-push h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+}
+
+.room-push__note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--ar-muted);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.room-push__choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.room-push__choices legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  color: var(--ar-ink-72);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.room-push__choices label {
+  display: grid;
+  min-width: 0;
+  cursor: pointer;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--ar-line);
+  border-radius: var(--ar-radius);
+  background: var(--color-paper);
+}
+
+.room-push__choices label:has(input:checked) {
+  border-color: var(--color-ink);
+  background: var(--ar-surface-muted);
+}
+
+.room-push__choices label:has(input:disabled) {
+  cursor: default;
+}
+
+.room-push__choices input {
+  width: 16px;
+  height: 16px;
+  margin: 0.1rem 0 0;
+  accent-color: var(--ar-accent);
+}
+
+.room-push__choices label > span {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.room-push__choices strong {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+}
+
+.room-push__choices small {
+  color: var(--ar-muted);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.room-push__default {
+  margin-left: 0.4rem;
+  color: var(--ar-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.room-push__status {
+  min-height: 1.25rem;
+  margin: 0;
+  color: var(--ar-muted);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+}
+
+.room-push__retry {
+  justify-self: start;
+}

@@ -172,6 +172,50 @@ impl PushDeviceName {
     }
 }
 
+/// 一个人给一间房设的推送档（`specs/ios-app/push.md`“每个房间推什么”）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PushRoomLevel {
+    /// 什么都不推。
+    Off,
+    /// 只推点了你、回复你、@所有人的。
+    Mentions,
+    /// 找你的一条一条推，别的消息合并成“有新消息”。
+    All,
+}
+
+impl PushRoomLevel {
+    /// # Errors
+    ///
+    /// 不是 `off`、`mentions`、`all` 时返回校验错误。
+    pub fn parse(value: &str) -> DomainResult<Self> {
+        match value {
+            "off" => Ok(Self::Off),
+            "mentions" => Ok(Self::Mentions),
+            "all" => Ok(Self::All),
+            _ => Err(invalid("level", "unknown")),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Mentions => "mentions",
+            Self::All => "all",
+        }
+    }
+
+    /// 这一档推不推这一种。`explicit` 是这一条明着找了他（点了、回复、@所有人）：私聊里对方的话
+    /// 都算 [`PushKind::Direct`]，“只推 @ 我”要靠它分。邀请不看档（他还不在那间房里）。
+    pub const fn allows(self, kind: PushKind, explicit: bool) -> bool {
+        match (self, kind) {
+            (_, PushKind::Invite) | (Self::All, _) => true,
+            (Self::Off, _) | (Self::Mentions, PushKind::Activity) => false,
+            (Self::Mentions, PushKind::Direct) => explicit,
+            (Self::Mentions, _) => true,
+        }
+    }
+}
+
 /// 一条消息为什么算找这个人。同一个人占好几样时取排在前面的。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PushReason {
@@ -314,7 +358,8 @@ fn invalid(field: &'static str, reason: &'static str) -> DomainError {
 mod tests {
     use super::{
         ApnsEnvironment, ApnsToken, PUSH_TEXT_MAX_CHARS, PushAddressing, PushDeviceName, PushKind,
-        PushLanguage, PushLocale, PushPreviewKey, PushReason, addressed_people, push_text,
+        PushLanguage, PushLocale, PushPreviewKey, PushReason, PushRoomLevel, addressed_people,
+        push_text,
     };
 
     fn members(ids: &[&str]) -> Vec<String> {
@@ -449,6 +494,37 @@ mod tests {
             PushKind::Activity.fallback_body(PushLanguage::Chinese),
             "房间里有新消息"
         );
+    }
+
+    #[test]
+    fn room_levels_decide_which_kinds_go_out() {
+        use PushKind::{Activity, Direct, Everyone, Invite, Mention, Reply};
+        assert_eq!(
+            PushRoomLevel::parse("mentions").ok(),
+            Some(PushRoomLevel::Mentions)
+        );
+        assert!(PushRoomLevel::parse("loud").is_err());
+        for level in [
+            PushRoomLevel::Off,
+            PushRoomLevel::Mentions,
+            PushRoomLevel::All,
+        ] {
+            assert_eq!(PushRoomLevel::parse(level.as_str()).ok(), Some(level));
+            assert!(level.allows(Invite, false), "邀请不看档");
+        }
+        for kind in [Mention, Reply, Everyone, Direct, Activity] {
+            assert!(!PushRoomLevel::Off.allows(kind, true), "{kind:?}");
+            assert!(PushRoomLevel::All.allows(kind, false), "{kind:?}");
+        }
+        assert!(PushRoomLevel::Mentions.allows(Mention, true));
+        assert!(PushRoomLevel::Mentions.allows(Reply, true));
+        assert!(PushRoomLevel::Mentions.allows(Everyone, true));
+        assert!(!PushRoomLevel::Mentions.allows(Activity, false));
+        assert!(
+            !PushRoomLevel::Mentions.allows(Direct, false),
+            "私聊里没点他的一句"
+        );
+        assert!(PushRoomLevel::Mentions.allows(Direct, true), "私聊里点了他");
     }
 
     fn members_of(ids: &[&str]) -> Vec<String> {

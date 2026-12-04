@@ -1029,6 +1029,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 控制面自己就是推送网关（`POST /_matrix/push/v1/notify`），只在内部网络 `push` 上；API 域名和应用域名上 Caddy 回 404。pusher 和“提到我”的规则由控制面以应用服务冒充本人登记，退出登录不会自动删，`DELETE /push/devices/…` 和 APNs 说令牌没了时由控制面删。
   - 提示、批次、节流都只在一个控制面的内存里，开了推送时部署配置不许多个控制面副本；要多副本先把它们挪进库里。
   - 服务器不存谁被提到、正文、推了什么；日志只记推没推成。
+  - 每个房间的档（不推送、只推 @ 我、有消息就推，2026-12-03 维护者要的，[设计](./specs/ios-app/push.md)“每个房间推什么”）存成账户上的 Matrix 推送规则，规则 ID 就是房间号：不推送是只认这间房的 `override` 规则，另外两档是 `room` 规则。别另起一份存法，也别塞进个人工作区（旧版网页读工作区是严格的）。没设过的按房间种类取默认（`push/levels.rs` 的 `default_level`：私聊有消息就推，别的只推 @ 我）。推不推由控制面推之前照档判断，找你的提示不经过 Synapse；免打扰（工作区的 `mute`）照旧压过档。改档只走控制面的 `PUT /push/rooms/{房间}`：它改完作废这个人留着的设置，切了马上生效。
 - 上线（P8）2026-12-01 做完（维护者让编码 Agent 在他登录好的 Chrome 里做，经过在 [Alpha 105 发布记录](./specs/agent-access/alpha105-release.md)）：两个 App ID、App Group、APNs 钥匙（Key ID `T724GV85V4`，只能下载一次，服务器和维护者 Mac 的 `~/.config/agent-room/apns/` 各一份），生产开了推送，TestFlight 内部测试群组“Agent Room 内测”，维护者的 iPhone 收到过一条解开了正文的推送。
   - 给别的 Apple ID 内测：先在 App Store Connect“用户和访问”里加成用户（最小的“营销”、只给 Agent Room），他接受邀请以后才进得了内部群组的可选名单；加进群组以后他还要接受 TestFlight 那封邀请（或在 TestFlight 里输邮件里的兑换码），手机上才看得到应用。编码 Agent 看不到兑换码。
   - 新的构建版本照 `apps/ios/README.md`“传到 TestFlight”传，`CURRENT_PROJECT_VERSION` 每次加一。

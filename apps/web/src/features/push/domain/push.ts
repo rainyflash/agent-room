@@ -10,6 +10,7 @@ export type PushFailureCode =
   | 'push.unavailable'
   | 'push.hint_rejected'
   | 'push.hint_expired'
+  | 'push.room_unknown'
   | 'push.rate_limited'
   | 'push.session_required'
   | 'push.rejected'
@@ -71,6 +72,26 @@ export type PushGateway = {
   removeDevice(installationId: string, signal?: AbortSignal): Promise<Result<void, PushFailure>>;
   postHint(hint: PushHintRequest): Promise<Result<PushHint, PushFailure>>;
   postTexts(hintId: string, texts: readonly SealedPushText[]): Promise<Result<void, PushFailure>>;
+};
+
+/**
+ * 一间房在手机上推什么（specs/ios-app/push.md“每个房间推什么”）：不推送、只推 @ 我、有消息就推。
+ * 存在账户的 Matrix 推送规则里，由控制面读写；没设过的房间是默认那一档（私聊有消息就推，别的只推 @ 我）。
+ */
+export const pushRoomLevels = ['off', 'mentions', 'all'] as const;
+export type PushRoomLevel = (typeof pushRoomLevels)[number];
+
+/** `GET`/`PUT /push/rooms/{matrixRoomId}` 的回答：此刻生效的档，和没设过时的档。 */
+export type RoomPushLevel = {
+  readonly level: PushRoomLevel;
+  readonly defaultLevel: PushRoomLevel;
+};
+
+/** 房间设置里“推送”一节要的三个接口。 */
+export type PushRoomLevelGateway = {
+  config(): Promise<Result<{ readonly available: boolean }, PushFailure>>;
+  roomLevel(roomId: string): Promise<Result<RoomPushLevel, PushFailure>>;
+  setRoomLevel(roomId: string, level: PushRoomLevel): Promise<Result<RoomPushLevel, PushFailure>>;
 };
 
 /** 外壳对 `{ type: 'push.register' }` 的回答（`NativeBridge.js`）。 */

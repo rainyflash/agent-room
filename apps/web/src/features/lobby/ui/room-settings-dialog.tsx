@@ -1,5 +1,5 @@
 import { Banner, Button, Dialog, Segmented, Spinner } from '@agent-room/ui-system';
-import { Bot, DoorOpen, Gavel, Globe2, KeyRound, List, Pin, UsersRound } from 'lucide-react';
+import { Bell, Bot, DoorOpen, Gavel, Globe2, KeyRound, List, Pin, UsersRound } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -22,6 +22,8 @@ import {
 import { PrivateRoomAgentAccess } from '@/features/private-rooms/ui/private-room-agent-access';
 import { PrivateRoomMembers } from '@/features/private-rooms/ui/private-room-members';
 import { PrivateRoomPublicSettings } from '@/features/private-rooms/ui/private-room-public-settings';
+import { usePushAvailable } from '@/features/push/data/room-push-queries';
+import { RoomPushSettings } from '@/features/push/ui/room-push-settings';
 import type { LobbyMemberName } from '@/features/lobby/domain/lobby';
 import type { RoomNotice } from '@/features/room-notice/domain/room-notice';
 import { RoomNoticeEditor } from '@/features/room-notice/ui/room-notice-editor';
@@ -40,6 +42,7 @@ export type RoomSettingsSection =
   | 'members'
   | 'moderation'
   | 'notice'
+  | 'push'
   | 'sub-room'
   | 'sub-rooms';
 
@@ -53,6 +56,7 @@ const sectionIcons: Readonly<Record<RoomSettingsSection, ReactNode>> = {
   members: <UsersRound aria-hidden="true" />,
   moderation: <Gavel aria-hidden="true" />,
   notice: <Pin aria-hidden="true" />,
+  push: <Bell aria-hidden="true" />,
   'sub-room': <DoorOpen aria-hidden="true" />,
   'sub-rooms': <List aria-hidden="true" />,
 };
@@ -67,6 +71,10 @@ export type RoomSettingsDialogProps = {
   readonly catalogId: string;
   readonly roomName: string;
   readonly principal: WebSession;
+  /**
+   * 这间房（子房间就是子房间自己）的 Matrix 房间号：“推送”一节按它读、设手机上推什么。不给就没有这一节。
+   */
+  readonly matrixRoomId?: string | undefined;
   /** 房间状态里此刻的须知，“须知”一节拿它当底稿。 */
   readonly notice?: RoomNotice | undefined;
   /** 房间里的人的昵称，“须知”一节写上次谁改的。 */
@@ -97,6 +105,7 @@ export function RoomSettingsDialog({
   catalogId,
   roomName,
   principal,
+  matrixRoomId,
   notice,
   memberNames,
   initialSection,
@@ -106,7 +115,8 @@ export function RoomSettingsDialog({
   subRoomOnly = false,
 }: RoomSettingsDialogProps) {
   const { t } = useTranslation();
-  const { privateRoomListings, privateRooms, moderation, roomNotices, subRooms } = useAppServices();
+  const { privateRoomListings, privateRooms, moderation, pushRooms, roomNotices, subRooms } =
+    useAppServices();
   // 子房间不在房间列表里，单独问这一间（`usePrivateRoomListWith`）。
   const list = usePrivateRoomListWith(
     privateRooms,
@@ -116,6 +126,13 @@ export function RoomSettingsDialog({
     subRoom !== null,
   );
   const capabilities = useModerationCapabilities(moderation, catalogId);
+  const pushConfig = usePushAvailable(matrixRoomId === undefined ? undefined : pushRooms);
+  // 部署开着推送才有“推送”一节；问不到当没开。
+  const pushable =
+    matrixRoomId !== undefined &&
+    pushRooms !== undefined &&
+    pushConfig.data?.ok === true &&
+    pushConfig.data.value.available;
   const room = list.data?.ok === true ? joinedRoom(list.data.value, catalogId, principal) : null;
   // 子房间的父房间：“管这一间的”认谁是父房间的管理员。你在父房间里，它就在房间列表里。
   const parentRoom =
@@ -143,13 +160,15 @@ export function RoomSettingsDialog({
         ...(wholeRoom && canManageRoom && subRooms !== undefined ? (['sub-rooms'] as const) : []),
         ...(canManageRoom && roomNotices !== undefined ? (['notice'] as const) : []),
         ...(canManageRoom && subRoom === null ? (['agent-code'] as const) : []),
+        ...(pushable ? (['push'] as const) : []),
         'automation',
         ...(canModerate ? (['moderation'] as const) : []),
       ];
   const [chosen, setChosen] = useState<RoomSettingsSection | undefined>(initialSection);
   const current =
     chosen !== undefined && sections.includes(chosen) ? chosen : (sections[0] ?? 'automation');
-  const loading = list.isPending || capabilities.isPending;
+  const loading =
+    list.isPending || capabilities.isPending || (pushConfig.isPending && pushConfig.isFetching);
   const privateFailed = !list.isPending && (list.isError || list.data?.ok !== true);
 
   return (
@@ -213,6 +232,7 @@ export function RoomSettingsDialog({
               <RoomSettingsContent
                 canManageRoom={canManageRoom}
                 catalogId={catalogId}
+                matrixRoomId={matrixRoomId}
                 memberNames={memberNames}
                 notice={notice}
                 onClose={onClose}
@@ -236,6 +256,7 @@ function RoomSettingsContent({
   section,
   canManageRoom,
   catalogId,
+  matrixRoomId,
   roomName,
   principal,
   room,
@@ -249,6 +270,7 @@ function RoomSettingsContent({
   readonly section: RoomSettingsSection;
   readonly canManageRoom: boolean;
   readonly catalogId: string;
+  readonly matrixRoomId: string | undefined;
   readonly roomName: string;
   readonly notice: RoomNotice | undefined;
   readonly memberNames: readonly LobbyMemberName[] | undefined;
@@ -269,6 +291,7 @@ function RoomSettingsContent({
     privateRooms,
     projectRooms,
     publicRoomJoins,
+    pushRooms,
     roomLiveViews,
     roomNotices,
     roomRoleChanges,
@@ -352,6 +375,10 @@ function RoomSettingsContent({
     case 'agent-code':
       return room === null ? null : (
         <PrivateRoomAgentAccess listings={privateRoomListings} room={room} rooms={privateRooms} />
+      );
+    case 'push':
+      return pushRooms === undefined || matrixRoomId === undefined ? null : (
+        <RoomPushSettings gateway={pushRooms} roomId={matrixRoomId} />
       );
     case 'automation':
       return (

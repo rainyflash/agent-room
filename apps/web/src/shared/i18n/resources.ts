@@ -19,6 +19,7 @@ import { privateRoomResources } from '@/features/private-rooms/i18n/private-room
 import { roomListingResources } from '@/features/private-rooms/i18n/room-listing-resources';
 import { projectRoomResources } from '@/features/private-rooms/i18n/project-room-resources';
 import { roomLiveViewResources } from '@/features/private-rooms/i18n/room-live-view-resources';
+import { pushResources } from '@/features/push/i18n/push-resources';
 import { roomDirectoryResources } from '@/features/room-directory/i18n/room-directory-resources';
 import { roomsResources } from '@/features/room-directory/i18n/rooms-resources';
 import { roomSettingsResources } from '@/features/lobby/i18n/room-settings-resources';
@@ -674,6 +675,7 @@ export const resources = {
       ...roomListingResources.en,
       ...projectRoomResources.en,
       ...roomLiveViewResources.en,
+      ...pushResources.en,
       ...roomDirectoryResources.en,
       ...roomsResources.en,
       ...roomSettingsResources.en,
@@ -1261,6 +1263,7 @@ export const resources = {
       ...roomListingResources['zh-CN'],
       ...projectRoomResources['zh-CN'],
       ...roomLiveViewResources['zh-CN'],
+      ...pushResources['zh-CN'],
       ...roomDirectoryResources['zh-CN'],
       ...roomsResources['zh-CN'],
       ...roomSettingsResources['zh-CN'],

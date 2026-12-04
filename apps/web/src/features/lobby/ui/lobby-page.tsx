@@ -815,6 +815,7 @@ function ReadyLobby({
         <RoomSettingsDialog
           catalogId={catalogId}
           initialSection={roomSettings.section}
+          matrixRoomId={room.roomId}
           onClose={() => {
             setRoomSettings(null);
           }}

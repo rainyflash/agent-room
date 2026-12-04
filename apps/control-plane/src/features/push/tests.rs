@@ -14,14 +14,15 @@ use agent_room_application::{
     push::{
         ForgetPushDevice, GatewayNotification, PushFailure, PushFailureKind, PushHintAccepted,
         PushHintRecipient, PushHintRequest, PushHintSender, PushResult, PushRound,
-        PushTextsRequest, PushUseCases, RegisterPushDevice,
+        PushTextsRequest, PushUseCases, RegisterPushDevice, RoomPushLevelRequest,
+        RoomPushLevelView,
     },
 };
 use agent_room_domain::{
     devices::Device,
     identity::Principal,
     ids::{DeviceId, PrincipalId, PushDeviceId, PushHintId},
-    push::PushPreviewKey,
+    push::{PushPreviewKey, PushRoomLevel},
     time::UtcMillis,
 };
 use agent_room_identity_adapter::SecureSecretFactory;
@@ -56,6 +57,8 @@ struct FakePush {
     hints: Mutex<Vec<PushHintRequest>>,
     texts: Mutex<Vec<PushTextsRequest>>,
     notified: Mutex<Vec<GatewayNotification>>,
+    /// 读、设档的房间号，设的那一档（读是 `None`）。
+    levels: Mutex<Vec<(String, Option<PushRoomLevel>)>>,
     failure: Mutex<Option<PushFailureKind>>,
     recipients: Mutex<bool>,
 }
@@ -134,6 +137,38 @@ impl PushUseCases for FakePush {
         _text: Option<String>,
     ) -> PortFuture<'_, PushResult<()>> {
         Box::pin(async { unreachable!("接口不替网络 Agent 报") })
+    }
+
+    fn room_level(
+        &self,
+        request: RoomPushLevelRequest,
+    ) -> PortFuture<'_, PushResult<RoomPushLevelView>> {
+        assert_eq!(request.actor.matrix_user_id, USER);
+        self.levels
+            .lock()
+            .unwrap()
+            .push((request.matrix_room_id, None));
+        let answer = self.answer(RoomPushLevelView {
+            level: PushRoomLevel::All,
+            default_level: PushRoomLevel::Mentions,
+        });
+        Box::pin(async move { answer })
+    }
+
+    fn set_room_level(
+        &self,
+        request: RoomPushLevelRequest,
+        level: PushRoomLevel,
+    ) -> PortFuture<'_, PushResult<RoomPushLevelView>> {
+        self.levels
+            .lock()
+            .unwrap()
+            .push((request.matrix_room_id, Some(level)));
+        let answer = self.answer(RoomPushLevelView {
+            level,
+            default_level: PushRoomLevel::All,
+        });
+        Box::pin(async move { answer })
     }
 
     fn gateway_notify(&self, notification: GatewayNotification) -> PortFuture<'_, Vec<String>> {
@@ -521,6 +556,7 @@ async fn synapse_交来的通知取出正文和_pushkey_回认不出的() {
     {
         let notified = push.notified.lock().unwrap();
         assert_eq!(notified[0].text.as_deref(), Some("看一下"));
+        assert_eq!(notified[0].mentions, Some(vec![USER.to_owned()]));
         assert_eq!(notified[0].pushkeys, vec!["known", "unknown-1"]);
         assert_eq!(notified[0].sender_display_name.as_deref(), Some("Bob"));
 
@@ -551,6 +587,109 @@ async fn synapse_交来的通知取出正文和_pushkey_回认不出的() {
     assert!(notified[1].user_is_target);
     assert_eq!(notified[1].membership.as_deref(), Some("invite"));
     assert!(notified[1].text.is_none());
+    assert!(notified[1].mentions.is_none(), "内容里没有对话");
+}
+
+#[tokio::test]
+async fn 不加密的消息没写点了谁_当没点人() {
+    let push = Arc::new(FakePush::default());
+    let body = json!({
+        "notification": {
+            "event_id": "$chat",
+            "room_id": "!room:matrix.agent-room.test",
+            "type": "io.github.rainyflash.agentroom.message.preview.v2",
+            "content": { "preview": { "conversation": { "text": "大家好" } } },
+            "devices": [{ "pushkey": "known" }]
+        }
+    });
+    let request = Request::builder()
+        .method(Method::POST)
+        .uri("/_matrix/push/v1/notify")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let response = test_router(push.clone(), Arc::default())
+        .oneshot(request)
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(push.notified.lock().unwrap()[0].mentions, Some(Vec::new()));
+}
+
+#[tokio::test]
+async fn 房间的档_按百分号编码的房间号读和设() {
+    let push = Arc::new(FakePush::default());
+    let path = "/push/rooms/%21room%3Amatrix.agent-room.test";
+    let read = test_router(push.clone(), Arc::default())
+        .oneshot(web(Method::GET, path, None, true))
+        .await
+        .unwrap();
+    assert_eq!(read.status(), StatusCode::OK);
+    assert_eq!(read.headers()[header::CACHE_CONTROL], "no-store");
+    assert_eq!(
+        response_json(read).await,
+        json!({ "level": "all", "defaultLevel": "mentions" })
+    );
+    let set = test_router(push.clone(), Arc::default())
+        .oneshot(web(
+            Method::PUT,
+            path,
+            Some(json!({ "level": "off" })),
+            true,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(set.status(), StatusCode::OK);
+    assert_eq!(
+        response_json(set).await,
+        json!({ "level": "off", "defaultLevel": "all" })
+    );
+    assert_eq!(
+        *push.levels.lock().unwrap(),
+        vec![
+            ("!room:matrix.agent-room.test".to_owned(), None),
+            (
+                "!room:matrix.agent-room.test".to_owned(),
+                Some(PushRoomLevel::Off)
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn 房间的档_认不出的档_来源不对_房间不对各回各的() {
+    let push = Arc::new(FakePush::default());
+    let path = "/push/rooms/%21room%3Amatrix.agent-room.test";
+    for body in [
+        json!({ "level": "loud" }),
+        json!({ "level": "all", "extra": true }),
+        json!({}),
+    ] {
+        let response = test_router(push.clone(), Arc::default())
+            .oneshot(web(Method::PUT, path, Some(body.clone()), true))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body}");
+    }
+    let wrong_origin = test_router(push.clone(), Arc::default())
+        .oneshot(web(Method::GET, path, None, false))
+        .await
+        .unwrap();
+    assert_eq!(wrong_origin.status(), StatusCode::FORBIDDEN);
+    assert!(push.levels.lock().unwrap().is_empty());
+
+    push.fail(PushFailureKind::RoomUnknown);
+    let unknown = test_router(push.clone(), Arc::default())
+        .oneshot(web(
+            Method::PUT,
+            path,
+            Some(json!({ "level": "all" })),
+            true,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    assert_eq!(response_json(unknown).await["code"], "push.room_unknown");
 }
 
 struct FakeAuthentication;
