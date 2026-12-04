@@ -709,6 +709,14 @@ pub trait NetworkAgentInboxStore: Send + Sync {
         limit: u16,
     ) -> PortFuture<'a, RepositoryResult<Vec<MatrixRoomId>>>;
 
+    /// 上次交给它的分工（整段 JSON），按房间；没交过的、没有分工的房间不列。等消息判断叫不叫醒时用
+    /// （`specs/agent-roles/design.md` 的 A3）。给了 `room` 只看它。
+    fn crew_given<'a>(
+        &'a self,
+        id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+    ) -> PortFuture<'a, RepositoryResult<Vec<(MatrixRoomId, String)>>>;
+
     /// 交了这一份分工（整段 JSON；没有分工的房间是空串），`as_of` 是开始算之前的那一刻。和上次交的不一样
     /// 回 `true`；它不在这个房间里时什么都不记，回 `false`。
     fn give_crew<'a>(

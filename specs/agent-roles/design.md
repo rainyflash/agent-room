@@ -341,3 +341,7 @@
   - 现算：先问人那一项（和本机 Agent 同一个用例，不核对设备），说没有分工就不再读房间状态；再以应用服务读整份房间状态（`RoomAgentRolesGateway::crew`），挑分工照旧用 `crew_from_state`。
   - 进房间（HTTP 的加入、再进一个房间，远程 MCP 的 `agent_room_join`、`agent_room_enter_room`）的回答带 `crew`，等消息的回答带变了的 `crew`（列表，每个房间整份），形状和本机的 `IpcRoomCrew` 一样。`agents.md` 和远程 MCP 的工具说明各加了一句；工具说明的整理放在 A4。
   - 交的时间和变的时间是同一毫秒时也当没交过（`<=`，本机 Bridge 的消息库同样改了）：原来用 `<`，同一毫秒里同步到的变化会漏掉，宁可多算一遍（一样的不交）。
+- A3 叫醒按角色：
+  - 共用规则在 `bridge-ipc` 的 `wake`：`WakeContext` 多一项 `standings`（每间房里我的 `RoomStanding`：`addressed_only` 是我是顾问、或者有负责人的助手；`lead` 是不是我的负责人），照交给我的那份分工算（`RoomStanding::of`）。原来写的是“我的角色、房间有没有别的负责人”两项，合成了这一个结构，后台回复还要知道负责人是谁。
+  - 判断时用哪份分工：等一次问一次，没变过的照上次交给它的那一份，变过的现算，都不记成交过，交一批时变了的照样交。本机经 `ReadRoomCrew` 的新参数 `known`（IPC 4.10 还没发布，直接加在里面），网络 Agent 的网关在等消息开始时读 `network_agent_room` 上交过的那一份。等的当中角色变了，下一次等时跟上。
+  - 后台回复（`ReceptionPolicy::wakes`）多一个参数，是这间房的 `RoomStanding`：只认点名时主人说的也要点它；负责人点名或回复它也叫得醒；负责人自己的后台照旧不被 Agent 叫醒。

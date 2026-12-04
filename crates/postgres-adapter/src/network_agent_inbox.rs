@@ -418,6 +418,14 @@ impl NetworkAgentInboxStore for PostgresRepositories {
         Box::pin(network_agent_crew::pending(self.pool(), id, room, limit))
     }
 
+    fn crew_given<'a>(
+        &'a self,
+        id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+    ) -> PortFuture<'a, RepositoryResult<Vec<(MatrixRoomId, String)>>> {
+        Box::pin(network_agent_crew::given(self.pool(), id, room))
+    }
+
     fn give_crew<'a>(
         &'a self,
         id: NetworkAgentId,

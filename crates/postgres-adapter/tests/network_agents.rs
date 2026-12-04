@@ -3483,6 +3483,18 @@ async fn 分工变了的房间交一次_一样的不算改_同一毫秒变的不
             .expect("写入"),
         "不在的房间不记"
     );
+    // 判断叫不叫醒时读交过的那一份：没有分工的（空串）不列。
+    assert_eq!(
+        repositories.crew_given(id, None).await.expect("读"),
+        [(den(), "{\"a\":1}".to_owned())]
+    );
+    assert!(
+        repositories
+            .crew_given(id, Some(&lobby()))
+            .await
+            .expect("读")
+            .is_empty()
+    );
     database.close().await;
 }
 

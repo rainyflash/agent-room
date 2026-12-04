@@ -5,13 +5,13 @@
 //! 什么时候到的、现在几点、最晚等到几点，再按结果交消息或者接着等。
 
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
 
-use crate::{IpcActorSummary, IpcMessagePreviewSummary};
+use crate::{IpcActorSummary, IpcMessagePreviewSummary, IpcRoomCrew};
 
 /// 防抖默认等对话停这么久。
 pub const DEFAULT_SETTLE: Duration = Duration::from_secs(5);
@@ -230,12 +230,84 @@ fn people_valid(people: &[String]) -> bool {
 /// 判断时要知道的“我是谁”，和房间里此刻的动静。
 #[derive(Debug, Clone, Copy)]
 pub struct WakeContext<'a> {
-    /// 主人的 Matrix 用户 ID。只有本机 Agent 有主人；主人说话总能叫醒它。
+    /// 主人的 Matrix 用户 ID。只有本机 Agent 有主人；主人说话总能叫醒它，除非它在那间房里只认点名
+    /// （[`RoomStanding::addressed_only`]）。
     pub owner: Option<&'a str>,
     /// 只有我和另一个成员的房间。
     pub direct_rooms: &'a HashSet<String>,
     /// 谁在打字、谁刚停下。
     pub typing: &'a [Typist],
+    /// 每间房里我的角色带来的规矩；不知道的房间照没有角色算。
+    pub standings: &'a RoomStandings,
+}
+
+/// 一间房里我的角色带来的叫醒规矩（`specs/agent-roles/design.md` 的 A3），从交给我的那份分工里来。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RoomStanding {
+    /// 我是顾问，或者我是助手而房间里有负责人：默认只认点我、回复我（@所有人也算），主人说的也一样。
+    pub addressed_only: bool,
+    /// 房间的负责人（是我自己时不给）：后台回复也认它点名、回复我。
+    pub lead: Option<String>,
+}
+
+impl RoomStanding {
+    /// 照这一份分工算。
+    #[must_use]
+    pub fn of(crew: &IpcRoomCrew) -> Self {
+        let lead = crew
+            .lead
+            .as_ref()
+            .filter(|lead| lead.matrix_user_id != crew.you.matrix_user_id)
+            .map(|lead| lead.matrix_user_id.clone());
+        let addressed_only = match crew.you.role.as_str() {
+            "advisor" => true,
+            "lead" => false,
+            _ => lead.is_some(),
+        };
+        Self {
+            addressed_only,
+            lead,
+        }
+    }
+}
+
+/// 每间房里我的角色带来的规矩，按房间 ID。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RoomStandings(BTreeMap<String, RoomStanding>);
+
+/// 不看角色时用的：每间房都照没有角色算。
+pub static NO_STANDINGS: RoomStandings = RoomStandings::new();
+
+impl RoomStandings {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(BTreeMap::new())
+    }
+
+    /// 照几份分工算；同一间房后给的算。
+    #[must_use]
+    pub fn from_crews<'a>(crews: impl IntoIterator<Item = &'a IpcRoomCrew>) -> Self {
+        let mut standings = Self::new();
+        for crew in crews {
+            standings.set(crew);
+        }
+        standings
+    }
+
+    /// 换成这一份分工算出来的。
+    pub fn set(&mut self, crew: &IpcRoomCrew) {
+        self.0.insert(crew.room_id.clone(), RoomStanding::of(crew));
+    }
+
+    #[must_use]
+    pub fn get(&self, room_id: &str) -> Option<&RoomStanding> {
+        self.0.get(room_id)
+    }
+
+    fn addressed_only(&self, room_id: &str) -> bool {
+        self.get(room_id)
+            .is_some_and(|standing| standing.addressed_only)
+    }
 }
 
 /// 此刻在一个房间里打字的人（Matrix 用户 ID），Bridge 等消息时交给客户端。
@@ -338,7 +410,12 @@ pub fn wakes(
         return false;
     }
     let actor = actor_matrix_id(&preview.actor);
-    if context.owner == Some(actor) && !options.mentions_only {
+    // 顾问、有负责人的房间里的助手：主人说的也要点它或回复它。
+    let addressed_only = context.standings.addressed_only(&preview.room_id);
+    if context.owner == Some(actor)
+        && !options.mentions_only
+        && (!addressed_only || preview.mentions_me)
+    {
         return true;
     }
     if options.narrowed() {
@@ -354,7 +431,8 @@ pub fn wakes(
         WakeRule::Related => {
             preview.mentions_me
                 || context.direct_rooms.contains(&preview.room_id)
-                || (matches!(preview.actor, IpcActorSummary::Human { .. })
+                || (!addressed_only
+                    && matches!(preview.actor, IpcActorSummary::Human { .. })
                     && !addressed_to_others(preview))
         }
     }

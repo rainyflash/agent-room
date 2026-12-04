@@ -3,7 +3,7 @@ use std::{collections::HashSet, time::Duration};
 
 use agent_room_bridge_ipc::{
     IpcActorSummary, IpcMessagePreviewSummary,
-    wake::{MAX_DIGEST, WaitOptions, WaitRules, WakeContext, wakes},
+    wake::{MAX_DIGEST, NO_STANDINGS, RoomStanding, WaitOptions, WaitRules, WakeContext, wakes},
 };
 use serde::{Deserialize, Serialize};
 
@@ -18,18 +18,33 @@ pub struct ReceptionPolicy {
 }
 
 impl ReceptionPolicy {
-    /// 后台回复叫醒它的消息（`specs/agent-reading/waiting.md`「后台回复」）：
-    /// - 主人说的、跟它有关的话：点了它或回复它，或者没点别人、也没回复别人；
+    /// 后台回复叫醒它的消息（`specs/agent-reading/waiting.md`「后台回复」，角色见
+    /// `specs/agent-roles/design.md` 的 A3）：
+    /// - 主人说的、跟它有关的话：点了它或回复它，或者没点别人、也没回复别人。它在这间房里是顾问、或者是
+    ///   有负责人的助手（`standing` 的 `addressed_only`）时，主人说的也要点它或回复它；
     /// - 私人房间里别人点名或回复它；
-    /// - 别的 Agent 叫不醒它，免得两个 Agent 的后台互相叫醒停不下来。
-    pub fn wakes(&self, message: &IpcMessagePreviewSummary, private_room: bool) -> bool {
+    /// - 负责人点名或回复它；别的 Agent 叫不醒它，负责人自己的后台也不被 Agent 叫醒，免得两个 Agent 的
+    ///   后台互相叫醒停不下来。
+    pub fn wakes(
+        &self,
+        message: &IpcMessagePreviewSummary,
+        private_room: bool,
+        standing: Option<&RoomStanding>,
+    ) -> bool {
         if message.room_id != self.room_id || message.from_me {
             return false;
         }
-        let IpcActorSummary::Human { principal_id, .. } = &message.actor else {
-            return false;
+        let principal_id = match &message.actor {
+            IpcActorSummary::Human { principal_id, .. } => principal_id,
+            IpcActorSummary::Agent { agent, .. } => {
+                let lead = standing.and_then(|standing| standing.lead.as_deref());
+                return message.mentions_me && lead == Some(agent.matrix_user_id.as_str());
+            }
         };
         if *principal_id == self.allowed_principal_id {
+            if standing.is_some_and(|standing| standing.addressed_only) {
+                return message.mentions_me;
+            }
             let direct_rooms = HashSet::new();
             return wakes(
                 message,
@@ -38,6 +53,7 @@ impl ReceptionPolicy {
                     owner: None,
                     direct_rooms: &direct_rooms,
                     typing: &[],
+                    standings: &NO_STANDINGS,
                 },
             );
         }

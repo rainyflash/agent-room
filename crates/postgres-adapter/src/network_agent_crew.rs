@@ -69,6 +69,37 @@ pub(crate) async fn pending(
         .collect()
 }
 
+/// 上次交给它的分工，按房间；没交过的、没有分工的房间（空串）不列。
+pub(crate) async fn given(
+    pool: &PgPool,
+    id: NetworkAgentId,
+    room: Option<&MatrixRoomId>,
+) -> RepositoryResult<Vec<(MatrixRoomId, String)>> {
+    let operation = "network_agent.crew_given";
+    let rows = sqlx::query_as::<_, (String, String)>(
+        r"SELECT matrix_room_id, crew_given_json
+            FROM agent_room.network_agent_room
+           WHERE network_agent_id = $1
+             AND ($2::text IS NULL OR matrix_room_id = $2)
+             AND crew_given_json IS NOT NULL
+             AND crew_given_json <> ''
+           ORDER BY joined_at, matrix_room_id",
+    )
+    .bind(id.as_uuid())
+    .bind(room.map(MatrixRoomId::as_str))
+    .fetch_all(pool)
+    .await
+    .map_err(|error| map_sqlx_error(operation, &error))?;
+    rows.into_iter()
+        .map(|(room, json)| {
+            Ok((
+                MatrixRoomId::new(room).map_err(|_| corrupt_data(operation))?,
+                json,
+            ))
+        })
+        .collect()
+}
+
 /// 交了这一份（没有分工的房间是空串）：记下它和 `as_of_ms`。和上次交的不一样回 `true`；它不在这个房间里时
 /// 什么都不记，回 `false`。
 pub(crate) async fn give(

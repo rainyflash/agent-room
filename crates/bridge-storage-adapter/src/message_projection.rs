@@ -517,6 +517,22 @@ impl MessageTimelineQueryRepository for SqliteMessageTimelineRepository {
         Box::pin(async move { self.crew_pending_internal(room_id).await })
     }
 
+    fn crew_given<'a>(
+        &'a self,
+        room_id: &'a MatrixRoomId,
+    ) -> PortFuture<'a, Result<Option<String>, MessageTimelineQueryFailure>> {
+        Box::pin(async move {
+            let given = sqlx::query_scalar::<_, Option<String>>(
+                "SELECT crew_given_json FROM message_room_state WHERE room_id = ?",
+            )
+            .bind(room_id.as_str())
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| map_query_sqlx_error(&error))?;
+            Ok(given.flatten())
+        })
+    }
+
     fn record_crew_given<'a>(
         &'a self,
         room_id: &'a MatrixRoomId,
