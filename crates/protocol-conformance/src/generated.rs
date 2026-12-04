@@ -442,6 +442,49 @@ pub enum Provenance {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RoomAgentFocusEntry {
+    pub text: String,
+    pub updated_at_unix_ms: u64,
+    pub updated_by: String,
+    #[serde(default, flatten, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extensions: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomAgentFocusState {
+    pub agent_id: String,
+    pub event_type: String,
+    pub matrix_user_id: String,
+    pub member_event_id: String,
+    pub recent: Vec<RoomAgentFocusEntry>,
+    pub schema_version: String,
+    pub text: String,
+    pub updated_at_unix_ms: u64,
+    pub updated_by: String,
+    #[serde(default, flatten, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extensions: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomAgentRoleState {
+    pub agent_id: String,
+    pub event_type: String,
+    pub matrix_user_id: String,
+    pub member_event_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub role: String,
+    pub schema_version: String,
+    pub updated_at_unix_ms: u64,
+    pub updated_by: String,
+    #[serde(default, flatten, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extensions: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RoomKeyExport {
     pub session_id: String,
     pub session_key: String,

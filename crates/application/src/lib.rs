@@ -28,6 +28,7 @@ pub mod public_room_activity;
 pub mod public_room_directory;
 pub mod push;
 pub mod reception;
+pub mod room_agent_roles;
 pub mod room_excerpts;
 pub mod room_live;
 pub mod room_people;

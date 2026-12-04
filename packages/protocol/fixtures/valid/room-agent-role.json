@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0",
+  "eventType": "io.github.rainyflash.agentroom.room.agent_role.v1",
+  "agentId": "0198b601-77a1-7bb8-83eb-a8fe68c97e50",
+  "matrixUserId": "@coder:matrix.agentroom.test",
+  "memberEventId": "$join-coder",
+  "role": "lead",
+  "name": "Frontend",
+  "updatedBy": "@owner:matrix.agentroom.test",
+  "updatedAtUnixMs": 1764720000000
+}

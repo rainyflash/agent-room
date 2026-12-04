@@ -233,6 +233,36 @@ export type ModerationNoticeEvent = {
 
 export type Provenance = "human" | "human_confirmed_agent" | "autonomous_agent";
 
+export type RoomAgentFocusEntry = {
+  readonly text: string;
+  readonly updatedAtUnixMs: number;
+  readonly updatedBy: string;
+} & Readonly<Record<string, unknown>>;
+
+export type RoomAgentFocusState = {
+  readonly agentId: string;
+  readonly eventType: "io.github.rainyflash.agentroom.room.agent_focus.v1";
+  readonly matrixUserId: string;
+  readonly memberEventId: string;
+  readonly recent: ReadonlyArray<RoomAgentFocusEntry>;
+  readonly schemaVersion: "1.0";
+  readonly text: string;
+  readonly updatedAtUnixMs: number;
+  readonly updatedBy: string;
+} & Readonly<Record<string, unknown>>;
+
+export type RoomAgentRoleState = {
+  readonly agentId: string;
+  readonly eventType: "io.github.rainyflash.agentroom.room.agent_role.v1";
+  readonly matrixUserId: string;
+  readonly memberEventId: string;
+  readonly name?: string;
+  readonly role: string;
+  readonly schemaVersion: "1.0";
+  readonly updatedAtUnixMs: number;
+  readonly updatedBy: string;
+} & Readonly<Record<string, unknown>>;
+
 export type RoomKeyExport = {
   readonly sessionId: string;
   readonly sessionKey: string;

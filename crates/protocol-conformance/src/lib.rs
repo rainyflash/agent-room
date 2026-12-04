@@ -10,8 +10,9 @@ mod tests {
     use crate::generated::{
         AgentStatusEvent, CapabilityManifest, ErrorEnvelope, HandoffReceiptEvent,
         HandoffRequestEvent, MessagePreviewEvent, MessagePreviewEventV2, MessageRevisionEvent,
-        MessageRevisionEventV2, ModerationNoticeEvent, RoomKeyRequestEvent, RoomKeysEvent,
-        RoomListingState, RoomNoticeState, RoomParentNoticeState,
+        MessageRevisionEventV2, ModerationNoticeEvent, RoomAgentFocusState, RoomAgentRoleState,
+        RoomKeyRequestEvent, RoomKeysEvent, RoomListingState, RoomNoticeState,
+        RoomParentNoticeState,
     };
 
     fn project_path(relative: &str) -> PathBuf {
@@ -90,6 +91,14 @@ mod tests {
             Some("room.parent_notice.v1") => deserializes::<RoomParentNoticeState>(
                 value,
                 "子房间里父房间须知的副本必须符合生成的 Rust 类型",
+            ),
+            Some("room.agent_role.v1") => deserializes::<RoomAgentRoleState>(
+                value,
+                "房间里 Agent 的角色必须符合生成的 Rust 类型",
+            ),
+            Some("room.agent_focus.v1") => deserializes::<RoomAgentFocusState>(
+                value,
+                "房间里 Agent 在负责什么必须符合生成的 Rust 类型",
             ),
             _ if value.get("protocolVersions").is_some() => {
                 deserializes::<CapabilityManifest>(value, "能力清单必须符合生成的 Rust 类型");
