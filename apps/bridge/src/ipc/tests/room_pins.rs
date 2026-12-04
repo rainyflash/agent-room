@@ -33,6 +33,7 @@ async fn record(store: &SqliteMessageTimelineRepository, pinned: &[u8], at_ms: i
                     updated_by: "@owner:matrix.test".to_owned(),
                     updated_at_ms: at_ms,
                 }),
+                crew_touched: false,
             }],
             UtcMillis::new(9_000).expect("时间有效"),
         )

@@ -1476,6 +1476,7 @@ const fn response_name(response: &IpcResponse) -> &'static str {
         IpcResponse::InboxAcknowledged { .. } => "inbox_acknowledged",
         IpcResponse::RoomNotices { .. } => "room_notices",
         IpcResponse::RoomPins { .. } => "room_pins",
+        IpcResponse::RoomCrew { .. } => "room_crew",
         IpcResponse::Presence { .. } => "presence",
         IpcResponse::OpenedContent { .. } => "opened_content",
         IpcResponse::PublishedStatus { .. } => "published_status",

@@ -5,17 +5,17 @@
 //! 每条都绑着 Agent 那一次进房间的成员事件：读的时候和它此刻的成员事件对不上的不算，所以 Agent 离开再
 //! 进来就回到助手、原名。
 
-use std::{
-    collections::HashMap,
-    hash::{DefaultHasher, Hash, Hasher},
-};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use agent_room_application::{
     ports::{
         MatrixOperation, MatrixResult, MatrixRoomId, MatrixUserId, PortFuture, RoomAgentCrew,
         RoomAgentFocusChange, RoomAgentRolesGateway,
     },
-    room_agent_roles::content::{focus_content, focus_from, role_content, role_from, state_key},
+    room_agent_roles::{
+        content::{focus_content, focus_from, role_content, state_key},
+        crew::{RoomStateEvent, crew_from_state},
+    },
 };
 use agent_room_domain::room_agent_roles::{
     ROOM_AGENT_FOCUS_EVENT_TYPE, ROOM_AGENT_ROLE_EVENT_TYPE, RoomAgentFocusState,
@@ -129,8 +129,21 @@ struct StateEvent {
     event_type: String,
     state_key: Option<String>,
     event_id: Option<String>,
+    sender: Option<String>,
     #[serde(default)]
     content: Value,
+}
+
+impl StateEvent {
+    fn into_record(self) -> RoomStateEvent {
+        RoomStateEvent {
+            event_type: self.event_type,
+            state_key: self.state_key,
+            event_id: self.event_id,
+            sender: self.sender,
+            content: self.content,
+        }
+    }
 }
 
 /// 以应用服务读这个用户此刻的成员事件（`format=event` 才带事件 ID）。没有、或者不是已加入的，为空。
@@ -217,41 +230,12 @@ async fn read_crew(
     }
     let body = read_body_within(response, operation, MAX_ROOM_STATE_BYTES).await?;
     let events: Vec<StateEvent> = decode_json(&body, operation)?;
-    Ok(crew_from(&events))
-}
-
-/// 从整份房间状态里挑：`state_key` 和内容里的 Agent ID 一样、绑着的那一次进房间就是内容里那个用户此刻的
-/// 成员事件的，才算数。
-fn crew_from(events: &[StateEvent]) -> RoomAgentCrew {
-    let joined: HashMap<&str, String> = events
-        .iter()
-        .filter(|event| event.event_type == MEMBER_EVENT_TYPE)
-        .filter_map(|event| Some((event.state_key.as_deref()?, joined_event_id(event)?)))
-        .collect();
-    let current = |user: &str| joined.get(user).map(String::as_str);
-    let mut crew = RoomAgentCrew::default();
-    for event in events {
-        let Some(key) = event.state_key.as_deref() else {
-            continue;
-        };
-        if event.event_type == ROOM_AGENT_ROLE_EVENT_TYPE {
-            if let Some(state) = role_from(&event.content).filter(|state| {
-                key == state_key(state.agent_id) && state.holds(current(&state.matrix_user_id))
-            }) {
-                crew.roles.push((state.matrix_user_id.clone(), state));
-            }
-        } else if event.event_type == ROOM_AGENT_FOCUS_EVENT_TYPE
-            && let Some(state) = focus_from(&event.content).filter(|state| {
-                key == state_key(state.agent_id) && state.holds(current(&state.matrix_user_id))
-            })
-        {
-            crew.focuses.push((state.matrix_user_id.clone(), state));
-        }
-    }
-    crew.roles.sort_by(|(left, _), (right, _)| left.cmp(right));
-    crew.focuses
-        .sort_by(|(left, _), (right, _)| left.cmp(right));
-    crew
+    Ok(crew_from_state(
+        &events
+            .into_iter()
+            .map(StateEvent::into_record)
+            .collect::<Vec<_>>(),
+    ))
 }
 
 /// 以应用服务读一条 `state_key` 是这个 Agent ID 的房间状态；还没有时为空。

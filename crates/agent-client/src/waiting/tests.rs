@@ -4,8 +4,8 @@ use agent_room_bridge_ipc::{
     IpcActorSummary, IpcAgentSummary, IpcBridgeState, IpcContentReference, IpcConversationMessage,
     IpcListPreviewsRequest, IpcMessagePreviewSummary, IpcMessageProvenance, IpcMessageSensitivity,
     IpcMethod, IpcModerateRoomRequest, IpcModerationAction, IpcModerationGrant, IpcOwnerSummary,
-    IpcReadRoomNoticesRequest, IpcReadRoomPinsRequest, IpcResponse, IpcRoomNotice, IpcRoomPins,
-    IpcSelfSummary, IpcTimelineGap,
+    IpcReadRoomCrewRequest, IpcReadRoomNoticesRequest, IpcReadRoomPinsRequest, IpcResponse,
+    IpcRoomCrew, IpcRoomNotice, IpcRoomPins, IpcSelfSummary, IpcTimelineGap,
     wake::{IpcTyping, WaitOptions, WaitRules, WakeReason},
 };
 use tokio::time::Instant;
@@ -103,6 +103,8 @@ struct Room {
     notices: Mutex<Vec<IpcRoomNotice>>,
     /// 改了还没交的置顶，和公告一样。
     pins: Mutex<Vec<IpcRoomPins>>,
+    /// 变了还没交的分工，和公告一样。
+    crew: Mutex<Vec<IpcRoomCrew>>,
     /// 主人交给它管的房间（Matrix 房间 ID）。
     granted: Vec<String>,
     calls: Mutex<Vec<(String, bool)>>,
@@ -124,6 +126,7 @@ impl Room {
             gaps: Vec::new(),
             notices: Mutex::new(Vec::new()),
             pins: Mutex::new(Vec::new()),
+            crew: Mutex::new(Vec::new()),
             granted: Vec::new(),
             calls: Mutex::new(Vec::new()),
         }
@@ -172,6 +175,18 @@ impl Room {
             .push(("read_room_pins".to_owned(), request.every_room));
         IpcResponse::RoomPins {
             rooms: std::mem::take(&mut *self.pins.lock().unwrap()),
+        }
+    }
+
+    /// 交一批时要变了的分工，和公告一样同一份只交一次。
+    fn changed_crew(&self, request: &IpcReadRoomCrewRequest) -> IpcResponse {
+        assert!(request.changed_only, "交一批时只要变了的");
+        self.calls
+            .lock()
+            .unwrap()
+            .push(("read_room_crew".to_owned(), request.every_room));
+        IpcResponse::RoomCrew {
+            rooms: std::mem::take(&mut *self.crew.lock().unwrap()),
         }
     }
 
@@ -342,6 +357,7 @@ impl BridgeToolClient for Room {
             }
             IpcMethod::ReadRoomNotices(request) => self.changed_notices(&request),
             IpcMethod::ReadRoomPins(request) => self.changed_pins(&request),
+            IpcMethod::ReadRoomCrew(request) => self.changed_crew(&request),
             IpcMethod::ModerateRoom(request) => self.moderation_grant(&request),
             IpcMethod::GetSelf => IpcResponse::SelfSummary {
                 summary: IpcSelfSummary {
@@ -516,6 +532,24 @@ async fn 开了公告_交一批时带上改了的公告和置顶_同一版只交
         updated_at_unix_ms: 1_000,
     };
     room.pins.lock().unwrap().push(unpinned.clone());
+    let crew = IpcRoomCrew {
+        room_id: "!lobby:room.test".to_owned(),
+        you: agent_room_bridge_ipc::IpcCrewMember {
+            matrix_user_id: "@scout:room.test".to_owned(),
+            name: "Scout #0001".to_owned(),
+            original_name: None,
+            role: "assistant".to_owned(),
+            focus: None,
+            owner: None,
+        },
+        lead: None,
+        agents: Vec::new(),
+        other_agents: 0,
+        people: Vec::new(),
+        other_people: 0,
+        guide: "You are an assistant in this room.".to_owned(),
+    };
+    room.crew.lock().unwrap().push(crew.clone());
     let mut noticing = waiter(WaitRules::default()).with_notices().every_room();
     let batch = noticing
         .next(&room, MessageWait::For(Duration::from_secs(30)))
@@ -530,11 +564,14 @@ async fn 开了公告_交一批时带上改了的公告和置顶_同一版只交
         serde_json::json!([]),
         "全取消了也说"
     );
+    assert_eq!(batch.crew, [crew]);
+    assert_eq!(batch.to_json()["crew"][0]["you"]["name"], "Scout #0001");
     let calls = room.calls();
     assert!(
         calls.contains(&("read_room_notices".to_owned(), true))
-            && calls.contains(&("read_room_pins".to_owned(), true)),
-        "看所有房间时公告和置顶也看所有房间"
+            && calls.contains(&("read_room_pins".to_owned(), true))
+            && calls.contains(&("read_room_crew".to_owned(), true)),
+        "看所有房间时公告、置顶和分工也看所有房间"
     );
 
     let peek = noticing
@@ -543,6 +580,7 @@ async fn 开了公告_交一批时带上改了的公告和置顶_同一版只交
         .unwrap();
     assert!(peek.notices.is_empty() && peek.to_json().get("notices").is_none());
     assert!(peek.pins.is_empty() && peek.to_json().get("pins").is_none());
+    assert!(peek.crew.is_empty() && peek.to_json().get("crew").is_none());
 
     let plain = Room::new(vec![(0, chatter("闲聊"))]);
     waiter(WaitRules::default())

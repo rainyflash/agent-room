@@ -1513,6 +1513,7 @@ async fn record_notice(
         }),
         parent_notice: None,
         pins: None,
+        crew_touched: false,
     };
     store
         .record_room_state(&[change], UtcMillis::new(9_000).expect("时间有效"))
@@ -1585,6 +1586,7 @@ async fn 记下房间名和加入时间_离开清掉_再加入重新记() {
         notice: None,
         parent_notice: None,
         pins: None,
+        crew_touched: false,
     };
     assert_eq!(
         store.room_context(&room_id).await.expect("可以读"),
@@ -1927,4 +1929,65 @@ async fn 收件箱确认按_id_找房间_撤回了的也找得到_别的房间�
     }
     assert_eq!(store.inbox_position(&elsewhere).await.expect("可读"), None);
     assert_eq!(store.inbox_position(&room_id()).await.expect("可读"), None);
+}
+
+#[tokio::test]
+async fn 分工变过才算没交_交过一样的不算变了_读的当口又变了下次照样算没交() {
+    use agent_room_bridge_core::messages::{MessageTimelineQueryRepository as _, RoomStateChange};
+    let (_directory, store, _inspector) = open_store().await;
+    let room_id = MatrixRoomId::new("!crew:matrix.test").expect("房间标识有效");
+    let at = |value: i64| UtcMillis::new(value).expect("时间有效");
+    let touched = RoomStateChange {
+        room_id: room_id.clone(),
+        name: None,
+        membership: None,
+        notice: None,
+        parent_notice: None,
+        pins: None,
+        crew_touched: true,
+    };
+    assert!(
+        !store.crew_pending(&room_id).await.unwrap(),
+        "没见过的房间没变过"
+    );
+
+    store
+        .record_room_state(std::slice::from_ref(&touched), at(1_000))
+        .await
+        .unwrap();
+    assert!(store.crew_pending(&room_id).await.unwrap());
+    assert!(
+        store
+            .record_crew_given(&room_id, "{\"a\":1}", at(1_100))
+            .await
+            .unwrap()
+    );
+    assert!(!store.crew_pending(&room_id).await.unwrap(), "交过了");
+
+    store
+        .record_room_state(std::slice::from_ref(&touched), at(2_000))
+        .await
+        .unwrap();
+    assert!(store.crew_pending(&room_id).await.unwrap());
+    assert!(
+        !store
+            .record_crew_given(&room_id, "{\"a\":1}", at(2_100))
+            .await
+            .unwrap(),
+        "和上次交的一样"
+    );
+    assert!(!store.crew_pending(&room_id).await.unwrap());
+
+    // 读房间状态之前记下的那一刻早于同步又看到变化的那一刻：下次照样算没交。
+    store
+        .record_room_state(&[touched], at(3_000))
+        .await
+        .unwrap();
+    assert!(
+        store
+            .record_crew_given(&room_id, "{\"a\":2}", at(2_900))
+            .await
+            .unwrap()
+    );
+    assert!(store.crew_pending(&room_id).await.unwrap());
 }

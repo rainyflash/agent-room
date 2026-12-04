@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-/// 一次最多报几个版本。Bridge 为了还开着的旧版 MCP 进程同时认 4.4 到 4.9 六个版本（4.8 起从 4 放到 8）；
+/// 一次最多报几个版本。Bridge 为了还开着的旧版 MCP 进程同时认 4.4 到 4.10 七个版本（4.8 起从 4 放到 8）；
 /// 只是本地的上限，不上线路：旧 Bridge 收到的新版客户端提议只报一个版本。
 const MAX_ADVERTISED_VERSIONS: usize = 8;
 const MAX_REQUESTED_SCOPES: usize = 16;
@@ -77,6 +77,12 @@ impl IpcProtocolVersion {
     /// `specs/redesign/project-rooms.md` 的 3P-4a）。Bridge 同时接受 4.4 到 4.8：升级以后宿主里还开着的
     /// 旧版 MCP 进程照样连得上，它们不会发这两个方法。
     pub const V4_9: Self = Self { major: 4, minor: 9 };
+    /// 4.10：读这间房的分工（`ReadRoomCrew`，`specs/agent-roles/design.md`“Agent 怎么知道”）。Bridge
+    /// 同时接受 4.4 到 4.9：升级以后宿主里还开着的旧版 MCP 进程照样连得上，它们不会发这个方法。
+    pub const V4_10: Self = Self {
+        major: 4,
+        minor: 10,
+    };
 
     /// 构造本地 IPC 协议版本。
     ///

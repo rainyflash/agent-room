@@ -1,5 +1,6 @@
 //! Shared Agent Room tool access. Identity, permissions and message persistence stay in Bridge.
 mod bridge;
+mod crew;
 mod desktop_launch;
 mod inbox;
 mod moderation;

@@ -28,6 +28,13 @@ pub const ROOM_PARENT_NOTICE_EVENT_TYPE: &str =
 pub const ROOM_PINS_EVENT_TYPE: &str = "m.room.pinned_events";
 /// 置顶状态里我们自己的那一段：每一句谁、什么时候置顶的，最近一次谁、什么时候改的。
 const ROOM_PINS_FIELD: &str = "io.github.rainyflash.agentroom.pins";
+/// 这几类状态变了，这间房的分工就可能变了。
+const CREW_EVENT_TYPES: [&str; 4] = [
+    agent_room_domain::room_agent_roles::ROOM_AGENT_ROLE_EVENT_TYPE,
+    agent_room_domain::room_agent_roles::ROOM_AGENT_FOCUS_EVENT_TYPE,
+    agent_room_application::room_agent_roles::crew::AGENT_CARD_EVENT_TYPE,
+    "m.room.member",
+];
 
 /// 一个房间这段同步里的变化。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +50,9 @@ pub struct RoomStateChange {
     pub parent_notice: Option<ParentRoomNotice>,
     /// 这段同步里看到的置顶（最新的那一版）；没看到就没有。
     pub pins: Option<RoomPinsState>,
+    /// 这段同步里有会改这间房分工的状态：角色、在负责什么、谁进出（成员）、名片
+    /// （`specs/agent-roles/design.md`）。分工本身交的时候再读房间状态现算。
+    pub crew_touched: bool,
 }
 
 /// 一间房此刻的置顶，某一版。
@@ -117,6 +127,7 @@ fn room_change(room: &MatrixRoomSync, own_user_id: &str) -> Option<RoomStateChan
         notice: None,
         parent_notice: None,
         pins: None,
+        crew_touched: false,
     };
     match room.kind() {
         MatrixRoomSyncKind::Joined => {}
@@ -133,6 +144,9 @@ fn room_change(room: &MatrixRoomSync, own_user_id: &str) -> Option<RoomStateChan
         }
     };
     for event in events {
+        if event.state_key().is_some() && CREW_EVENT_TYPES.contains(&event.event_type().as_str()) {
+            change.crew_touched = true;
+        }
         match event.event_type().as_str() {
             "m.room.name" if event.state_key() == Some("") => {
                 change.name = Some(room_name(event.content()));
@@ -164,8 +178,9 @@ fn room_change(room: &MatrixRoomSync, own_user_id: &str) -> Option<RoomStateChan
         || change.membership.is_some()
         || change.notice.is_some()
         || change.parent_notice.is_some()
-        || change.pins.is_some())
-    .then_some(change)
+        || change.pins.is_some()
+        || change.crew_touched)
+        .then_some(change)
 }
 
 /// 读一条公告状态事件的内容；读不出来的不算一版。调用方只认状态事件（`state_key` 为空）：私人房间
@@ -332,6 +347,15 @@ mod tests {
             notice: None,
             parent_notice: None,
             pins: None,
+            crew_touched: false,
+        }
+    }
+
+    /// 成员事件也会改这间房的分工。
+    fn touched(change: RoomStateChange) -> RoomStateChange {
+        RoomStateChange {
+            crew_touched: true,
+            ..change
         }
     }
 
@@ -577,7 +601,10 @@ mod tests {
         );
         assert_eq!(
             room_state_changes(&joined, ME),
-            [change(None, Some(OwnMembership::Joined { at_ms: 1_000 }))]
+            [touched(change(
+                None,
+                Some(OwnMembership::Joined { at_ms: 1_000 })
+            ))]
         );
         let first = batch(
             MatrixRoomSyncKind::Joined,
@@ -585,15 +612,22 @@ mod tests {
         );
         assert_eq!(
             room_state_changes(&first, ME),
-            [change(None, Some(OwnMembership::Joined { at_ms: 2_000 }))],
+            [touched(change(
+                None,
+                Some(OwnMembership::Joined { at_ms: 2_000 })
+            ))],
             "没有上一个状态的是第一次加入"
         );
         let renamed = batch(
             MatrixRoomSyncKind::Joined,
             vec![member("join", Some("join"), 3_000)],
         );
-        assert!(room_state_changes(&renamed, ME).is_empty());
-        // 别人的成员事件不看。
+        assert_eq!(
+            room_state_changes(&renamed, ME),
+            [touched(change(None, None))],
+            "改昵称不算加入，只当分工可能变了"
+        );
+        // 别人的成员事件不算自己的加入，分工可能变了。
         let other = batch(
             MatrixRoomSyncKind::Joined,
             vec![state(
@@ -603,7 +637,29 @@ mod tests {
                 4_000,
             )],
         );
-        assert!(room_state_changes(&other, ME).is_empty());
+        assert_eq!(
+            room_state_changes(&other, ME),
+            [touched(change(None, None))]
+        );
+    }
+
+    #[test]
+    fn 角色_在负责什么_名片变了记下分工可能变了_不是状态的不算() {
+        for event_type in [
+            agent_room_domain::room_agent_roles::ROOM_AGENT_ROLE_EVENT_TYPE,
+            agent_room_domain::room_agent_roles::ROOM_AGENT_FOCUS_EVENT_TYPE,
+            agent_room_application::room_agent_roles::crew::AGENT_CARD_EVENT_TYPE,
+        ] {
+            let batch = batch(
+                MatrixRoomSyncKind::Joined,
+                vec![state(event_type, "@coder:matrix.test", json!({}), 9_000)],
+            );
+            assert_eq!(
+                room_state_changes(&batch, ME),
+                [touched(change(None, None))],
+                "{event_type}"
+            );
+        }
     }
 
     #[test]
@@ -615,7 +671,7 @@ mod tests {
             let batch = batch(MatrixRoomSyncKind::Joined, vec![left]);
             assert_eq!(
                 room_state_changes(&batch, ME),
-                [change(None, Some(OwnMembership::Left))]
+                [touched(change(None, Some(OwnMembership::Left)))]
             );
         }
         let gone = batch(MatrixRoomSyncKind::Left, Vec::new());

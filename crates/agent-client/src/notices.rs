@@ -8,10 +8,10 @@
 //! 进房间时置顶也一起拿（[`crate::pins`]）：须知说怎么做，置顶指着房间里要紧的那几句。
 
 use agent_room_bridge_ipc::{
-    IpcMethod, IpcReadRoomNoticesRequest, IpcResponse, IpcRoomNotice, IpcRoomPins,
+    IpcMethod, IpcReadRoomNoticesRequest, IpcResponse, IpcRoomCrew, IpcRoomNotice, IpcRoomPins,
 };
 
-use crate::{BridgeToolClient, pins};
+use crate::{BridgeToolClient, crew, pins};
 
 /// 进房间时拿到的须知：这间房自己的（`notice`），子房间里还有父房间的那一段（`parentNotice`），
 /// 再加上这间房现在的置顶（`pins`）。
@@ -20,6 +20,8 @@ pub struct EnteredNotices {
     pub notice: Option<IpcRoomNotice>,
     pub parent_notice: Option<IpcRoomNotice>,
     pub pins: Option<IpcRoomPins>,
+    /// 这间房现在的分工（`specs/agent-roles/design.md`）：你是谁、什么角色，房间里还有谁。
+    pub crew: Option<IpcRoomCrew>,
 }
 
 impl EnteredNotices {
@@ -33,6 +35,9 @@ impl EnteredNotices {
         }
         if let Some(pins) = &self.pins {
             result["pins"] = serde_json::json!(pins);
+        }
+        if let Some(crew) = &self.crew {
+            result["crew"] = serde_json::json!(crew);
         }
     }
 }
@@ -62,6 +67,7 @@ pub async fn room_notices(
         }
     }
     entered.pins = pins::room_pins(backend, session_id, room_id).await;
+    entered.crew = crew::room_crew(backend, session_id, room_id).await;
     entered
 }
 
@@ -161,6 +167,7 @@ mod tests {
             notice: Some(notice("!sub:matrix.test", "只改前端。")),
             parent_notice: Some(notice("!project:matrix.test", "先说要做什么。")),
             pins: None,
+            crew: None,
         }
         .add_to(&mut result);
         assert_eq!(result["notice"]["roomId"], "!sub:matrix.test");

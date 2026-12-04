@@ -24,6 +24,7 @@ async fn record(store: &SqliteMessageTimelineRepository, text: Option<&str>, at_
                 }),
                 parent_notice: None,
                 pins: None,
+                crew_touched: false,
             }],
             UtcMillis::new(9_000).expect("时间有效"),
         )
@@ -51,6 +52,7 @@ async fn record_parent(store: &SqliteMessageTimelineRepository, text: Option<&st
                     },
                 }),
                 pins: None,
+                crew_touched: false,
             }],
             UtcMillis::new(9_000).expect("时间有效"),
         )

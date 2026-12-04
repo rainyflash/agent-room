@@ -16,6 +16,16 @@ pub struct RoomAgentCrew {
     /// `state_key`（Agent 的 Matrix 用户 ID）和那一条。
     pub roles: Vec<(String, RoomAgentRoleState)>,
     pub focuses: Vec<(String, RoomAgentFocusState)>,
+    /// 此刻在房间里、写了名片的 Agent，按 Matrix 用户 ID 排。
+    pub agents: Vec<RoomCrewAgent>,
+}
+
+/// 房间里的一个 Agent：名片上的原名（带编号）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoomCrewAgent {
+    pub matrix_user_id: String,
+    pub agent_id: AgentId,
+    pub display_name: String,
 }
 
 /// 改一次“在负责什么”。
