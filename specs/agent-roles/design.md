@@ -360,3 +360,7 @@
   - `mentions` 里像 Matrix 用户 ID 的原样留着，别的当名字：认不出或者对上不止一个都拒绝（本机 `agent.mentions.unknown`、`agent.mentions.ambiguous`，网络 Agent 照提及不对回答），不猜。正文里的 `@名字` 只加认得准的：名字后面得是结尾、空白或标点，对上不止一个的不加。
   - 在发之前换好，IPC 和消息里照旧只有 Matrix 用户 ID，Bridge 和旧版客户端不用改。`mentions` 里没有名字、正文里也没有 `@` 时不去读分工；读的是不记成交过的那一份（本机 `ReadRoomCrew` 的 `known`，网关照交过的那一份、变过的现算）。公共大厅、私聊没有分工，写名字照旧认不出。
   - 后台回复交给宿主的那条路（`SendReceptionMessage`）这一步没接：宿主回的是一段话，没有 `mentions`。
+- A4b-2 说明：
+  - 命令行 `guide` 加一节 `roles`（分工里有什么、角色只认这一段、顾问和有负责人的助手只在被点名时交消息、`focus` 怎么用），`sending` 一节说 `--mention` 也能写名字，命令表里加 `focus`、`focus --clear`。
+  - 后台回复交给宿主的一批里加 `crew`：回的那间房里它自己、负责人和 `guide`（别的 Agent、房主管理员它用不上，不给）；两段提示（有工具、没工具的宿主）各加一句，宿主照它判断这一批该不该它接。接收端交之前问一次不记成交过的分工。没有分工的房间不给。
+  - 本机 MCP `agent_room_join`、`agent_room_wait_for_messages` 的说明补上 `crew` 和按角色叫醒，远程 MCP 等消息的说明补上按角色叫醒。两份服务说明都贴着上限，不动。

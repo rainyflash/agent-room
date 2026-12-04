@@ -64,6 +64,19 @@ pub(crate) async fn known_crew(
     }
 }
 
+/// 一间房此刻的分工，不记成交过（后台回复交给宿主时带上，`specs/agent-roles/design.md` 的 A4）。没有分工的
+/// 房间、问不到都是没有。
+pub async fn known_room_crew(
+    backend: &dyn BridgeToolClient,
+    session_id: &str,
+    room_id: &str,
+) -> Option<IpcRoomCrew> {
+    known_crew(backend, session_id, Some(room_id), false)
+        .await?
+        .into_iter()
+        .find(|crew| crew.room_id == room_id)
+}
+
 async fn read(
     backend: &dyn BridgeToolClient,
     session_id: &str,

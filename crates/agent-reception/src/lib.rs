@@ -73,6 +73,9 @@ pub struct HostDelivery<'a> {
     pub gaps: &'a [agent_room_bridge_ipc::IpcTimelineGap],
     /// 接收端替拿不到 Agent Room 工具的宿主先打开的附件（[`supplies_attachments`]）；别的宿主是空的。
     pub attachments: &'a [SuppliedAttachment],
+    /// 回的那间房里它的分工（`specs/agent-roles/design.md` 的 A4）：宿主照它判断这一批该不该它接。没有分工的
+    /// 房间（公共大厅、私聊）、问不到都没有。
+    pub crew: Option<&'a agent_room_bridge_ipc::IpcRoomCrew>,
 }
 pub struct NativeHost;
 impl HostRunner for NativeHost {
