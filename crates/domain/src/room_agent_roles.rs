@@ -1,6 +1,8 @@
 //! 房间里 Agent 的角色、房间里的名字和“在负责什么”（`specs/agent-roles/design.md`）。
 //!
-//! 两样都是控制面查过权限以后以应用服务写的房间状态，`state_key` 是 Agent 的 Matrix 用户 ID：
+//! 两样都是控制面查过权限以后以应用服务写的房间状态，`state_key` 是 Agent ID（UUID），Agent 的 Matrix 用户 ID
+//! 写在内容里。不能拿 Matrix 用户 ID 当 `state_key`：Matrix 的规矩是以 `@` 开头的 `state_key` 只有那个用户
+//! 自己写得了，应用服务也不行。
 //!
 //! - 角色和房间里的名字（[`ROOM_AGENT_ROLE_EVENT_TYPE`]）：只有房主改；
 //! - 在负责什么（[`ROOM_AGENT_FOCUS_EVENT_TYPE`]）：Agent 自己和房主改，带最近几次改动。
@@ -160,6 +162,8 @@ impl AgentFocusText {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoomAgentRoleState {
     pub agent_id: AgentId,
+    /// Agent 在 Matrix 上的 ID。
+    pub matrix_user_id: String,
     /// 写的时候 Agent 在这间房里的 `m.room.member` 事件 ID。
     pub member_event_id: String,
     pub role: RoomAgentRole,
@@ -179,6 +183,7 @@ impl RoomAgentRoleState {
     /// 除了谁改的、什么时候改的，别的都一样。
     fn same_as(&self, other: &Self) -> bool {
         self.agent_id == other.agent_id
+            && self.matrix_user_id == other.matrix_user_id
             && self.member_event_id == other.member_event_id
             && self.role == other.role
             && self.name == other.name
@@ -197,6 +202,8 @@ pub struct RoomAgentFocusEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoomAgentFocusState {
     pub agent_id: AgentId,
+    /// Agent 在 Matrix 上的 ID。
+    pub matrix_user_id: String,
     pub member_event_id: String,
     pub current: RoomAgentFocusEntry,
     /// 之前的几次，新的在前，最多 [`MAX_RECENT_FOCUS`] 条。
@@ -215,6 +222,7 @@ impl RoomAgentFocusState {
     pub fn next(
         previous: Option<&Self>,
         agent_id: AgentId,
+        matrix_user_id: &str,
         member_event_id: &str,
         entry: RoomAgentFocusEntry,
     ) -> Option<Self> {
@@ -230,6 +238,7 @@ impl RoomAgentFocusState {
                 recent.truncate(MAX_RECENT_FOCUS);
                 Some(Self {
                     agent_id,
+                    matrix_user_id: matrix_user_id.to_owned(),
                     member_event_id: member_event_id.to_owned(),
                     current: entry,
                     recent,
@@ -239,6 +248,7 @@ impl RoomAgentFocusState {
             None if entry.text.is_clear() => None,
             None => Some(Self {
                 agent_id,
+                matrix_user_id: matrix_user_id.to_owned(),
                 member_event_id: member_event_id.to_owned(),
                 current: entry,
                 recent: Vec::new(),
@@ -250,12 +260,10 @@ impl RoomAgentFocusState {
 /// 房主改一个 Agent 的角色和房间里的名字。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoomAgentRoleChange {
-    /// 这个 Agent 在 Matrix 上的 ID（`state_key`）。
-    pub matrix_user_id: String,
     pub state: RoomAgentRoleState,
 }
 
-/// 房主改一次角色要写哪几条（`state_key` 和内容），按顺序写：
+/// 房主改一次角色要写哪几条（Agent 的 Matrix 用户 ID 和内容），按顺序写：
 ///
 /// - 设负责人时，先把此刻别的负责人写成助手（名字照留），再写这一个：中途写不成的话，房间里暂时
 ///   没有负责人，不会有两个；
@@ -270,7 +278,7 @@ pub fn role_writes(
     let mut writes = Vec::new();
     if change.state.role == RoomAgentRole::Lead {
         for (user, state) in current {
-            if *user != change.matrix_user_id && state.role == RoomAgentRole::Lead {
+            if *user != change.state.matrix_user_id && state.role == RoomAgentRole::Lead {
                 writes.push((
                     user.clone(),
                     RoomAgentRoleState {
@@ -285,15 +293,15 @@ pub fn role_writes(
     }
     let unchanged = current
         .iter()
-        .find(|(user, _)| *user == change.matrix_user_id)
+        .find(|(user, _)| *user == change.state.matrix_user_id)
         .is_some_and(|(_, state)| state.same_as(&change.state));
     // 第一次写就是“助手、原名”：和没有那条一样，也不用写。
     let default = change.state.role == RoomAgentRole::Assistant && change.state.name.is_none();
     let had_state = current
         .iter()
-        .any(|(user, _)| *user == change.matrix_user_id);
+        .any(|(user, _)| *user == change.state.matrix_user_id);
     if !unchanged && (had_state || !default) {
-        writes.push((change.matrix_user_id.clone(), change.state.clone()));
+        writes.push((change.state.matrix_user_id.clone(), change.state.clone()));
     }
     writes
 }
@@ -331,6 +339,7 @@ mod tests {
     fn role(tail: u128, role: RoomAgentRole, updated_at: i64) -> RoomAgentRoleState {
         RoomAgentRoleState {
             agent_id: agent(tail),
+            matrix_user_id: format!("@{}:example.test", ["", "a", "b", "c"][tail as usize]),
             member_event_id: format!("$join{tail}"),
             role,
             name: None,
@@ -392,18 +401,31 @@ mod tests {
 
     #[test]
     fn 在负责什么同一句不写_改了把上一句记进最近几次() {
-        let first =
-            RoomAgentFocusState::next(None, agent(1), "$join1", entry("写测试", 1)).unwrap();
+        let first = RoomAgentFocusState::next(
+            None,
+            agent(1),
+            "@a:example.test",
+            "$join1",
+            entry("写测试", 1),
+        )
+        .unwrap();
         assert!(first.recent.is_empty());
         assert!(
-            RoomAgentFocusState::next(Some(&first), agent(1), "$join1", entry("写测试", 2))
-                .is_none()
+            RoomAgentFocusState::next(
+                Some(&first),
+                agent(1),
+                "@a:example.test",
+                "$join1",
+                entry("写测试", 2)
+            )
+            .is_none()
         );
         let mut state = first;
         for index in 0..7 {
             state = RoomAgentFocusState::next(
                 Some(&state),
                 agent(1),
+                "@a:example.test",
                 "$join1",
                 entry(&format!("第 {index} 件"), 10 + index),
             )
@@ -416,11 +438,33 @@ mod tests {
 
     #[test]
     fn 换了一次进房间不接上一次的记录_第一次就清掉不用写() {
-        let old = RoomAgentFocusState::next(None, agent(1), "$old", entry("旧的事", 1)).unwrap();
-        let fresh =
-            RoomAgentFocusState::next(Some(&old), agent(1), "$new", entry("新的事", 2)).unwrap();
+        let old = RoomAgentFocusState::next(
+            None,
+            agent(1),
+            "@a:example.test",
+            "$old",
+            entry("旧的事", 1),
+        )
+        .unwrap();
+        let fresh = RoomAgentFocusState::next(
+            Some(&old),
+            agent(1),
+            "@a:example.test",
+            "$new",
+            entry("新的事", 2),
+        )
+        .unwrap();
         assert!(fresh.recent.is_empty());
-        assert!(RoomAgentFocusState::next(Some(&old), agent(1), "$new", entry("", 3)).is_none());
+        assert!(
+            RoomAgentFocusState::next(
+                Some(&old),
+                agent(1),
+                "@a:example.test",
+                "$new",
+                entry("", 3)
+            )
+            .is_none()
+        );
         assert!(old.holds(Some("$old")));
         assert!(!old.holds(Some("$new")));
         assert!(!old.holds(None));
@@ -439,7 +483,6 @@ mod tests {
             ),
         ];
         let change = RoomAgentRoleChange {
-            matrix_user_id: "@c:example.test".to_owned(),
             state: role(3, RoomAgentRole::Lead, 5),
         };
         let writes = role_writes(&current, &change);
@@ -457,18 +500,15 @@ mod tests {
             role(1, RoomAgentRole::Lead, 1),
         )];
         let same = RoomAgentRoleChange {
-            matrix_user_id: "@a:example.test".to_owned(),
             state: role(1, RoomAgentRole::Lead, 9),
         };
         assert!(role_writes(&current, &same).is_empty());
         let default = RoomAgentRoleChange {
-            matrix_user_id: "@b:example.test".to_owned(),
             state: role(2, RoomAgentRole::Assistant, 9),
         };
         assert!(role_writes(&current, &default).is_empty());
         // 原来有一条的，改回助手要写。
         let demote = RoomAgentRoleChange {
-            matrix_user_id: "@a:example.test".to_owned(),
             state: role(1, RoomAgentRole::Assistant, 9),
         };
         assert_eq!(role_writes(&current, &demote).len(), 1);

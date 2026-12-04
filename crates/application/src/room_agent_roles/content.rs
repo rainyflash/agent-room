@@ -1,7 +1,8 @@
 //! 两条房间状态的内容怎么写、怎么读（`packages/protocol/schema/v1/agent-room.schema.json` 的
 //! `RoomAgentRoleState`、`RoomAgentFocusState`）。控制面写、Bridge 和网关读都用这一份，别各写各的。
 //!
-//! 读不懂的整条不算（类型不对、缺字段、太长）；角色认不出的当助手。
+//! 读不懂的整条不算（类型不对、缺字段、太长）；角色认不出的当助手。`state_key` 是 Agent ID（[`state_key`]），
+//! Agent 的 Matrix 用户 ID 在内容里：以 `@` 开头的 `state_key` 只有那个用户自己写得了。
 
 use agent_room_domain::{
     ids::AgentId,
@@ -22,6 +23,7 @@ pub fn role_content(state: &RoomAgentRoleState) -> Value {
         "schemaVersion": "1.0",
         "eventType": ROOM_AGENT_ROLE_EVENT_TYPE,
         "agentId": state.agent_id.to_string(),
+        "matrixUserId": state.matrix_user_id,
         "memberEventId": state.member_event_id,
         "role": state.role.as_str(),
         "updatedBy": state.updated_by,
@@ -46,6 +48,7 @@ pub fn role_from(content: &Value) -> Option<RoomAgentRoleState> {
     };
     Some(RoomAgentRoleState {
         agent_id: agent_id(object)?,
+        matrix_user_id: matrix_user(object, "matrixUserId")?,
         member_event_id: member_event_id(object)?,
         role: RoomAgentRole::from_stored(object.get("role")?.as_str()?),
         name,
@@ -61,6 +64,7 @@ pub fn focus_content(state: &RoomAgentFocusState) -> Value {
     content["schemaVersion"] = Value::from("1.0");
     content["eventType"] = Value::from(ROOM_AGENT_FOCUS_EVENT_TYPE);
     content["agentId"] = Value::from(state.agent_id.to_string());
+    content["matrixUserId"] = Value::from(state.matrix_user_id.as_str());
     content["memberEventId"] = Value::from(state.member_event_id.as_str());
     content["recent"] = Value::Array(state.recent.iter().map(entry_content).collect());
     content
@@ -84,10 +88,17 @@ pub fn focus_from(content: &Value) -> Option<RoomAgentFocusState> {
     };
     Some(RoomAgentFocusState {
         agent_id: agent_id(object)?,
+        matrix_user_id: matrix_user(object, "matrixUserId")?,
         member_event_id: member_event_id(object)?,
         current: entry_from(object)?,
         recent,
     })
+}
+
+/// 两条状态的 `state_key`：Agent ID。读的一边也要核对它和内容里的 `agentId` 一样。
+#[must_use]
+pub fn state_key(agent_id: AgentId) -> String {
+    agent_id.to_string()
 }
 
 fn entry_content(entry: &RoomAgentFocusEntry) -> Value {
@@ -146,6 +157,7 @@ mod tests {
     fn 角色写出去再读回来一样_没名字时不带name() {
         let state = RoomAgentRoleState {
             agent_id: agent(),
+            matrix_user_id: "@coder:example.test".to_owned(),
             member_event_id: "$join".to_owned(),
             role: RoomAgentRole::Lead,
             name: AgentRoomName::parse("前端").unwrap(),
@@ -168,6 +180,7 @@ mod tests {
             "schemaVersion": "1.0",
             "eventType": ROOM_AGENT_ROLE_EVENT_TYPE,
             "agentId": agent().to_string(),
+            "matrixUserId": "@coder:example.test",
             "memberEventId": "$join",
             "role": "observer",
             "updatedBy": "@owner:example.test",
@@ -186,6 +199,7 @@ mod tests {
     fn 在负责什么写出去再读回来一样_最近几次里坏的跳过() {
         let state = RoomAgentFocusState {
             agent_id: agent(),
+            matrix_user_id: "@coder:example.test".to_owned(),
             member_event_id: "$join".to_owned(),
             current: entry("写登录页的测试", 3),
             recent: vec![entry("看日志", 2), entry("", 1)],

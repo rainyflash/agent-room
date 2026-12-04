@@ -1,7 +1,8 @@
 //! 房间里 Agent 的角色和在负责什么，在真实 Synapse 上（`specs/agent-roles/design.md` 的 A1）：
 //!
 //! - 以应用服务读一个成员此刻的成员事件，`format=event` 带着事件 ID：两条状态都绑着它；
-//! - 应用服务写得进角色和在负责什么，房间里的人读得到；
+//! - 应用服务写得进角色和在负责什么（`state_key` 是 Agent ID：以 `@` 开头的只有那个用户自己写得了，应用服务
+//!   也不行），房间里的人读得到；
 //! - 房间里的人自己写不进这两类状态（私人房间的 `state_default` 只有应用服务够得着），所以读的一边只认
 //!   应用服务写的，Agent 自己封不了自己当负责人；
 //! - 被移出以后读不到他的成员事件，原来那几条也不算了。
@@ -65,7 +66,7 @@ async fn 真实_synapse_应用服务写得进角色和在负责什么_房间里�
     )
     .await;
     let role_type = MatrixEventType::new(ROLE_EVENT_TYPE).expect("事件类型有效");
-    let own_key = MatrixStateKey::new(agent_id.as_str()).expect("状态键有效");
+    let own_key = MatrixStateKey::new(agent_uuid.to_string()).expect("状态键有效");
     let written = agent
         .gateway()
         .state_event(&room, &role_type, &own_key)
@@ -73,6 +74,7 @@ async fn 真实_synapse_应用服务写得进角色和在负责什么_房间里�
         .expect("房间里的人读得到")
         .expect("写下了");
     assert_eq!(written["role"], "lead");
+    assert_eq!(written["matrixUserId"], agent_id.as_str());
     assert_eq!(written["memberEventId"], joined.as_str());
 
     let forged = MatrixStateEvent::new(
@@ -82,6 +84,7 @@ async fn 真实_synapse_应用服务写得进角色和在负责什么_房间里�
             "schemaVersion": "1.0",
             "eventType": ROLE_EVENT_TYPE,
             "agentId": agent_uuid.to_string(),
+            "matrixUserId": agent_id.as_str(),
             "memberEventId": joined,
             "role": "lead",
             "updatedBy": agent_id.as_str(),
@@ -124,9 +127,9 @@ async fn write_lead_and_focus(
         .change_role(
             room,
             &RoomAgentRoleChange {
-                matrix_user_id: agent_id.as_str().to_owned(),
                 state: RoomAgentRoleState {
                     agent_id: agent_uuid,
+                    matrix_user_id: agent_id.as_str().to_owned(),
                     member_event_id: joined.to_owned(),
                     role: RoomAgentRole::Lead,
                     name: AgentRoomName::parse("前端").expect("名字有效"),

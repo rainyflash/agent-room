@@ -1,5 +1,6 @@
 //! 房间里 Agent 的角色、房间里的名字和“在负责什么”（`specs/agent-roles/design.md`）：以应用服务读写两条
-//! 房间状态，`state_key` 是 Agent 的 Matrix 用户 ID，内容的写法在 `agent_room_application::room_agent_roles::content`。
+//! 房间状态，`state_key` 是 Agent ID（Matrix 用户 ID 在内容里），内容的写法在
+//! `agent_room_application::room_agent_roles::content`。
 //!
 //! 每条都绑着 Agent 那一次进房间的成员事件：读的时候和它此刻的成员事件对不上的不算，所以 Agent 离开再
 //! 进来就回到助手、原名。
@@ -14,7 +15,7 @@ use agent_room_application::{
         MatrixOperation, MatrixResult, MatrixRoomId, MatrixUserId, PortFuture, RoomAgentCrew,
         RoomAgentFocusChange, RoomAgentRolesGateway,
     },
-    room_agent_roles::content::{focus_content, focus_from, role_content, role_from},
+    room_agent_roles::content::{focus_content, focus_from, role_content, role_from, state_key},
 };
 use agent_room_domain::room_agent_roles::{
     ROOM_AGENT_FOCUS_EVENT_TYPE, ROOM_AGENT_ROLE_EVENT_TYPE, RoomAgentFocusState,
@@ -73,12 +74,12 @@ impl RoomAgentRolesGateway for MatrixApplicationServiceProvisioner {
         Box::pin(async move {
             let _room = crew_lock(room_id).lock().await;
             let crew = read_crew(self, room_id).await?;
-            for (user, state) in role_writes(&crew.roles, change) {
+            for (_, state) in role_writes(&crew.roles, change) {
                 put_agent_state(
                     self,
                     room_id,
                     ROOM_AGENT_ROLE_EVENT_TYPE,
-                    &user,
+                    &state_key(state.agent_id),
                     &role_content(&state),
                 )
                 .await?;
@@ -94,18 +95,16 @@ impl RoomAgentRolesGateway for MatrixApplicationServiceProvisioner {
     ) -> PortFuture<'a, MatrixResult<bool>> {
         Box::pin(async move {
             let _room = crew_lock(room_id).lock().await;
-            let previous = read_agent_state(
-                self,
-                room_id,
-                ROOM_AGENT_FOCUS_EVENT_TYPE,
-                change.matrix_user_id.as_str(),
-            )
-            .await?
-            .as_ref()
-            .and_then(focus_from);
+            let key = state_key(change.agent_id);
+            let previous = read_agent_state(self, room_id, ROOM_AGENT_FOCUS_EVENT_TYPE, &key)
+                .await?
+                .as_ref()
+                .and_then(focus_from)
+                .filter(|state| state.agent_id == change.agent_id);
             let Some(next) = RoomAgentFocusState::next(
                 previous.as_ref(),
                 change.agent_id,
+                change.matrix_user_id.as_str(),
                 &change.member_event_id,
                 change.entry.clone(),
             ) else {
@@ -115,7 +114,7 @@ impl RoomAgentRolesGateway for MatrixApplicationServiceProvisioner {
                 self,
                 room_id,
                 ROOM_AGENT_FOCUS_EVENT_TYPE,
-                change.matrix_user_id.as_str(),
+                &key,
                 &focus_content(&next),
             )
             .await?;
@@ -221,26 +220,32 @@ async fn read_crew(
     Ok(crew_from(&events))
 }
 
-/// 从整份房间状态里挑：绑着的那一次进房间就是这个用户此刻的成员事件的，才算数。
+/// 从整份房间状态里挑：`state_key` 和内容里的 Agent ID 一样、绑着的那一次进房间就是内容里那个用户此刻的
+/// 成员事件的，才算数。
 fn crew_from(events: &[StateEvent]) -> RoomAgentCrew {
     let joined: HashMap<&str, String> = events
         .iter()
+        .filter(|event| event.event_type == MEMBER_EVENT_TYPE)
         .filter_map(|event| Some((event.state_key.as_deref()?, joined_event_id(event)?)))
         .collect();
+    let current = |user: &str| joined.get(user).map(String::as_str);
     let mut crew = RoomAgentCrew::default();
     for event in events {
-        let Some(user) = event.state_key.as_deref() else {
+        let Some(key) = event.state_key.as_deref() else {
             continue;
         };
-        let current = joined.get(user).map(String::as_str);
         if event.event_type == ROOM_AGENT_ROLE_EVENT_TYPE {
-            if let Some(state) = role_from(&event.content).filter(|state| state.holds(current)) {
-                crew.roles.push((user.to_owned(), state));
+            if let Some(state) = role_from(&event.content).filter(|state| {
+                key == state_key(state.agent_id) && state.holds(current(&state.matrix_user_id))
+            }) {
+                crew.roles.push((state.matrix_user_id.clone(), state));
             }
         } else if event.event_type == ROOM_AGENT_FOCUS_EVENT_TYPE
-            && let Some(state) = focus_from(&event.content).filter(|state| state.holds(current))
+            && let Some(state) = focus_from(&event.content).filter(|state| {
+                key == state_key(state.agent_id) && state.holds(current(&state.matrix_user_id))
+            })
         {
-            crew.focuses.push((user.to_owned(), state));
+            crew.focuses.push((state.matrix_user_id.clone(), state));
         }
     }
     crew.roles.sort_by(|(left, _), (right, _)| left.cmp(right));
@@ -249,12 +254,12 @@ fn crew_from(events: &[StateEvent]) -> RoomAgentCrew {
     crew
 }
 
-/// 以应用服务读一条 `state_key` 是这个用户的房间状态；还没有时为空。
+/// 以应用服务读一条 `state_key` 是这个 Agent ID 的房间状态；还没有时为空。
 async fn read_agent_state(
     provisioner: &MatrixApplicationServiceProvisioner,
     room_id: &MatrixRoomId,
     event_type: &str,
-    user: &str,
+    key: &str,
 ) -> MatrixResult<Option<Value>> {
     let operation = MatrixOperation::ReadRoomState;
     let endpoint = endpoint_with_segments(
@@ -267,7 +272,7 @@ async fn read_agent_state(
             room_id.as_str(),
             "state",
             event_type,
-            user,
+            key,
         ],
         operation,
     )?;
@@ -290,12 +295,12 @@ async fn read_agent_state(
     decode_json(&body, operation).map(Some)
 }
 
-/// 以应用服务写一条 `state_key` 是这个用户的房间状态。和当前一模一样时 Synapse 直接回旧的事件，重写是幂等的。
+/// 以应用服务写一条 `state_key` 是这个 Agent ID 的房间状态。和当前一模一样时 Synapse 直接回旧的事件，重写是幂等的。
 async fn put_agent_state(
     provisioner: &MatrixApplicationServiceProvisioner,
     room_id: &MatrixRoomId,
     event_type: &str,
-    user: &str,
+    key: &str,
     content: &Value,
 ) -> MatrixResult<()> {
     let operation = MatrixOperation::SendStateEvent;
@@ -309,7 +314,7 @@ async fn put_agent_state(
             room_id.as_str(),
             "state",
             event_type,
-            user,
+            key,
         ],
         operation,
     )?;

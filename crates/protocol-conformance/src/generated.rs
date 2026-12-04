@@ -455,6 +455,7 @@ pub struct RoomAgentFocusEntry {
 pub struct RoomAgentFocusState {
     pub agent_id: String,
     pub event_type: String,
+    pub matrix_user_id: String,
     pub member_event_id: String,
     pub recent: Vec<RoomAgentFocusEntry>,
     pub schema_version: String,
@@ -470,6 +471,7 @@ pub struct RoomAgentFocusState {
 pub struct RoomAgentRoleState {
     pub agent_id: String,
     pub event_type: String,
+    pub matrix_user_id: String,
     pub member_event_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,

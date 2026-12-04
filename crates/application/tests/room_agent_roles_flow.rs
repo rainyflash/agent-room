@@ -268,6 +268,7 @@ impl RoomAgentRolesGateway for FakeCrew {
         let next = RoomAgentFocusState::next(
             previous.as_ref(),
             change.agent_id,
+            &user,
             &change.member_event_id,
             change.entry.clone(),
         );

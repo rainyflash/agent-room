@@ -102,6 +102,7 @@ fn crew() -> RoomAgentCrew {
             "@coder:matrix.agent-room.test".to_owned(),
             RoomAgentRoleState {
                 agent_id: agent(),
+                matrix_user_id: "@coder:matrix.agent-room.test".to_owned(),
                 member_event_id: "$join".to_owned(),
                 role: RoomAgentRole::Lead,
                 name: AgentRoomName::parse("前端").unwrap(),
@@ -113,6 +114,7 @@ fn crew() -> RoomAgentCrew {
             "@coder:matrix.agent-room.test".to_owned(),
             RoomAgentFocusState {
                 agent_id: agent(),
+                matrix_user_id: "@coder:matrix.agent-room.test".to_owned(),
                 member_event_id: "$join".to_owned(),
                 current: entry("写测试", AT),
                 recent: vec![entry("看日志", AT - 1_000)],

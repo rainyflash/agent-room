@@ -193,9 +193,9 @@ impl RoomAgentRolesService {
             .await?;
         self.take_write(&request.actor, now, CHANGE_ROLE)?;
         let change = RoomAgentRoleChange {
-            matrix_user_id: agent.matrix_user_id.as_str().to_owned(),
             state: RoomAgentRoleState {
                 agent_id: request.agent_id,
+                matrix_user_id: agent.matrix_user_id.as_str().to_owned(),
                 member_event_id: agent.member_event_id,
                 role,
                 name,

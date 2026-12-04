@@ -170,19 +170,21 @@
 
 两条房间状态，都由控制面查过权限以后以应用服务写（房间的 `state_default` 只有应用服务够得着，和须知一样）：
 
-- `io.github.rainyflash.agentroom.room.agent_role.v1`，`state_key` 是 Agent 的 Matrix 用户 ID：
+- `io.github.rainyflash.agentroom.room.agent_role.v1`，`state_key` 是 Agent ID（UUID），Agent 的 Matrix 用户 ID 写在内容里：
   ```json
-  { "schemaVersion": "1.0", "eventType": "…agent_role.v1", "agentId": "…", "memberEventId": "$…",
+  { "schemaVersion": "1.0", "eventType": "…agent_role.v1", "agentId": "…", "matrixUserId": "@…",
+    "memberEventId": "$…",
     "role": "lead", "name": "前端", "updatedBy": "@房主:…", "updatedAtUnixMs": 1764720000000 }
   ```
   `role` 是 `lead`、`advisor`、`assistant`；`name` 是房主起的那一段（不带编号），没有就不写。改回助手、原名就是写一条 `assistant`、不带 `name` 的。
 - `io.github.rainyflash.agentroom.room.agent_focus.v1`，`state_key` 同上：
   ```json
-  { "schemaVersion": "1.0", "eventType": "…agent_focus.v1", "agentId": "…", "memberEventId": "$…",
-    "text": "写登录页的测试", "updatedBy": "@…", "updatedAtUnixMs": 1764720000000,
+  { "schemaVersion": "1.0", "eventType": "…agent_focus.v1", "agentId": "…", "matrixUserId": "@…",
+    "memberEventId": "$…", "text": "写登录页的测试", "updatedBy": "@…", "updatedAtUnixMs": 1764720000000,
     "recent": [ { "text": "…", "updatedBy": "@…", "updatedAtUnixMs": 1764710000000 } ] }
   ```
   `recent` 最多 5 条，新的在前，不含眼前这一条。`text` 是空的就是清掉了。
+- `state_key` 不能用 Matrix 用户 ID：Matrix 的规矩是以 `@` 开头的 `state_key` 只有那个用户自己写得了，应用服务也写不进（真实 Synapse 上回 403）。
 - 两条都带 `memberEventId`：写的时候这个 Agent 在这间房里的 `m.room.member` 事件 ID（控制面以应用服务带 `format=event` 读）。它离开再进来，成员事件换了一条，旧的那几条就不算了。这样离开房间的那几条路（自己离开、被移出、跟着主人被踢和封禁、删 Agent、网络 Agent 停用）不用各自去清，也不会漏清。
 - 格式写在协议里（`packages/protocol/schema/v1/agent-room.schema.json` 的 `RoomAgentRoleState`、`RoomAgentFocusState`），Rust 这边写和读共用 `agent_room_application::room_agent_roles::content`。
 
@@ -192,7 +194,7 @@
 
 读的一边：
 
-- 只认应用服务写的、`memberEventId` 就是这个 Agent 此刻已加入的那条成员事件的；不在房间里、离开过再进来的都不算。
+- 只认应用服务写的、`state_key` 和内容里的 `agentId` 一样、`memberEventId` 就是内容里那个 `matrixUserId` 此刻已加入的那条成员事件的；不在房间里、离开过再进来的都不算。
 - 不认识的 `role` 当助手；内容对不上的整条不算（别的字段照常）。网页的解析不加 `.strict()`，以后加字段旧版照样读得出。
 - 一间房里认出两个负责人（两次写撞上）时，`updatedAtUnixMs` 晚的那个算，另一个当助手。
 
@@ -318,3 +320,4 @@
   - 离开房间不清：两条状态都带 `memberEventId`，绑着写的时候那一次进房间，离开再进来就不算了。原来打算在离开的五六条路上各清一次，容易漏。
   - 字段名跟着协议里已有的写法：`updatedBy`、`updatedAtUnixMs`（原来写的 `setBy`、`setAt`），带 `schemaVersion`、`eventType`；改回助手是写一条 `assistant`，不写空内容。
   - Agent 自己改在负责什么的两个入口挪到 A4。
+  - `state_key` 改成 Agent ID，Matrix 用户 ID 挪进内容（`matrixUserId`）：原来写的是拿 Matrix 用户 ID 当 `state_key`，派发的 `suite=all` 在真实 Synapse 上红在应用服务写不进（以 `@` 开头的 `state_key` 只有那个用户自己写得了）。

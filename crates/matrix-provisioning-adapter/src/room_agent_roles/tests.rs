@@ -53,11 +53,11 @@ impl Homeserver {
         );
     }
 
-    async fn content(&self, event_type: &str, user: &str) -> Option<Value> {
+    async fn content(&self, event_type: &str, agent_id: AgentId) -> Option<Value> {
         self.state
             .lock()
             .await
-            .get(&(event_type.to_owned(), user.to_owned()))
+            .get(&(event_type.to_owned(), agent_id.to_string()))
             .map(|(_, content)| content.clone())
     }
 }
@@ -74,9 +74,9 @@ fn agent(tail: u128) -> AgentId {
 
 fn role_change(name: &str, tail: u128, role: RoomAgentRole, at: i64) -> RoomAgentRoleChange {
     RoomAgentRoleChange {
-        matrix_user_id: user(name),
         state: RoomAgentRoleState {
             agent_id: agent(tail),
+            matrix_user_id: user(name),
             member_event_id: format!("$join-{name}"),
             role,
             name: AgentRoomName::parse(if role == RoomAgentRole::Lead {
@@ -127,17 +127,18 @@ async fn 设负责人时原来的负责人先写成助手_名字照留() {
     let writes = server.writes.lock().await.clone();
     let order: Vec<_> = writes
         .iter()
-        .map(|(_, key, content)| (key.as_str(), content["role"].as_str().unwrap()))
+        .map(|(_, key, content)| (key.clone(), content["role"].as_str().unwrap()))
         .collect();
     assert_eq!(
         order,
         [
-            (user("a").as_str(), "lead"),
-            (user("a").as_str(), "assistant"),
-            (user("b").as_str(), "lead"),
+            (agent(1).to_string(), "lead"),
+            (agent(1).to_string(), "assistant"),
+            (agent(2).to_string(), "lead"),
         ]
     );
-    let demoted = server.content(ROLE, &user("a")).await.unwrap();
+    let demoted = server.content(ROLE, agent(1)).await.unwrap();
+    assert_eq!(demoted["matrixUserId"], user("a"));
     assert_eq!(demoted["name"], "领头");
     assert_eq!(demoted["memberEventId"], "$join-a");
     assert_eq!(demoted["updatedAtUnixMs"], AT + 1);
@@ -229,7 +230,7 @@ async fn 在负责什么接上最近几次_同一句不写() {
             .await
             .unwrap()
     );
-    let content = server.content(FOCUS, &user("a")).await.unwrap();
+    let content = server.content(FOCUS, agent(1)).await.unwrap();
     assert_eq!(content["text"], "看日志");
     assert_eq!(
         content["recent"],
@@ -238,6 +239,25 @@ async fn 在负责什么接上最近几次_同一句不写() {
     assert_eq!(server.writes.lock().await.len(), 2);
     let crew = provisioner.crew(&room()).await.unwrap();
     assert_eq!(crew.focuses[0].1.current.text.as_str(), "看日志");
+}
+
+#[tokio::test]
+async fn 状态键和内容里的_agent_对不上的不算() {
+    let server = Arc::new(Homeserver::default());
+    server.join(&user("a"), "$join-a").await;
+    let provisioner = start(server.clone()).await;
+    provisioner
+        .change_role(&room(), &role_change("a", 1, RoomAgentRole::Lead, AT))
+        .await
+        .unwrap();
+    let content = server.content(ROLE, agent(1)).await.unwrap();
+    server.state.lock().await.insert(
+        (ROLE.to_owned(), agent(9).to_string()),
+        ("$copied".to_owned(), content),
+    );
+    let crew = provisioner.crew(&room()).await.unwrap();
+    assert_eq!(crew.roles.len(), 1);
+    assert_eq!(crew.roles[0].1.agent_id, agent(1));
 }
 
 #[tokio::test]
@@ -360,6 +380,13 @@ async fn write_one(
     Json(content): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
     assert_eq!(room, ROOM);
+    if key.starts_with('@') {
+        // Matrix 的规矩：以 `@` 开头的 `state_key` 只有那个用户自己写得了，应用服务也不行。
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"errcode": "M_FORBIDDEN", "error": "state_key is a user"})),
+        );
+    }
     let mut writes = server.writes.lock().await;
     writes.push((event_type.clone(), key.clone(), content.clone()));
     let event_id = format!("$state{}", writes.len());
