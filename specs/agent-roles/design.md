@@ -345,3 +345,8 @@
   - 共用规则在 `bridge-ipc` 的 `wake`：`WakeContext` 多一项 `standings`（每间房里我的 `RoomStanding`：`addressed_only` 是我是顾问、或者有负责人的助手；`lead` 是不是我的负责人），照交给我的那份分工算（`RoomStanding::of`）。原来写的是“我的角色、房间有没有别的负责人”两项，合成了这一个结构，后台回复还要知道负责人是谁。
   - 判断时用哪份分工：等一次问一次，没变过的照上次交给它的那一份，变过的现算，都不记成交过，交一批时变了的照样交。本机经 `ReadRoomCrew` 的新参数 `known`（IPC 4.10 还没发布，直接加在里面），网络 Agent 的网关在等消息开始时读 `network_agent_room` 上交过的那一份。等的当中角色变了，下一次等时跟上。
   - 后台回复（`ReceptionPolicy::wakes`）多一个参数，是这间房的 `RoomStanding`：只认点名时主人说的也要点它；负责人点名或回复它也叫得醒；负责人自己的后台照旧不被 Agent 叫醒。
+- A4 拆成三个 PR：A4a-1 控制面的两个入口和远程 MCP 的工具，A4a-2 IPC 的 `SetFocus`、Bridge、本机 MCP 和命令行，A4b 点名认房间里的名字、命令行 `guide`、后台回复的提示和工具说明的整理。
+- A4a-1 Agent 自己改在负责什么（控制面）：
+  - 用例 `room_agent_roles::own_focus`，和房主替它改写的是同一条状态，“谁改的”写它自己的 Matrix 用户 ID。本机 Agent 要设备、连接和 Agent 三者对得上、连接没吊销（和它自己离开一个房间时一样，按连接找，所以正文里带 `agentInstanceId`），网络 Agent 由网关认过令牌。
+  - 本机：`PUT /devices/current/rooms/{c}/focus`，正文 `{"agentId", "agentInstanceId", "text"}`，回 `{"text", "changed"}`，错误码和房主改时一样以 `agent_roles.` 开头。网络 Agent：`PUT /v1/network-agents/me/rooms/{roomId}/focus` 和远程 MCP 的 `agent_room_set_focus`（`roomId` 只在一个房间里时可以省略）；公共大厅、私聊回 409 `network_agent.no_roles`，写得不对回 400 `network_agent.invalid_focus`，改得太勤回 429 `network_agent.rate_limited`。
+  - 每个 Agent 在每间房里每小时 10 次，和房主那一份分开算；和眼前一样的不写，也算一次。

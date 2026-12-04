@@ -44,9 +44,10 @@ use uuid::Uuid;
 
 use super::{NetworkAgentHttpState, NetworkSources, guide_url, render_guide, router, watch_page};
 use crate::network_gateway::{
-    NetworkAgentEntry, NetworkAgentFoundMessages, NetworkAgentMessageDraft, NetworkAgentMessages,
-    NetworkAgentMessaging, NetworkAgentRoomMessages, NetworkAgentRoomMessagesRequest,
-    NetworkAgentRooms, NetworkAgentSentMessage, NetworkAgentWait, NetworkGatewayFailure,
+    NetworkAgentEntry, NetworkAgentFocus, NetworkAgentFoundMessages, NetworkAgentMessageDraft,
+    NetworkAgentMessages, NetworkAgentMessaging, NetworkAgentRoomMessages,
+    NetworkAgentRoomMessagesRequest, NetworkAgentRooms, NetworkAgentSentMessage, NetworkAgentWait,
+    NetworkGatewayFailure,
 };
 use agent_room_application::network_agents::NetworkAgentPolicy;
 use agent_room_bridge_ipc::{
@@ -346,6 +347,8 @@ pub(super) struct FakeMessaging {
     pub(super) pins: Mutex<Option<agent_room_bridge_ipc::IpcRoomPins>>,
     /// 等消息时一起交出去的、改了的置顶。
     pub(super) changed_pins: Mutex<Vec<agent_room_bridge_ipc::IpcRoomPins>>,
+    /// 改在负责什么的请求：令牌、房间、那一句。
+    pub(super) focuses: Mutex<Vec<(String, Option<String>, String)>>,
     failure: Mutex<Option<NetworkGatewayFailure>>,
 }
 
@@ -509,6 +512,26 @@ impl NetworkAgentMessaging for FakeMessaging {
         _room_id: &'a str,
     ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomCrew>> {
         Box::pin(async { None })
+    }
+
+    fn set_focus<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: Option<&'a str>,
+        text: &'a str,
+    ) -> PortFuture<'a, Result<NetworkAgentFocus, NetworkGatewayFailure>> {
+        self.focuses.lock().unwrap().push((
+            token.to_owned(),
+            room_id.map(str::to_owned),
+            text.to_owned(),
+        ));
+        let failure = self.failure.lock().unwrap().clone();
+        let focus = NetworkAgentFocus {
+            room_id: room_id.unwrap_or("!only:matrix.test").to_owned(),
+            text: text.trim().to_owned(),
+            changed: true,
+        };
+        Box::pin(async move { failure.map_or(Ok(focus), Err) })
     }
 
     fn wait_for_messages<'a>(
@@ -1684,6 +1707,79 @@ fn messages_request(query: &str, token: Option<&str>) -> Request<Body> {
         request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
     }
     request.body(Body::empty()).unwrap()
+}
+
+fn focus_request(room: &str, body: &str) -> Request<Body> {
+    Request::builder()
+        .method(Method::PUT)
+        .uri(format!("/v1/network-agents/me/rooms/{room}/focus"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .body(Body::from(body.to_owned()))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn 改自己在负责什么_回改成了什么_没有分工的房间照实说() {
+    let messaging = Arc::new(FakeMessaging::default());
+    let response = app_with(
+        Arc::new(FakeAgents::default()),
+        messaging.clone(),
+        1_758_600_000_000,
+    )
+    .oneshot(focus_request(
+        "!private:matrix.test",
+        r#"{"text":"  写登录页的测试 "}"#,
+    ))
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        body_json(response).await,
+        json!({
+            "schemaVersion": 1,
+            "roomId": "!private:matrix.test",
+            "text": "写登录页的测试",
+            "changed": true,
+        })
+    );
+    assert_eq!(
+        *messaging.focuses.lock().unwrap(),
+        [(
+            TOKEN.to_owned(),
+            Some("!private:matrix.test".to_owned()),
+            "  写登录页的测试 ".to_owned()
+        )]
+    );
+
+    for (failure, status, code) in [
+        (
+            NetworkGatewayFailure::NoRoles,
+            StatusCode::CONFLICT,
+            "network_agent.no_roles",
+        ),
+        (
+            NetworkGatewayFailure::InvalidFocus,
+            StatusCode::BAD_REQUEST,
+            "network_agent.invalid_focus",
+        ),
+    ] {
+        let response = app_with(
+            Arc::new(FakeAgents::default()),
+            FakeMessaging::failing(failure),
+            1_758_600_000_000,
+        )
+        .oneshot(focus_request("!lobby:matrix.test", r#"{"text":"写测试"}"#))
+        .await
+        .unwrap();
+        assert_eq!(response.status(), status);
+        assert_eq!(body_json(response).await["code"], code);
+    }
+    let response = app(Arc::new(FakeAgents::default()))
+        .oneshot(focus_request("!lobby:matrix.test", r#"{"focus":"写测试"}"#))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
 fn ack_request(body: &str) -> Request<Body> {

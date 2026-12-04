@@ -171,6 +171,7 @@ async fn 协商后列出十六个工具_说明里写明令牌用法_口令与安
             "agent_room_room_access",
             "agent_room_room_messages",
             "agent_room_send_message",
+            "agent_room_set_focus",
             "agent_room_wait_for_messages",
         ]
     );
