@@ -239,6 +239,31 @@ describe('推送的控制面接口', () => {
     expect(bodyOf(calls[0])).toEqual({ texts: [{ deviceId, sealed: 'v1.abc' }] });
   });
 
+  it('房间的档：房间号整个编码进路径，回答两项都要认得', async () => {
+    const room = '!room:agentroom.test';
+    const { calls, push } = client(
+      json({ level: 'all', defaultLevel: 'mentions' }),
+      json({ level: 'off', defaultLevel: 'mentions' }),
+    );
+
+    expect(await push.roomLevel(room)).toEqual({
+      ok: true,
+      value: { level: 'all', defaultLevel: 'mentions' },
+    });
+    expect(calls[0]?.url).toBe(`${baseUrl}/push/rooms/!room%3Aagentroom.test`);
+    expect(calls[0]?.init).toMatchObject({ method: 'GET', credentials: 'include' });
+    expect(await push.setRoomLevel(room, 'off')).toMatchObject({ ok: true });
+    expect(calls[1]?.init.method).toBe('PUT');
+    expect(bodyOf(calls[1])).toEqual({ level: 'off' });
+
+    expect(
+      await client(json({ level: 'loud', defaultLevel: 'mentions' })).push.roomLevel(room),
+    ).toMatchObject({ ok: false, error: { code: 'push.invalid_response' } });
+    expect(
+      await client(json({ code: 'push.room_unknown' }, 404)).push.setRoomLevel(room, 'all'),
+    ).toEqual({ ok: false, error: { code: 'push.room_unknown', retryable: false, status: 404 } });
+  });
+
   it('连不上、别的错按状态码归', async () => {
     expect(await client().push.config()).toEqual({
       ok: false,

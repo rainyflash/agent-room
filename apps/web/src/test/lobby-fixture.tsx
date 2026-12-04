@@ -118,6 +118,7 @@ import {
   type PrivateRoomPerson,
 } from '@/features/private-rooms/domain/private-room';
 import { PrivateRoomAgentKnockToasts } from '@/features/private-rooms/ui/private-room-agent-knocks';
+import type { PushRoomLevel, PushRoomLevelGateway } from '@/features/push/domain/push';
 import {
   DEFAULT_INVITE_PERMISSIONS,
   type PrivateRoomInviteGateway,
@@ -759,6 +760,29 @@ const fixtureSubRoomInbox: readonly {
       };
     })
   : [];
+// `?push=on|fail`：部署开着推送，房间设置里有“推送”一节（specs/ios-app/push.md“每个房间推什么”）。档存在夹具的
+// 内存里，没设过是“只推 @ 我”；`fail` 时存不成（控制面回 503）。`&pushMuted` 是这间房开着免打扰。
+const pushFixture = new URLSearchParams(window.location.search).get('push');
+const pushMutedFixture = new URLSearchParams(window.location.search).has('pushMuted');
+const fixturePushLevels = new Map<string, PushRoomLevel>();
+const fixturePushChanges: { readonly roomId: string; readonly level: PushRoomLevel }[] = [];
+const fixtureRoomPushLevel = (roomId: string) => ({
+  level: fixturePushLevels.get(roomId) ?? ('mentions' as const),
+  defaultLevel: 'mentions' as const,
+});
+const pushRooms: PushRoomLevelGateway = {
+  config: () => Promise.resolve(ok({ available: true })),
+  roomLevel: (roomId) => Promise.resolve(ok(fixtureRoomPushLevel(roomId))),
+  setRoomLevel: async (roomId, level) => {
+    // 和真的接口一样要一会儿：“正在存…”看得到。
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    if (pushFixture === 'fail')
+      return err({ code: 'push.rejected' as const, retryable: true, status: 503 });
+    fixturePushLevels.set(roomId, level);
+    fixturePushChanges.push({ roomId, level });
+    return ok(fixtureRoomPushLevel(roomId));
+  },
+};
 const workspaceCache = new BrowserWorkspaceCache(window.localStorage);
 // 读到的位置停在每一间的第一句：后面的都没读。
 let remoteWorkspace: WorkspaceDocument = fixtureSubRoomInbox.reduce<WorkspaceDocument>(
@@ -785,6 +809,14 @@ if (noticeSeenElsewhere && room.notice !== undefined) {
     'other-device',
   );
   if (seen.ok) remoteWorkspace = seen.value;
+}
+if (pushMutedFixture) {
+  const muted = changeWorkspace(
+    remoteWorkspace,
+    { kind: 'mute', id: room.roomId, value: true },
+    'other-device',
+  );
+  if (muted.ok) remoteWorkspace = muted.value;
 }
 const personalWorkspace = new PersonalWorkspaceStore(
   {
@@ -971,6 +1003,7 @@ const fixtureControls: LobbyFixtureControls = {
   },
   savedFiles: () => [...savedFiles],
   shownFiles: () => [...shownFiles],
+  pushLevels: () => [...fixturePushChanges],
 };
 Object.defineProperty(window, '__agentRoomFixtureControls', {
   configurable: true,
@@ -2906,6 +2939,7 @@ const services: AppServices = {
       }
     : {}),
   ...(subRoomsFixture || subRoomFixture ? { subRooms: fixtureSubRooms } : {}),
+  ...(pushFixture === null ? {} : { pushRooms }),
   ...(previewFixture
     ? {
         sharePreviews: new ControlPlaneSharePreviewClient({

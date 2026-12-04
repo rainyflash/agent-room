@@ -68,6 +68,8 @@ export type AppServices = {
    * 给要提醒的手机封存正文；测试和夹具里可以没有。
    */
   readonly push?: import('@/features/push/domain/push').PushServices;
+  /** 每个房间在手机上推什么（specs/ios-app/push.md“每个房间推什么”）；测试和夹具里可以没有。 */
+  readonly pushRooms?: import('@/features/push/domain/push').PushRoomLevelGateway;
   /** 接入 Agent 走到的几步，只记次数；测试和夹具里可以没有。 */
   readonly onboardingSteps?: import('@/features/telemetry/domain/onboarding-step').OnboardingStepGateway;
   readonly privateRoomMatrix: PrivateRoomMatrixGateway;

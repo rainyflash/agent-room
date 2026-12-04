@@ -282,6 +282,7 @@ export function createCloudRuntime(
     moderation,
     publicReports: moderation,
     push: { registration: pushRegistration, hints: pushHints },
+    pushRooms: pushApi,
     privateRoomMatrix: new MatrixSdkPrivateRoomGateway(matrixClients),
     privateRooms,
     privateRoomInvites: privateRooms,
