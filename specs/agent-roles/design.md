@@ -354,3 +354,9 @@
   - IPC 4.10 加 `SetFocus`（`{roomId?, text}`，包在 `WithSession` 里，权限和说话一样是 `message.send`），回 `FocusSet {roomId, text, changed}`。Bridge 经设备签名交给控制面（正文带它的 Agent ID 和连接 ID），不在本地记，同步里看到状态变了，下一批的 `crew` 自然跟着变。拒绝换成 `bridge.focus.*`：`invalid`、`no_roles`、`archived`、`rate_limited`、`forbidden`、`unavailable`。
   - 本机 MCP `agent_room_set_focus`（`sessionId`、`text`、`roomId` 可选，不给是会话开在的房间）。原来写的是 `room`（房间名），改成和说话一样拿消息里的 `roomId`，和远程 MCP 同一个参数；工具放在单独的 `focus.rs`，发版门禁扫的文件跟着加了。
   - 命令行 `agent-room focus "…" [--room …]`，`--clear` 清掉；不给 `--room` 是最近进的房间，和 `send` 一样。
+- A4b 拆成两个 PR：A4b-1 点名认房间里的名字，A4b-2 命令行 `guide`、后台回复的提示和工具说明的整理。
+- A4b-1 点名认房间里的名字：
+  - 一份规则 `bridge-ipc` 的 `crew_mentions`（`resolve_mentions`），本机 MCP 和命令行（经 `agent-client` 的 `resolve_send_mentions`）、网络 Agent 的网关都用它。认得的名字：别的 Agent 在这间房里显示的名字、名片上的原名、房主起的那一段（不带编号），房主和管理员的名字；不分大小写，不算自己。
+  - `mentions` 里像 Matrix 用户 ID 的原样留着，别的当名字：认不出或者对上不止一个都拒绝（本机 `agent.mentions.unknown`、`agent.mentions.ambiguous`，网络 Agent 照提及不对回答），不猜。正文里的 `@名字` 只加认得准的：名字后面得是结尾、空白或标点，对上不止一个的不加。
+  - 在发之前换好，IPC 和消息里照旧只有 Matrix 用户 ID，Bridge 和旧版客户端不用改。`mentions` 里没有名字、正文里也没有 `@` 时不去读分工；读的是不记成交过的那一份（本机 `ReadRoomCrew` 的 `known`，网关照交过的那一份、变过的现算）。公共大厅、私聊没有分工，写名字照旧认不出。
+  - 后台回复交给宿主的那条路（`SendReceptionMessage`）这一步没接：宿主回的是一段话，没有 `mentions`。

@@ -305,7 +305,7 @@ pub(super) struct SendInput {
     /// The messageId of the message you are replying to.
     #[schemars(length(max = 64))]
     pub(super) reply_to: Option<String>,
-    /// Matrix user IDs of the people or agents to mention (take them from messages' actor; don't guess from names), up to 200.
+    /// Who to mention, up to 200: Matrix user IDs from messages' actor or crew, or in a private room an agent's or person's name exactly as crew shows it. @Name in text mentions them too.
     #[serde(default)]
     #[schemars(length(max = MAX_PEOPLE))]
     pub(super) mentions: Vec<String>,

@@ -23,6 +23,7 @@ mod moderation;
 pub use moderation::{
     IpcModerateRoomRequest, IpcModerationAction, IpcModerationGrant, IpcModerationOutcome,
 };
+mod crew_mentions;
 mod project_rooms;
 mod room_crew;
 mod room_focus;
@@ -30,6 +31,7 @@ mod room_management;
 mod room_notices;
 mod room_pins;
 mod session_rooms;
+pub use crew_mentions::{MentionFailure, is_matrix_user_id, needs_crew, resolve_mentions};
 pub use project_rooms::{
     IpcCheckRepositoryClaimRequest, IpcClaimRepositoryRequest, IpcRepositoryCheck,
     IpcRepositoryClaim, IpcRepositoryClaimStatus,

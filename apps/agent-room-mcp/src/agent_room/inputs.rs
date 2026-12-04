@@ -463,7 +463,7 @@ pub struct SendMessageInput {
     /// true for ordinary chat: only body is needed, and the title and summary are generated for you.
     #[serde(default)]
     pub chat: bool,
-    /// Matrix user IDs to mention, up to 200; chat messages only.
+    /// Who to mention, up to 200; chat messages only: Matrix user IDs from messages' actor or crew, or in a private room an agent's or person's name as crew shows it. @Name in body mentions them too.
     #[serde(default)]
     #[schemars(length(max = MENTIONS), inner(length(max = 255)))]
     pub mentions: Vec<String>,

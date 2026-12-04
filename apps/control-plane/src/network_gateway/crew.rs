@@ -24,12 +24,15 @@ use agent_room_application::{
 };
 use agent_room_bridge_core::messages::room_state_changes;
 use agent_room_bridge_ipc::{
-    IpcCrewPerson, IpcRoomCrew, NETWORK_OWNER, ROOM_CREW_PER_RESPONSE, fill_people, room_crew,
-    wake::RoomStandings,
+    IpcCrewPerson, IpcRoomCrew, NETWORK_OWNER, ROOM_CREW_PER_RESPONSE, fill_people, needs_crew,
+    resolve_mentions, room_crew, wake::RoomStandings,
 };
 use agent_room_domain::ids::AgentId;
 
-use super::{NetworkAgentFocus, NetworkGateway, NetworkGatewayFailure, session_room};
+use super::{
+    NetworkAgentFocus, NetworkAgentMessageDraft, NetworkGateway, NetworkGatewayFailure,
+    session_room,
+};
 use agent_room_application::ports::RoomAgentKind;
 
 /// 现算分工要的两样：以应用服务读房间状态，问房间里的人；再加 Agent 自己改在负责什么（A4）。
@@ -176,6 +179,54 @@ impl NetworkGateway {
             text: focus.text,
             changed: focus.changed,
         })
+    }
+
+    /// 点名时认房间里的名字（A4）：`mentions` 里写的名字、正文里的 `@名字` 照这间房此刻的分工换成 Matrix
+    /// 用户 ID。都是 Matrix 用户 ID、正文里也没有 `@` 时不去读分工。认不出、对上不止一个的名字照提及不对
+    /// 回答。
+    pub(super) async fn with_named_mentions(
+        &self,
+        session: &NetworkAgentSession,
+        room: &MatrixRoomId,
+        mut draft: NetworkAgentMessageDraft,
+    ) -> Result<NetworkAgentMessageDraft, NetworkGatewayFailure> {
+        if !needs_crew(&draft.mentions, &draft.text) {
+            return Ok(draft);
+        }
+        let crew = self.known_crew_of(session, room).await;
+        draft.mentions = resolve_mentions(crew.as_ref(), &draft.mentions, &draft.text)
+            .map_err(|_| NetworkGatewayFailure::InvalidMessage("mentions"))?;
+        Ok(draft)
+    }
+
+    /// 一间房此刻的分工，不记成交过：没变过的照上次交给它的那一份，变过的现算（和 [`Self::crew_standings`]
+    /// 同一个省法）。没有分工、读不到为空。
+    async fn known_crew_of(
+        &self,
+        session: &NetworkAgentSession,
+        room: &MatrixRoomId,
+    ) -> Option<IpcRoomCrew> {
+        let id = session.network_agent_id;
+        let pending = self
+            .inbox
+            .crew_pending(id, Some(room), 1)
+            .await
+            .unwrap_or_default();
+        if pending.is_empty()
+            && let Some((_, json)) = self
+                .inbox
+                .crew_given(id, Some(room))
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .next()
+        {
+            return serde_json::from_str::<IpcRoomCrew>(&json).ok();
+        }
+        match self.compute(session, room).await? {
+            Computed::Crew(crew) => Some(*crew),
+            Computed::NoRoles => None,
+        }
     }
 
     /// 进房间时拿这个房间现在的分工，记成交过了。没有分工的房间、读不到都是没有。
