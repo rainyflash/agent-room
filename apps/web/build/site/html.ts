@@ -46,6 +46,8 @@ export type SiteAssets = {
   };
   readonly mark: string;
   readonly icon: string;
+  /** 512×512 的方形图标，结构化数据里的 `logo`。 */
+  readonly logo: string;
   readonly socialPreview: string;
 };
 
@@ -100,25 +102,43 @@ function jsonLdScript(data: object): string {
   return `<script type="application/ld+json">${json}</script>`;
 }
 
+/** 页面语言对应的 Open Graph 地区写法。 */
+function ogLocale(language: SiteLanguage): string {
+  return language === 'en' ? 'en_US' : 'zh_CN';
+}
+
+/**
+ * 每种语言的版本在 `hreflang` 里怎么写。中文页另标一个不带地区的 `zh`：只标 `zh-CN` 时，
+ * 台湾、香港、新加坡的中文用户对不上，搜索引擎就给他们 `x-default` 的英文页。
+ */
+export function hreflangs(alternates: Partial<Record<SiteLanguage, string>>): [string, string][] {
+  const entries: [string, string][] = [];
+  for (const [language, path] of Object.entries(alternates)) {
+    entries.push([language, path]);
+    if (language === 'zh-CN') entries.push(['zh', path]);
+  }
+  if (alternates.en !== undefined) entries.push(['x-default', alternates.en]);
+  return entries;
+}
+
 function head(page: PageHead, context: PageContext): string {
   const { assets } = context;
-  const alternates = Object.entries(page.alternates ?? {}).map(
+  const alternates = hreflangs(page.alternates ?? {}).map(
     ([language, path]) =>
       `<link rel="alternate" hreflang="${language}" href="${escapeHtml(absolute(path))}">`,
   );
-  const englishAlternate = page.alternates?.en;
-  if (englishAlternate !== undefined) {
-    alternates.push(
-      `<link rel="alternate" hreflang="x-default" href="${escapeHtml(absolute(englishAlternate))}">`,
-    );
-  }
+  const otherLocales = Object.keys(page.alternates ?? {})
+    .filter((language): language is SiteLanguage => language !== page.language)
+    .map((language) => `<meta property="og:locale:alternate" content="${ogLocale(language)}">`);
   const canonical = absolute(page.path);
   const lines = [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(page.title)}</title>`,
     `<meta name="description" content="${escapeHtml(page.description)}">`,
-    page.indexable === false ? '<meta name="robots" content="noindex">' : '',
+    page.indexable === false
+      ? '<meta name="robots" content="noindex">'
+      : '<meta name="robots" content="max-image-preview:large">',
     page.indexable === false ? '' : `<link rel="canonical" href="${escapeHtml(canonical)}">`,
     ...alternates,
     '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">',
@@ -128,7 +148,8 @@ function head(page: PageHead, context: PageContext): string {
     `<meta property="og:title" content="${escapeHtml(page.title)}">`,
     `<meta property="og:description" content="${escapeHtml(page.description)}">`,
     `<meta property="og:url" content="${escapeHtml(canonical)}">`,
-    `<meta property="og:locale" content="${page.language === 'en' ? 'en_US' : 'zh_CN'}">`,
+    `<meta property="og:locale" content="${ogLocale(page.language)}">`,
+    ...otherLocales,
     `<meta property="og:image" content="${escapeHtml(absolute(assets.socialPreview))}">`,
     '<meta property="og:image:width" content="1280">',
     '<meta property="og:image:height" content="640">',
@@ -138,8 +159,11 @@ function head(page: PageHead, context: PageContext): string {
     `<link rel="apple-touch-icon" href="${assets.icon}">`,
     `<link rel="preload" href="${assets.font}" as="font" type="font/woff2" crossorigin>`,
     `<link rel="stylesheet" href="${assets.css}">`,
-    // 语言跳转要在页面画出来之前做，所以放在头里、不加 defer；文件很小。
-    `<script src="${assets.script}"></script>`,
+    // 语言跳转只在英文首页做，要在页面画出来之前，所以那一页放在头里、不加 defer（文件很小）；
+    // 别的页只用它改下载按钮，加 defer 不挡着画页面。
+    page.path === '/'
+      ? `<script src="${assets.script}"></script>`
+      : `<script defer src="${assets.script}"></script>`,
     ...(page.jsonLd ?? []).map(jsonLdScript),
   ];
   return lines.filter((line) => line !== '').join('\n');
