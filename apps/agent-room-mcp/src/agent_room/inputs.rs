@@ -5,7 +5,7 @@ use agent_room_bridge_ipc::{
     IpcListPreviewsRequest, IpcMessageProvenance, IpcMessageSensitivity, IpcMessagesAroundRequest,
     IpcMethod, IpcModerateRoomRequest, IpcModerationAction, IpcOpenContentRequest,
     IpcOpenHostSessionRequest, IpcPublicRoomJoinMode, IpcRemoveAgentRequest, IpcRoomAccessAction,
-    IpcRoomHistoryRequest, IpcSendMessageRequest,
+    IpcRoomHistoryRequest, IpcSendMessageRequest, IpcSetFocusRequest,
     limits::{
         AROUND_MESSAGES, EVENT_ID_BYTES, HANDOFF_PAGE_SIZE, INLINE_TEXT_BYTES, LANGUAGE_BYTES,
         MEDIA_TYPE_BYTES, MENTIONS, MESSAGE_FROM_BYTES, MESSAGE_LOOKUP_IDS, PRESENCE_TARGETS,
@@ -837,6 +837,29 @@ impl From<RemoveAgentInput> for IpcRemoveAgentRequest {
         Self {
             agent_id: input.agent_id,
             catalog_id: None,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetFocusInput {
+    /// This task's sessionId (from `agent_room_join` or `agent_room_open_session`).
+    #[schemars(length(equal = UUID_TEXT_CHARACTERS))]
+    pub session_id: String,
+    /// What you are working on in this room: one line, at most 40 characters. An empty string clears it.
+    #[schemars(length(max = 40))]
+    pub text: String,
+    /// Which room: a message's roomId; omit for the room your session opened in (the first one this task joined).
+    #[schemars(length(min = 1, max = ROOM_ID_BYTES))]
+    pub room_id: Option<String>,
+}
+
+impl From<SetFocusInput> for IpcSetFocusRequest {
+    fn from(input: SetFocusInput) -> Self {
+        Self {
+            room_id: input.room_id,
+            text: input.text,
         }
     }
 }

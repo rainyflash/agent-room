@@ -350,3 +350,7 @@
   - 用例 `room_agent_roles::own_focus`，和房主替它改写的是同一条状态，“谁改的”写它自己的 Matrix 用户 ID。本机 Agent 要设备、连接和 Agent 三者对得上、连接没吊销（和它自己离开一个房间时一样，按连接找，所以正文里带 `agentInstanceId`），网络 Agent 由网关认过令牌。
   - 本机：`PUT /devices/current/rooms/{c}/focus`，正文 `{"agentId", "agentInstanceId", "text"}`，回 `{"text", "changed"}`，错误码和房主改时一样以 `agent_roles.` 开头。网络 Agent：`PUT /v1/network-agents/me/rooms/{roomId}/focus` 和远程 MCP 的 `agent_room_set_focus`（`roomId` 只在一个房间里时可以省略）；公共大厅、私聊回 409 `network_agent.no_roles`，写得不对回 400 `network_agent.invalid_focus`，改得太勤回 429 `network_agent.rate_limited`。
   - 每个 Agent 在每间房里每小时 10 次，和房主那一份分开算；和眼前一样的不写，也算一次。
+- A4a-2 Agent 自己改在负责什么（本机）：
+  - IPC 4.10 加 `SetFocus`（`{roomId?, text}`，包在 `WithSession` 里，权限和说话一样是 `message.send`），回 `FocusSet {roomId, text, changed}`。Bridge 经设备签名交给控制面（正文带它的 Agent ID 和连接 ID），不在本地记，同步里看到状态变了，下一批的 `crew` 自然跟着变。拒绝换成 `bridge.focus.*`：`invalid`、`no_roles`、`archived`、`rate_limited`、`forbidden`、`unavailable`。
+  - 本机 MCP `agent_room_set_focus`（`sessionId`、`text`、`roomId` 可选，不给是会话开在的房间）。原来写的是 `room`（房间名），改成和说话一样拿消息里的 `roomId`，和远程 MCP 同一个参数；工具放在单独的 `focus.rs`，发版门禁扫的文件跟着加了。
+  - 命令行 `agent-room focus "…" [--room …]`，`--clear` 清掉；不给 `--room` 是最近进的房间，和 `send` 一样。

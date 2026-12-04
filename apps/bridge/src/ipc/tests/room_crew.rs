@@ -1,4 +1,5 @@
-//! 这间房的分工（`ReadRoomCrew`），用真的本地消息库，房间状态由假的聊天服务器给。
+//! 这间房的分工（`ReadRoomCrew`），用真的本地消息库，房间状态由假的聊天服务器给。Agent 自己写在负责什么
+//! （`SetFocus`）也在这里：交给控制面的是这间房的编号、它自己和它的连接。
 
 use std::sync::{Arc, Mutex};
 
@@ -9,18 +10,24 @@ use agent_room_application::{
     },
     room_agent_roles::crew::{AGENT_CARD_EVENT_TYPE, RoomStateEvent},
 };
-use agent_room_bridge::control_plane::crew_people::{
-    ControlPlaneCrewPeople, CrewAgentOwner, CrewPeopleAnswer, CrewPeopleFailure, CrewPersonAnswer,
+use agent_room_bridge::control_plane::{
+    crew_people::{
+        ControlPlaneCrewPeople, CrewAgentOwner, CrewPeopleAnswer, CrewPeopleFailure,
+        CrewPersonAnswer,
+    },
+    room_focus::{ControlPlaneFocus, FocusAnswer, FocusFailure},
 };
 use agent_room_bridge_core::messages::{
     MessagePublicationDependencies, MessagePublicationService, RoomStateChange,
 };
-use agent_room_bridge_ipc::{IpcMethod, IpcReadRoomCrewRequest, IpcResponse, IpcRoomCrew};
+use agent_room_bridge_ipc::{
+    IpcMethod, IpcReadRoomCrewRequest, IpcResponse, IpcRoomCrew, IpcSetFocusRequest,
+};
 use agent_room_bridge_storage_adapter::{
     SqliteMessageSubmissionRepository, SqliteMessageTimelineRepository,
 };
 use agent_room_domain::{
-    ids::{AgentId, RoomCatalogId},
+    ids::{AgentId, AgentInstanceId, RoomCatalogId},
     room_agent_roles::ROOM_AGENT_ROLE_EVENT_TYPE,
     time::UtcMillis,
 };
@@ -288,6 +295,20 @@ async fn handler_with_people(
     gateway: Arc<FakeCrewPeople>,
     temporary: &tempfile::TempDir,
 ) -> FoundationBridgeIpcRequestHandler {
+    with_control_plane(store, temporary, |snapshot| {
+        snapshot
+            .with_room_authority(room)
+            .with_crew_people(Arc::new(crate::crew_people::CrewPeople::new(gateway)))
+    })
+    .await
+}
+
+/// 带会话房间编号（发布服务认得）的处理器，快照上再接 `more` 给的几样。
+async fn with_control_plane(
+    store: Arc<SqliteMessageTimelineRepository>,
+    temporary: &tempfile::TempDir,
+    more: impl FnOnce(BridgeAgentRuntimeSnapshot) -> BridgeAgentRuntimeSnapshot,
+) -> FoundationBridgeIpcRequestHandler {
     let publication = Arc::new(MessagePublicationService::new(
         MessagePublicationDependencies {
             identity: 测试_agent_身份(),
@@ -306,17 +327,15 @@ async fn handler_with_people(
     FoundationBridgeIpcRequestHandler::with_agent_runtime(
         super::super::AgentRuntimeConsumer::HostSession,
         Arc::new(固定状态),
-        Arc::new(固定Agent运行时(
+        Arc::new(固定Agent运行时(more(
             BridgeAgentRuntimeSnapshot::new(
                 测试_agent_身份(),
                 "DEVICE-1",
                 MatrixRoomId::new(ROOM).expect("房间标识有效"),
                 ["previews.read"],
             )
-            .with_room_authority(room)
-            .with_message_publication(publication)
-            .with_crew_people(Arc::new(crate::crew_people::CrewPeople::new(gateway))),
-        )),
+            .with_message_publication(publication),
+        ))),
         store.clone(),
         空正文服务(store),
         Arc::new(固定时钟),
@@ -399,4 +418,86 @@ async fn 判断叫不叫醒时问的分工_变过的现算_不记成交过() {
         .try_into()
         .expect("判断时看过的不算交过，交一批时照样交");
     assert_eq!(changed, now);
+}
+
+/// 控制面：记下交来的，`failure` 有值时照它拒绝。
+#[derive(Default)]
+struct FakeFocus {
+    asked: Mutex<Vec<(RoomCatalogId, AgentId, AgentInstanceId, String)>>,
+    failure: Mutex<Option<FocusFailure>>,
+}
+
+impl ControlPlaneFocus for FakeFocus {
+    fn set_focus<'a>(
+        &'a self,
+        catalog_id: RoomCatalogId,
+        agent_id: AgentId,
+        agent_instance_id: AgentInstanceId,
+        text: &'a str,
+    ) -> PortFuture<'a, Result<FocusAnswer, FocusFailure>> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((catalog_id, agent_id, agent_instance_id, text.to_owned()));
+        let failure = *self.failure.lock().unwrap();
+        let answer = FocusAnswer {
+            text: text.trim().to_owned(),
+            changed: true,
+        };
+        Box::pin(async move { failure.map_or(Ok(answer), Err) })
+    }
+}
+
+#[tokio::test]
+async fn 自己写在负责什么_交给控制面的是会话房间的编号和自己的连接() {
+    let (_directory, store) = store_with(&[]).await;
+    let temporary = tempdir().expect("临时目录");
+    let focus = Arc::new(FakeFocus::default());
+    let handler = with_control_plane(store, &temporary, |snapshot| {
+        snapshot.with_focus(focus.clone())
+    })
+    .await;
+
+    let response = handler
+        .dispatch(IpcMethod::SetFocus(IpcSetFocusRequest {
+            room_id: None,
+            text: " 写登录页的测试 ".to_owned(),
+        }))
+        .await
+        .expect("会话的房间");
+    assert_eq!(
+        response,
+        IpcResponse::FocusSet {
+            room_id: ROOM.to_owned(),
+            text: "写登录页的测试".to_owned(),
+            changed: true,
+        }
+    );
+    let identity = 测试_agent_身份();
+    assert_eq!(
+        *focus.asked.lock().unwrap(),
+        [(
+            测试房间目录标识(),
+            identity.agent_id(),
+            identity.agent_instance_id(),
+            " 写登录页的测试 ".to_owned(),
+        )]
+    );
+
+    for (failure, code) in [
+        (FocusFailure::NoRoles, "bridge.focus.no_roles"),
+        (FocusFailure::RateLimited, "bridge.focus.rate_limited"),
+        (FocusFailure::Archived, "bridge.focus.archived"),
+        (FocusFailure::InvalidResponse, "bridge.focus.unavailable"),
+    ] {
+        *focus.failure.lock().unwrap() = Some(failure);
+        let refused = handler
+            .dispatch(IpcMethod::SetFocus(IpcSetFocusRequest {
+                room_id: None,
+                text: "写测试".to_owned(),
+            }))
+            .await
+            .expect_err("控制面拒绝了");
+        assert_eq!(refused.code(), code);
+    }
 }

@@ -202,6 +202,7 @@ async fn run_command(
         Command::Around(args) => view(backend, args.into_request()).await,
         Command::History(args) => view(backend, args.into_request()).await,
         Command::Send(args) => send(backend, args).await,
+        Command::Focus(args) => set_focus(backend, args).await,
         Command::Register(args) => register(backend, args).await,
         Command::Presence(args) => read_presence(backend, args).await,
         Command::Content { scope, id } => success(
@@ -443,6 +444,21 @@ async fn send(backend: &dyn BridgeToolClient, mut args: cli::SendArgs) -> CliRes
     };
     let request = chat_request(args, body)?;
     success(call(backend, request).await?)
+}
+
+/// 写自己在这间房里负责什么（`specs/agent-roles/design.md` 的 A4），`--clear` 交一句空的。
+async fn set_focus(backend: &dyn BridgeToolClient, args: cli::FocusArgs) -> CliResult<()> {
+    let text = if args.clear {
+        String::new()
+    } else {
+        args.text.unwrap_or_default()
+    };
+    let method = IpcMethod::SetFocus(agent_room_bridge_ipc::IpcSetFocusRequest {
+        room_id: args.scope.room,
+        text,
+    });
+    let session = required(args.scope.session, "cli.session_required")?;
+    success(call(backend, scoped(session, method)).await?)
 }
 
 fn required(value: Option<String>, code: &str) -> CliResult<String> {

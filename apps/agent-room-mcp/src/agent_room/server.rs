@@ -68,7 +68,8 @@ impl AgentRoomMcpServer {
             tool_router: Self::tool_router()
                 + Self::room_tools()
                 + Self::moderation_tools()
-                + Self::project_tools(),
+                + Self::project_tools()
+                + Self::focus_tools(),
         }
     }
 
@@ -1332,6 +1333,7 @@ enum ExpectedResponse {
     Presence,
     OpenedContent,
     SentMessage,
+    FocusSet,
     PendingTargetedHandoffs,
     ConsumedHandoff,
     DeclinedHandoff,
@@ -1366,6 +1368,7 @@ impl ExpectedResponse {
                 | (Self::Presence, IpcResponse::Presence { .. })
                 | (Self::OpenedContent, IpcResponse::OpenedContent { .. })
                 | (Self::SentMessage, IpcResponse::SentMessage { .. })
+                | (Self::FocusSet, IpcResponse::FocusSet { .. })
                 | (
                     Self::PendingTargetedHandoffs,
                     IpcResponse::PendingTargetedHandoffs { .. }
@@ -1404,6 +1407,7 @@ impl ExpectedResponse {
             Self::Presence => "presence",
             Self::OpenedContent => "opened_content",
             Self::SentMessage => "sent_message",
+            Self::FocusSet => "focus_set",
             Self::PendingTargetedHandoffs => "pending_targeted_handoffs",
             Self::ConsumedHandoff => "consumed_handoff",
             Self::DeclinedHandoff => "declined_handoff",
@@ -1477,6 +1481,7 @@ const fn response_name(response: &IpcResponse) -> &'static str {
         IpcResponse::RoomNotices { .. } => "room_notices",
         IpcResponse::RoomPins { .. } => "room_pins",
         IpcResponse::RoomCrew { .. } => "room_crew",
+        IpcResponse::FocusSet { .. } => "focus_set",
         IpcResponse::Presence { .. } => "presence",
         IpcResponse::OpenedContent { .. } => "opened_content",
         IpcResponse::PublishedStatus { .. } => "published_status",
@@ -1588,6 +1593,7 @@ fn recovery_for(code: &str) -> &'static str {
         _ => rooms::recovery_for(code)
             .or_else(|| moderation::recovery_for(code))
             .or_else(|| project_rooms::recovery_for(code))
+            .or_else(|| focus::recovery_for(code))
             .unwrap_or("Check the Agent Room Bridge status and logs, fix what the error code points to, then retry."),
     }
 }
@@ -1600,6 +1606,9 @@ mod rooms;
 
 #[path = "project_rooms.rs"]
 mod project_rooms;
+
+#[path = "focus.rs"]
+mod focus;
 
 #[cfg(test)]
 #[path = "session_tests.rs"]
@@ -1631,7 +1640,7 @@ mod tests {
             inputs::{
                 GetPresenceInput, HandoffInput, ListHandoffsInput, ListPreviewsInput,
                 MessageProvenanceInput, MessageSensitivityInput, OpenContentInput,
-                SendMessageInput, SessionInput,
+                SendMessageInput, SessionInput, SetFocusInput,
             },
         },
         AgentRoomMcpServer, REMOTE_CONTENT_WARNING, SERVER_INSTRUCTIONS,
@@ -1761,6 +1770,7 @@ mod tests {
                 "agent_room_room_access",
                 "agent_room_room_messages",
                 "agent_room_send_message",
+                "agent_room_set_focus",
                 "agent_room_wait_for_messages",
             ]
         );
@@ -1826,6 +1836,11 @@ mod tests {
             hints["agent_room_send_message"],
             (Some(false), Some(false), Some(false), Some(true))
         );
+        // 写在负责什么：一样的再写一次没有变化，收得回来（清掉、改别的）。
+        assert_eq!(
+            hints["agent_room_set_focus"],
+            (Some(false), Some(false), Some(true), Some(true))
+        );
         assert_eq!(
             hints["agent_room_matrix_security"],
             (Some(false), Some(false), Some(false), Some(true))
@@ -1866,6 +1881,43 @@ mod tests {
             hints["agent_room_leave_room"],
             (Some(false), Some(true), Some(true), Some(true))
         );
+    }
+
+    #[tokio::test]
+    async fn 写在负责什么只转发会话里的_set_focus_拒绝时说下一步() {
+        let fake = Arc::new(FakeBridgeClient::with_responses(vec![
+            Ok(IpcResponse::FocusSet {
+                room_id: "!room:example.test".to_owned(),
+                text: "写测试".to_owned(),
+                changed: true,
+            }),
+            Err(BridgeToolFailure::new(
+                "bridge.focus.rate_limited",
+                IpcErrorCategory::DependencyUnavailable,
+                true,
+                BTreeMap::new(),
+            )),
+        ]));
+        let server = AgentRoomMcpServer::new(fake.clone());
+        let input = || SetFocusInput {
+            session_id: SESSION_ID.to_owned(),
+            text: "写测试".to_owned(),
+            room_id: None,
+        };
+
+        let result = server.set_focus(Parameters(input())).await;
+        assert_ne!(result.is_error, Some(true));
+        assert_eq!(
+            result.structured_content.expect("结构化数据")["text"],
+            "写测试"
+        );
+        let refused = server.set_focus(Parameters(input())).await;
+        assert_eq!(refused.is_error, Some(true));
+        assert!(
+            format!("{:?}", refused.content).contains("10 times per room per hour"),
+            "{refused:?}"
+        );
+        assert_eq!(fake.method_names(), ["set_focus", "set_focus"]);
     }
 
     #[tokio::test]

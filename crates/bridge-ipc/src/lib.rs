@@ -25,6 +25,7 @@ pub use moderation::{
 };
 mod project_rooms;
 mod room_crew;
+mod room_focus;
 mod room_management;
 mod room_notices;
 mod room_pins;
@@ -37,6 +38,7 @@ pub use room_crew::{
     IpcCrewMember, IpcCrewPerson, IpcReadRoomCrewRequest, IpcRoomCrew, MAX_CREW_AGENTS,
     NETWORK_OWNER, ROOM_CREW_PER_RESPONSE, fill_people, room_crew,
 };
+pub use room_focus::{FOCUS_TEXT_BYTES, IpcSetFocusRequest};
 pub use room_management::{
     IpcAnswerKnockRequest, IpcCreateRoomRequest, IpcInvitePersonRequest, IpcRemoveAgentRequest,
     IpcRoomAccess, IpcRoomAccessAction, IpcRoomAccessRequest, IpcRoomCode, IpcRoomKnock,
