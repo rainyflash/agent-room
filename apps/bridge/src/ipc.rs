@@ -278,15 +278,10 @@ impl BridgeIpcRequestHandler for FoundationBridgeIpcRequestHandler {
                 IpcMethod::ReadInbox(request) => self.agent_runtime()?.read_inbox(request).await,
                 IpcMethod::WaitInbox(request) => self.agent_runtime()?.wait_inbox(request).await,
                 IpcMethod::AckInbox(request) => self.agent_runtime()?.ack_inbox(request).await,
-                IpcMethod::ReadRoomNotices(request) => {
-                    self.agent_runtime()?.read_room_notices(request).await
-                }
-                IpcMethod::ReadRoomPins(request) => {
-                    self.agent_runtime()?.read_room_pins(request).await
-                }
-                IpcMethod::ReadRoomCrew(request) => {
-                    self.agent_runtime()?.read_room_crew(request).await
-                }
+                room_state @ (IpcMethod::ReadRoomNotices(_)
+                | IpcMethod::ReadRoomPins(_)
+                | IpcMethod::ReadRoomCrew(_)
+                | IpcMethod::SetFocus(_)) => self.agent_runtime()?.room_state(room_state).await,
                 view @ (IpcMethod::GetMessages(_)
                 | IpcMethod::MessagesAround(_)
                 | IpcMethod::RoomHistory(_)) => self.agent_runtime()?.view(view).await,

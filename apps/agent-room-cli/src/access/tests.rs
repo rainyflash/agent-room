@@ -447,6 +447,12 @@ async fn 接入时问这次进的房间现在的公告() {
     );
 }
 
+fn focus_command(words: &[&str]) -> std::result::Result<crate::cli::Cli, clap::Error> {
+    <crate::cli::Cli as clap::Parser>::try_parse_from(
+        ["agent-room", "focus"].iter().chain(words).copied(),
+    )
+}
+
 #[tokio::test]
 async fn 进了别的房间说话默认是它_离开它以后回到第一个房间_第一个房间离不开() {
     let directory = tempfile::tempdir().unwrap();
@@ -500,6 +506,18 @@ async fn 进了别的房间说话默认是它_离开它以后回到第一个房�
         panic!("是发消息");
     };
     assert_eq!(args.room.as_deref(), Some("!weekly:test.invalid"));
+    // 写在负责什么也一样；要么写一句，要么 --clear。
+    let parse = focus_command;
+    let mut focus = parse(&["写周报"]).unwrap().command;
+    apply_context(&mut focus, &saved).unwrap();
+    let Command::Focus(args) = focus else {
+        panic!("是写在负责什么");
+    };
+    assert_eq!(args.scope.room.as_deref(), Some("!weekly:test.invalid"));
+    assert_eq!(args.text.as_deref(), Some("写周报"));
+    assert!(parse(&[]).is_err(), "什么都不给不行");
+    assert!(parse(&["写周报", "--clear"]).is_err(), "不能又写又清");
+    assert!(parse(&["--clear"]).is_ok());
     let mut asked = Some("GAME DEV".to_owned());
     let mut session = None;
     set_scope(&mut session, Some(&mut asked), RoomScope::Current, &saved).unwrap();

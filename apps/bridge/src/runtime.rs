@@ -654,6 +654,8 @@ struct BridgeAgentRuntimeState {
     push_hints: Arc<crate::push_hints::PushHints>,
     /// 分工里的人：房间里别的 Agent 是谁的、房主和管理员。
     crew_people: Arc<crate::crew_people::CrewPeople>,
+    /// Agent 自己写在负责什么。
+    focus: Arc<dyn agent_room_bridge::control_plane::room_focus::ControlPlaneFocus>,
 }
 
 impl BridgeAgentRuntimeState {
@@ -661,6 +663,7 @@ impl BridgeAgentRuntimeState {
         owner: Option<Arc<dyn agent_room_bridge_core::ports::BridgeOwnerRecord>>,
         push_hints: Arc<crate::push_hints::PushHints>,
         crew_people: Arc<crate::crew_people::CrewPeople>,
+        focus: Arc<dyn agent_room_bridge::control_plane::room_focus::ControlPlaneFocus>,
     ) -> Self {
         let (snapshot, _receiver) = watch::channel(None);
         Self {
@@ -668,6 +671,7 @@ impl BridgeAgentRuntimeState {
             owner,
             push_hints,
             crew_people,
+            focus,
         }
     }
 
@@ -698,6 +702,7 @@ impl BridgeAgentRuntimeState {
             .with_room_entry(online.room_entry.clone())
             .with_push_hints(self.push_hints.clone())
             .with_crew_people(self.crew_people.clone())
+            .with_focus(self.focus.clone())
             .with_owner(self.owner.as_ref().and_then(|record| record.owner())),
         ));
     }
@@ -893,7 +898,7 @@ async fn initialize_agent_session(
     Ok(Some(runtime))
 }
 
-/// 发布给 IPC 的快照里那几样经控制面的：主人记录、推送提示、分工里的人。
+/// 发布给 IPC 的快照里那几样经控制面的：主人记录、推送提示、分工里的人、写在负责什么。
 fn compose_agent_runtime_state(
     http: &ControlPlaneHttpConfig,
     device_session: &Arc<BridgeSessionService>,
@@ -912,10 +917,18 @@ fn compose_agent_runtime_state(
         )
         .map_err(|error| BridgeRuntimeError::configuration(error.to_string()))?,
     )));
+    let focus = Arc::new(
+        agent_room_bridge::control_plane::room_focus::ReqwestControlPlaneFocus::new(
+            http,
+            device_session.clone(),
+        )
+        .map_err(|error| BridgeRuntimeError::configuration(error.to_string()))?,
+    );
     Ok(Arc::new(BridgeAgentRuntimeState::new(
         device_session.owner_record(),
         push_hints,
         crew_people,
+        focus,
     )))
 }
 

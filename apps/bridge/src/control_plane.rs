@@ -59,6 +59,7 @@ mod lobbies;
 mod message_content;
 mod project_rooms;
 pub mod push_hints;
+pub mod room_focus;
 mod room_management;
 mod rooms;
 mod targeted_handoffs;

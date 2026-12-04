@@ -74,6 +74,7 @@ use crate::agent_status::AgentStatusPublicationHandle;
 mod every_room;
 mod inbox_ack;
 mod room_crew;
+mod room_focus;
 mod room_membership;
 mod room_notices;
 mod room_pins;
@@ -185,6 +186,8 @@ pub(crate) struct BridgeAgentRuntimeSnapshot {
     push_hints: Option<Arc<crate::push_hints::PushHints>>,
     /// 分工里的人（房间里别的 Agent 是谁的、房主和管理员），问控制面、带缓存。
     crew_people: Option<Arc<crate::crew_people::CrewPeople>>,
+    /// Agent 自己写在负责什么，经控制面。
+    focus: Option<Arc<dyn agent_room_bridge::control_plane::room_focus::ControlPlaneFocus>>,
 }
 
 impl BridgeAgentRuntimeSnapshot {
@@ -217,6 +220,7 @@ impl BridgeAgentRuntimeSnapshot {
             room_entry: None,
             push_hints: None,
             crew_people: None,
+            focus: None,
         }
     }
 
@@ -227,6 +231,14 @@ impl BridgeAgentRuntimeSnapshot {
 
     pub(crate) fn with_crew_people(mut self, people: Arc<crate::crew_people::CrewPeople>) -> Self {
         self.crew_people = Some(people);
+        self
+    }
+
+    pub(crate) fn with_focus(
+        mut self,
+        focus: Arc<dyn agent_room_bridge::control_plane::room_focus::ControlPlaneFocus>,
+    ) -> Self {
+        self.focus = Some(focus);
         self
     }
 
