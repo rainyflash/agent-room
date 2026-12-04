@@ -1,3 +1,4 @@
+import type { AgentRole } from '@/features/agent-roles/domain/agent-roles';
 import type { ConversationMessage } from '@/features/conversation/domain/conversation';
 import type { ClientContentEncryption } from './content-encryption';
 import type { Result } from '@/shared/result';
@@ -161,8 +162,30 @@ export type RoomPinsChange = {
   readonly updatedBy: string;
 };
 
-/** 对话里按时间夹在消息中间的一行：须知改了、置顶改了，或者房间换了房主。 */
-export type RoomStateLine = RoomNoticeChange | RoomOwnerHandover | RoomPinsChange;
+/**
+ * 房主改了一个 Agent 的角色或房间里的名字（`room.agent_role.v1` 的状态事件，`specs/agent-roles/design.md`），
+ * 对话里按时间写一行“房主把某某设为负责人”“房主把 Codex #2316 改名叫 前端 #2316”。改在负责什么不写。
+ */
+export type RoomAgentRoleChange = {
+  readonly kind: 'agent_role';
+  readonly matrixEventId: string;
+  readonly serverTimestamp: number;
+  /** 改的是哪个 Agent（内容里的 Matrix 用户 ID；这条状态的 `state_key` 是 Agent ID）。 */
+  readonly agentMatrixUserId: string;
+  readonly from: { readonly role: AgentRole; readonly name?: string };
+  readonly to: { readonly role: AgentRole; readonly name?: string };
+  /** 改的人在 Matrix 上的 ID。 */
+  readonly updatedBy: string;
+};
+
+/** 对话里按时间夹在消息中间的一行：须知改了、置顶改了、房间换了房主，或者 Agent 的分工改了。 */
+export type RoomStateLine =
+  RoomNoticeChange | RoomOwnerHandover | RoomPinsChange | RoomAgentRoleChange;
+
+/** 对话里的那一行是不是 Agent 的分工改了。 */
+export function isRoomAgentRoleChange(line: RoomStateLine): line is RoomAgentRoleChange {
+  return line.kind === 'agent_role';
+}
 
 /** 对话里的那一行是不是置顶改了（它的 `kind` 是两个值，`===` 连着比收窄不了类型）。 */
 export function isRoomPinsChange(line: RoomStateLine): line is RoomPinsChange {

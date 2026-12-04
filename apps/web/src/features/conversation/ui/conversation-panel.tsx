@@ -21,6 +21,9 @@ import type {
   UndecryptableSummary,
 } from '@/features/messages/domain/message';
 import { RoomNoticeChangeLine } from '@/features/room-notice/ui/room-notice-change';
+import { AgentRoleChangeLine } from '@/features/agent-roles/ui/agent-role-change-line';
+import { useRoomCrew } from '@/features/agent-roles/ui/room-crew-context';
+import { crewNamedMessages } from '@/features/agent-roles/domain/crew-messages';
 import { RoomPinsChangeLine } from '@/features/room-pins/ui/room-pins-change';
 import { eventFocus, resolveFocus } from '../domain/message-focus';
 import { agentRunFoldingEnabled, rememberAgentRunFolding } from '../application/agent-run-folding';
@@ -52,6 +55,7 @@ import type { MessageSubmissionIdFactory } from '@/features/messages/adapters/br
 import type { MessagePublisher } from '@/features/messages/domain/publication';
 import type { TypingNotifier } from '@/features/conversation/domain/typing';
 import {
+  isRoomAgentRoleChange,
   isRoomPinsChange,
   mentionsAccount,
   type RoomMessageSignal,
@@ -131,7 +135,7 @@ function ConversationPanelView({
   onLoadOlder,
   focusMessageId: linkedMessageId = null,
   onLatestDisplayed,
-  messages,
+  messages: signedMessages,
   participants = emptyParticipants,
   memberNames = emptyParticipants,
   publisher,
@@ -154,6 +158,13 @@ function ConversationPanelView({
   const reduceMotion = useReducedMotion();
   const input = useRef<HTMLTextAreaElement>(null);
   const composer = useConversationComposer(publisher, roomId, submissionIds);
+  // 房主给 Agent 起了房间里的名字时，作者那一行、回复、查找都照它写；消息里签的还是原名，不改消息本身
+  // （specs/agent-roles/design.md“房间里的名字”）。
+  const crew = useRoomCrew(variant === 'room' ? roomId : null)?.crew ?? null;
+  const messages = useMemo(
+    () => (crew === null ? signedMessages : crewNamedMessages(signedMessages, crew)),
+    [signedMessages, crew],
+  );
   const self = composer.publication.context.identity;
   const selfId = self?.matrixUserId ?? null;
   // 要去看的那一条：外面指着的（收件箱、查找、地址），或者人点了“回复的是哪句”要跳过去的。
@@ -821,7 +832,14 @@ function ConversationPanelView({
                   key={`state:${line.matrixEventId}`}
                 >
                   {separator}
-                  {isRoomPinsChange(line) ? (
+                  {isRoomAgentRoleChange(line) ? (
+                    <AgentRoleChangeLine
+                      change={line}
+                      names={names}
+                      selfMatrixUserId={selfId}
+                      time={time}
+                    />
+                  ) : isRoomPinsChange(line) ? (
                     <RoomPinsChangeLine
                       change={line}
                       names={names}

@@ -20,6 +20,8 @@ import { RoomPinsActionsContext } from '@/features/room-pins/ui/room-pins-action
 import { ExcerptSelectionContext } from '@/features/room-excerpts/ui/excerpt-selection';
 import { MessageSafetyContext } from '@/features/moderation/ui/message-safety';
 import { MessageSafetyMenu, messageSafetyFor } from '@/features/moderation/ui/message-safety-menu';
+import { RoleTag } from '@/features/agent-roles/ui/role-tag';
+import { useRoomCrew } from '@/features/agent-roles/ui/room-crew-context';
 import type { AgentDelivery } from '../domain/message-delivery';
 import { ChatMarkdown } from './chat-markdown';
 import { MessageAttachment } from './message-attachment';
@@ -106,6 +108,20 @@ export function ConversationMessage({
   const folded = tall && !expanded && onExpandedChange !== undefined;
   const network = useIsNetworkAgent(message.actor.kind === 'agent' ? message.actor.agentId : null);
   const networkLabel = useNetworkAgentLabel();
+  // 房间里的分工：作者是负责人、顾问时名字后面挂小标签；房间里此刻的 Agent 点名字看它的详情（在负责什么、
+  // 原名都在那里）。名字本身已经由对话面板换成了房间里的名字。
+  const crew = useRoomCrew(message.roomId);
+  const role =
+    message.actor.kind === 'agent'
+      ? crew?.crew.members.get(message.actor.matrixUserId)?.role
+      : undefined;
+  const openAgent =
+    message.actor.kind === 'agent' &&
+    crew?.openAgent != null &&
+    crew.originalNames.has(message.actor.matrixUserId)
+      ? crew.openAgent
+      : null;
+  const authorAgentId = message.actor.kind === 'agent' ? message.actor.agentId : null;
   return (
     <article
       className={`conversation-message${own ? ' conversation-message--own' : ''}`}
@@ -135,9 +151,24 @@ export function ConversationMessage({
       </div>
       <div className="conversation-message__body">
         <header>
-          <strong className="ar-name" data-tone={actorTone(message.actor)}>
-            {message.actor.displayName}
-          </strong>
+          {openAgent === null || authorAgentId === null ? (
+            <strong className="ar-name" data-tone={actorTone(message.actor)}>
+              {message.actor.displayName}
+            </strong>
+          ) : (
+            <button
+              className="conversation-message__author ar-name"
+              data-tone={actorTone(message.actor)}
+              onClick={() => {
+                openAgent(authorAgentId);
+              }}
+              title={t('agentRoles.openDetails', { name: message.actor.displayName })}
+              type="button"
+            >
+              {message.actor.displayName}
+            </button>
+          )}
+          <RoleTag role={role} />
           {network ? (
             <span className="conversation-message__origin" title={networkLabel.hint}>
               {networkLabel.label}

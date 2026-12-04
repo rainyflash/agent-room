@@ -65,6 +65,8 @@ export type MatrixMessageTimelineEvent = {
   readonly serverTimestamp: number;
   /** 状态事件才有。同一个类型的普通事件谁都发得了，状态事件要管理员那一级，读的时候要分开。 */
   readonly stateKey?: string;
+  /** 状态事件才有：同一个状态上一版的内容（Matrix 带在 `unsigned.prev_content` 里），没有上一版时不给。 */
+  readonly prevContent?: unknown;
   readonly type: string;
 };
 
@@ -533,6 +535,10 @@ function isNamespacedEvent(eventType: string, namespace: string): boolean {
 
 function toTimelineEvent(event: MatrixEvent): MatrixMessageTimelineEvent {
   const stateKey = event.getStateKey();
+  // SDK 没有上一版时给的是空对象。
+  const previous = stateKey === undefined ? undefined : event.getPrevContent();
+  const prevContent =
+    previous === undefined || Object.keys(previous).length === 0 ? undefined : previous;
   return Object.freeze({
     content: event.getContent(),
     endToEndEncrypted: event.isEncrypted(),
@@ -540,6 +546,7 @@ function toTimelineEvent(event: MatrixEvent): MatrixMessageTimelineEvent {
     sender: event.getSender(),
     serverTimestamp: event.getTs(),
     ...(stateKey === undefined ? {} : { stateKey }),
+    ...(prevContent === undefined ? {} : { prevContent }),
     type: event.getType(),
   });
 }

@@ -98,6 +98,8 @@ export type AppServices = {
   readonly roomNotices?: import('@/features/room-notice/domain/room-notice').RoomNoticeGateway;
   /** 房主和管理员置顶房间里的一句；测试和夹具里可以没有。 */
   readonly roomPins?: import('@/features/room-pins/domain/room-pins').RoomPinsGateway;
+  /** 房主改房间里 Agent 的角色、房间里的名字和在负责什么（specs/agent-roles/design.md）；测试和夹具里可以没有。 */
+  readonly agentRoles?: import('@/features/agent-roles/domain/agent-roles').AgentRolesGateway;
   /** 不登录看公共大厅；不带登录，退出登录时也不会被中止。 */
   readonly publicWatch: PublicWatchGateway;
   readonly roomDirectory: PublicRoomDirectoryGateway;

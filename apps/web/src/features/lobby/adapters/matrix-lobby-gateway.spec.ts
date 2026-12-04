@@ -14,6 +14,50 @@ const AGENT_ID = '01990d9e-8400-7000-8000-000000000001';
 const MATRIX_USER_ID = '@build-agent:agent-room.test';
 
 describe('MatrixLobbyGateway', () => {
+  it('照房主定的分工换好 Agent：房间里的名字接上编号、带角色和在负责什么；绑着别的成员事件的不算', () => {
+    const roleState = (memberEventId: string, name: string) => ({
+      content: {
+        schemaVersion: '1.0',
+        eventType: 'io.github.rainyflash.agentroom.room.agent_role.v1',
+        agentId: AGENT_ID,
+        matrixUserId: MATRIX_USER_ID,
+        memberEventId,
+        role: 'lead',
+        name,
+        updatedBy: '@owner:agent-room.test',
+        updatedAtUnixMs: 1,
+      },
+      sender: '@_agent_room:agent-room.test',
+      stateKey: AGENT_ID,
+    });
+    const read = (memberEventId: string) => {
+      const room: MatrixLobbyRoomSnapshot = {
+        ...snapshot([statusState({ instanceSuffix: '1', status: 'working' })]),
+        crew: {
+          roles: [roleState('$join', '前端')],
+          focuses: [],
+          memberEventIds: new Map([[MATRIX_USER_ID, memberEventId]]),
+        },
+      };
+      const result = new MatrixLobbyGateway(source({ kind: 'ready', room }), () => NOW).read(
+        room.roomId,
+      );
+      return result.ok ? result.value : null;
+    };
+    const named = read('$join');
+    expect(named?.agents[0]).toMatchObject({
+      displayName: '前端',
+      originalName: '构建助手',
+      role: 'lead',
+    });
+    expect(named?.crew?.lead).toBe(MATRIX_USER_ID);
+    // 离开过再进来，成员事件换了一条：回到原名、助手。
+    const rejoined = read('$rejoined');
+    expect(rejoined?.agents[0]?.displayName).toBe('构建助手');
+    expect(rejoined?.agents[0]).not.toHaveProperty('role');
+    expect(rejoined).not.toHaveProperty('crew');
+  });
+
   it('把 Matrix 生命周期故障映射为闭合的大厅失败', () => {
     const unavailable = new MatrixLobbyGateway(source({ kind: 'matrix-unavailable' }), () => NOW);
     const missing = new MatrixLobbyGateway(source({ kind: 'room-not-joined' }), () => NOW);

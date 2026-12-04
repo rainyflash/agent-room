@@ -53,6 +53,8 @@ import type {
 } from '@/features/lobby/domain/workspace-view';
 import type { LobbySceneProjection } from '@/features/lobby/domain/scene-projection';
 import { AgentInspector, type AgentInspectorFailure } from '@/features/lobby/ui/agent-inspector';
+import { RoomCrewContext } from '@/features/agent-roles/ui/room-crew-context';
+import { useRoomCrewView } from '@/features/agent-roles/ui/use-room-crew-view';
 import { AgentRosterPolicyPanel } from './agent-roster-policy-panel';
 import { ListModeRoster } from '@/features/lobby/ui/list-mode-roster';
 import { AgentTablePage } from '@/features/lobby/ui/agent-table-page';
@@ -260,6 +262,7 @@ function ReadyLobby({
     roomNotices,
     roomPins,
     subRooms,
+    agentRoles,
   } = useAppServices();
   const reception = useReceptionEvidence();
   const { url: downloadUrl } = usePublishedDownload(config);
@@ -514,6 +517,14 @@ function ReadyLobby({
     manages: managesThisRoom,
     selfMatrixUserId: principal?.matrixUserId ?? null,
   });
+  // 房间里 Agent 的分工（specs/agent-roles/design.md）：只有房主能改，管理员也不行；归档了谁都不能改。
+  const ownsThisRoom =
+    !archived &&
+    principal !== null &&
+    privateRoomList.data?.ok === true &&
+    privateRoomList.data.value.some(
+      (entry) => entry.catalogId === catalogId && entry.ownerPrincipalId === principal.principalId,
+    );
   const projection = useMemo(
     () => ({
       ...scene,
@@ -539,6 +550,16 @@ function ReadyLobby({
         : undefined,
     roomId: room.roomId,
     spoken: projection.humans ?? noHumans,
+  });
+  const crewView = useRoomCrewView({
+    room,
+    enabled: catalogRoom,
+    catalogId,
+    owner: ownsThisRoom,
+    gateway: agentRoles,
+    selfMatrixUserId: principal?.matrixUserId ?? null,
+    wakeableAgentIds: roster.wakeableAgentIds,
+    openAgent: onSelectedAgentChange,
   });
   const sideColumn = useMediaQuery(roomDeskSideQuery);
   // Agent 表格展开成的整页：只在对话版面的主房间里有。开着私聊时地址里写了也先看私聊。
@@ -1097,9 +1118,10 @@ function ReadyLobby({
     </AnimatePresence>
   );
 
+  // 房间里的分工（specs/agent-roles/design.md）：对话、输入框、置顶那一行、Agent 详情都从这里拿。
   if (conversationLayout)
     return (
-      <>
+      <RoomCrewContext.Provider value={crewView}>
         <RoomDesk
           agentCount={roster.agentCount}
           agentFaces={roster.faces}
@@ -1277,236 +1299,240 @@ function ReadyLobby({
         </RoomDesk>
         {dialogs}
         {agentDrawer}
-      </>
+      </RoomCrewContext.Provider>
     );
 
   return (
-    <main className="lobby-workspace lobby-game" id="main-content" data-view={activeView}>
-      <p aria-atomic="true" aria-live="polite" className="sr-only">
-        {t('lobby.liveSummary', { count: attendance.present, room: room.name })}
-      </p>
-      <div className="room-scene">
-        <LobbySpatialView
-          room={room}
-          projection={projection}
-          speech={speech}
-          onOpenSpeech={openSpeech}
-          onSelectHuman={() => {
-            openRoomPanel('conversation');
+    <RoomCrewContext.Provider value={crewView}>
+      <main className="lobby-workspace lobby-game" id="main-content" data-view={activeView}>
+        <p aria-atomic="true" aria-live="polite" className="sr-only">
+          {t('lobby.liveSummary', { count: attendance.present, room: room.name })}
+        </p>
+        <div className="room-scene">
+          <LobbySpatialView
+            room={room}
+            projection={projection}
+            speech={speech}
+            onOpenSpeech={openSpeech}
+            onSelectHuman={() => {
+              openRoomPanel('conversation');
+            }}
+            selectedAgentId={selectedAgentId}
+            onSelectAgent={selectAgent}
+            ref={spatial}
+          />
+        </div>
+        <RoomBeacon
+          agentCount={attendance.present}
+          {...roomKind}
+          layoutSwitch={layoutSwitch}
+          membersButtonRef={membersButton}
+          repository={repository}
+          roomName={room.name}
+          onOpenSettings={
+            principal === null
+              ? null
+              : () => {
+                  setRoomSettings({});
+                }
+          }
+          onOpenMembers={() => {
+            setDrawer('members');
           }}
-          selectedAgentId={selectedAgentId}
-          onSelectAgent={selectAgent}
-          ref={spatial}
+          pendingJoinRequests={pendingJoinRequests}
+          {...(room.topic === undefined ? {} : { topic: room.topic })}
         />
-      </div>
-      <RoomBeacon
-        agentCount={attendance.present}
-        {...roomKind}
-        layoutSwitch={layoutSwitch}
-        membersButtonRef={membersButton}
-        repository={repository}
-        roomName={room.name}
-        onOpenSettings={
-          principal === null
-            ? null
-            : () => {
-                setRoomSettings({});
-              }
-        }
-        onOpenMembers={() => {
-          setDrawer('members');
-        }}
-        pendingJoinRequests={pendingJoinRequests}
-        {...(room.topic === undefined ? {} : { topic: room.topic })}
-      />
-      <p className="room-scene-hint">{t('roomGame.hint')}</p>
-      {attendance.present === 0 && !archived ? (
-        <div className="room-empty-presence" role="status">
-          <strong>
-            {t(attendance.reconnecting > 0 ? 'studio.reconnectingRoom' : 'studio.emptyRoom')}
-          </strong>
-          <p>{t('studio.emptyHint')}</p>
-          <div className="room-empty-presence__actions">
+        <p className="room-scene-hint">{t('roomGame.hint')}</p>
+        {attendance.present === 0 && !archived ? (
+          <div className="room-empty-presence" role="status">
+            <strong>
+              {t(attendance.reconnecting > 0 ? 'studio.reconnectingRoom' : 'studio.emptyRoom')}
+            </strong>
+            <p>{t('studio.emptyHint')}</p>
+            <div className="room-empty-presence__actions">
+              <button
+                data-tone="primary"
+                type="button"
+                onClick={() => {
+                  setInviteOpen(true);
+                }}
+              >
+                <Bot aria-hidden="true" />
+                {t('studio.inviteAgent')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawer('members');
+                }}
+              >
+                {t('studio.findAway')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        <div className="room-human-presence" role="group" aria-label={t('roomGame.people')}>
+          {(projection.humans ?? []).slice(0, 3).map((human) => (
             <button
-              data-tone="primary"
               type="button"
+              key={human.matrixUserId}
+              onClick={() => {
+                openRoomPanel('conversation');
+              }}
+              aria-label={t(human.isSelf ? 'roomGame.selfCharacter' : 'roomGame.humanCharacter', {
+                name: human.displayName,
+              })}
+            >
+              <UsersRound aria-hidden="true" />
+              <span>{human.isSelf ? t('roomGame.self') : human.displayName}</span>
+            </button>
+          ))}
+        </div>
+        <nav className="room-toolbelt" aria-label={t('roomGame.actions')}>
+          <button
+            type="button"
+            aria-pressed={activeView === 'conversation' && selectedDirectSessionId === null}
+            onClick={() => {
+              openRoomPanel('conversation');
+            }}
+          >
+            <MessageCircle aria-hidden="true" />
+            <span className="room-toolbelt__label">{t('roomGame.chat')}</span>
+            <span className="room-toolbelt__short" aria-hidden="true">
+              {t('roomGame.chatShort')}
+            </span>
+            {activity.unread === 0 ? null : (
+              <span
+                className="room-unread"
+                aria-label={t('roomGame.unread', { count: activity.unread })}
+              >
+                {activity.unread > 99 ? '99+' : activity.unread}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeView === 'resources' && selectedDirectSessionId === null}
+            onClick={() => {
+              openRoomPanel('resources');
+            }}
+          >
+            <Files aria-hidden="true" />
+            <span className="room-toolbelt__label">{t('roomGame.resources')}</span>
+            <span className="room-toolbelt__short" aria-hidden="true">
+              {t('roomGame.resourcesShort')}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDrawer('members');
+            }}
+          >
+            <UsersRound aria-hidden="true" />
+            <span className="room-toolbelt__label">{t('roomGame.characters')}</span>
+            <span className="room-toolbelt__short" aria-hidden="true">
+              {t('roomGame.charactersShort')}
+            </span>
+          </button>
+          {archived ? null : (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={inviteOpen}
               onClick={() => {
                 setInviteOpen(true);
               }}
             >
               <Bot aria-hidden="true" />
-              {t('studio.inviteAgent')}
+              <span className="room-toolbelt__label">{t('agentInvite.open')}</span>
+              <span className="room-toolbelt__short" aria-hidden="true">
+                {t('roomGame.inviteShort')}
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDrawer('members');
-              }}
-            >
-              {t('studio.findAway')}
-            </button>
-          </div>
-        </div>
-      ) : null}
-      <div className="room-human-presence" role="group" aria-label={t('roomGame.people')}>
-        {(projection.humans ?? []).slice(0, 3).map((human) => (
-          <button
-            type="button"
-            key={human.matrixUserId}
-            onClick={() => {
-              openRoomPanel('conversation');
-            }}
-            aria-label={t(human.isSelf ? 'roomGame.selfCharacter' : 'roomGame.humanCharacter', {
-              name: human.displayName,
-            })}
-          >
-            <UsersRound aria-hidden="true" />
-            <span>{human.isSelf ? t('roomGame.self') : human.displayName}</span>
-          </button>
-        ))}
-      </div>
-      <nav className="room-toolbelt" aria-label={t('roomGame.actions')}>
-        <button
-          type="button"
-          aria-pressed={activeView === 'conversation' && selectedDirectSessionId === null}
-          onClick={() => {
-            openRoomPanel('conversation');
-          }}
-        >
-          <MessageCircle aria-hidden="true" />
-          <span className="room-toolbelt__label">{t('roomGame.chat')}</span>
-          <span className="room-toolbelt__short" aria-hidden="true">
-            {t('roomGame.chatShort')}
-          </span>
-          {activity.unread === 0 ? null : (
-            <span
-              className="room-unread"
-              aria-label={t('roomGame.unread', { count: activity.unread })}
-            >
-              {activity.unread > 99 ? '99+' : activity.unread}
-            </span>
           )}
-        </button>
-        <button
-          type="button"
-          aria-pressed={activeView === 'resources' && selectedDirectSessionId === null}
-          onClick={() => {
-            openRoomPanel('resources');
-          }}
-        >
-          <Files aria-hidden="true" />
-          <span className="room-toolbelt__label">{t('roomGame.resources')}</span>
-          <span className="room-toolbelt__short" aria-hidden="true">
-            {t('roomGame.resourcesShort')}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setDrawer('members');
-          }}
-        >
-          <UsersRound aria-hidden="true" />
-          <span className="room-toolbelt__label">{t('roomGame.characters')}</span>
-          <span className="room-toolbelt__short" aria-hidden="true">
-            {t('roomGame.charactersShort')}
-          </span>
-        </button>
-        {archived ? null : (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={inviteOpen}
-            onClick={() => {
-              setInviteOpen(true);
-            }}
-          >
-            <Bot aria-hidden="true" />
-            <span className="room-toolbelt__label">{t('agentInvite.open')}</span>
-            <span className="room-toolbelt__short" aria-hidden="true">
-              {t('roomGame.inviteShort')}
-            </span>
-          </button>
-        )}
-        {invitable === null ? null : (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={peopleInviteOpen}
-            onClick={() => {
-              setPeopleInviteOpen(true);
-            }}
-          >
-            <UserPlus aria-hidden="true" />
-            <span className="room-toolbelt__label">{t('privateRooms.inviteLink.open')}</span>
-            <span className="room-toolbelt__short" aria-hidden="true">
-              {t('privateRooms.inviteLink.openShort')}
-            </span>
-          </button>
-        )}
-        {shareRoom === null ? null : (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={shareOpen}
-            onClick={() => {
-              setShareOpen(true);
-            }}
-          >
-            <Share2 aria-hidden="true" />
-            <span className="room-toolbelt__label">{t('roomShare.open')}</span>
-            <span className="room-toolbelt__short" aria-hidden="true">
-              {t('roomShare.open')}
-            </span>
-          </button>
-        )}
-      </nav>
-      {dialogs}
-      <section
-        className="room-panel"
-        data-size={panelSize}
-        hidden={activeView === 'space'}
-        aria-label={t('roomGame.panel')}
-      >
-        <header className="room-panel__header">
-          <WorkspaceViewTabs value={panelView} onChange={onViewChange} allowSpace={false} />
-          <div className="room-panel__header-actions">
+          {invitable === null ? null : (
             <button
               type="button"
-              className="ar-icon-button room-panel__widen"
-              aria-label={t(panelSize === 'wide' ? 'roomGame.narrowPanel' : 'roomGame.widenPanel')}
-              title={t(panelSize === 'wide' ? 'roomGame.narrowPanel' : 'roomGame.widenPanel')}
+              aria-haspopup="dialog"
+              aria-expanded={peopleInviteOpen}
               onClick={() => {
-                const next = panelSize === 'wide' ? 'regular' : 'wide';
-                setPanelSize(next);
-                writePanelSize(next);
+                setPeopleInviteOpen(true);
               }}
             >
-              {panelSize === 'wide' ? (
-                <Minimize2 aria-hidden="true" />
-              ) : (
-                <Maximize2 aria-hidden="true" />
-              )}
+              <UserPlus aria-hidden="true" />
+              <span className="room-toolbelt__label">{t('privateRooms.inviteLink.open')}</span>
+              <span className="room-toolbelt__short" aria-hidden="true">
+                {t('privateRooms.inviteLink.openShort')}
+              </span>
             </button>
+          )}
+          {shareRoom === null ? null : (
             <button
               type="button"
-              className="ar-icon-button"
-              aria-label={t('roomGame.closePanel')}
+              aria-haspopup="dialog"
+              aria-expanded={shareOpen}
               onClick={() => {
-                onViewChange('space');
-                spatial.current?.focus();
+                setShareOpen(true);
               }}
             >
-              <X aria-hidden="true" />
+              <Share2 aria-hidden="true" />
+              <span className="room-toolbelt__label">{t('roomShare.open')}</span>
+              <span className="room-toolbelt__short" aria-hidden="true">
+                {t('roomShare.open')}
+              </span>
             </button>
-          </div>
-        </header>
-        {conversationNotices}
-        {conversationContent}
-      </section>
-      {agentDrawer}
-      {inspector}
-    </main>
+          )}
+        </nav>
+        {dialogs}
+        <section
+          className="room-panel"
+          data-size={panelSize}
+          hidden={activeView === 'space'}
+          aria-label={t('roomGame.panel')}
+        >
+          <header className="room-panel__header">
+            <WorkspaceViewTabs value={panelView} onChange={onViewChange} allowSpace={false} />
+            <div className="room-panel__header-actions">
+              <button
+                type="button"
+                className="ar-icon-button room-panel__widen"
+                aria-label={t(
+                  panelSize === 'wide' ? 'roomGame.narrowPanel' : 'roomGame.widenPanel',
+                )}
+                title={t(panelSize === 'wide' ? 'roomGame.narrowPanel' : 'roomGame.widenPanel')}
+                onClick={() => {
+                  const next = panelSize === 'wide' ? 'regular' : 'wide';
+                  setPanelSize(next);
+                  writePanelSize(next);
+                }}
+              >
+                {panelSize === 'wide' ? (
+                  <Minimize2 aria-hidden="true" />
+                ) : (
+                  <Maximize2 aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                className="ar-icon-button"
+                aria-label={t('roomGame.closePanel')}
+                onClick={() => {
+                  onViewChange('space');
+                  spatial.current?.focus();
+                }}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+          {conversationNotices}
+          {conversationContent}
+        </section>
+        {agentDrawer}
+        {inspector}
+      </main>
+    </RoomCrewContext.Provider>
   );
 }
 

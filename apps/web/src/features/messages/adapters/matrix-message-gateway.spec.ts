@@ -247,6 +247,46 @@ describe('MatrixMessageGateway', () => {
     expect(Object.isFrozen(result.value.readOnlyFederatedEvents)).toBe(true);
   });
 
+  it('Agent 的角色、房间里的名字改了写一行；没变的、在负责什么、state_key 对不上的不写，也不列成看不懂的事件', () => {
+    const room = snapshot([
+      agentRoleState('$lead', 300, { role: 'lead' }),
+      agentRoleState('$renamed', 310, { role: 'lead', name: '前端' }, { role: 'lead' }),
+      // 只换了时间：不算一次改动。
+      agentRoleState('$same', 320, { role: 'lead', name: '前端' }, { role: 'lead', name: '前端' }),
+      // state_key 不是内容里的 Agent ID：不算。
+      agentRoleState('$wrong-key', 330, { role: 'advisor' }, undefined, '@coder:agent-room.test'),
+      {
+        ...roomState('$focus', 340, 'io.github.rainyflash.agentroom.room.agent_focus.v1'),
+        stateKey: '0198b601-77a1-7bb8-83eb-a8fe68c97e50',
+      },
+    ]);
+    const result = new MatrixMessageGateway(source({ kind: 'ready', room })).read(ROOM_ID);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.stateLines).toEqual([
+      {
+        kind: 'agent_role',
+        matrixEventId: '$lead',
+        serverTimestamp: 300,
+        agentMatrixUserId: '@coder:agent-room.test',
+        from: { role: 'assistant' },
+        to: { role: 'lead' },
+        updatedBy: '@owner:agent-room.test',
+      },
+      {
+        kind: 'agent_role',
+        matrixEventId: '$renamed',
+        serverTimestamp: 310,
+        agentMatrixUserId: '@coder:agent-room.test',
+        from: { role: 'lead' },
+        to: { role: 'lead', name: '前端' },
+        updatedBy: '@owner:agent-room.test',
+      },
+    ]);
+    expect(result.value.readOnlyFederatedEvents).toEqual([]);
+  });
+
   it('须知和换了房主的状态事件各变成一行，改了须知的那一行带着这一版；我们自己的房间状态不列成看不懂的事件，同类型的普通事件照旧列', () => {
     const room = snapshot([
       noticeState('$notice', 300, '只在被点名时说话。'),
@@ -650,6 +690,36 @@ function pinsState(
     serverTimestamp,
     stateKey: options.stateKey ?? '',
     type: 'm.room.pinned_events',
+  };
+}
+
+function agentRoleState(
+  eventId: string,
+  serverTimestamp: number,
+  content: Record<string, unknown>,
+  prevContent?: Record<string, unknown>,
+  stateKey = '0198b601-77a1-7bb8-83eb-a8fe68c97e50',
+): MatrixMessageTimelineEvent {
+  const state = (fields: Record<string, unknown>) => ({
+    schemaVersion: '1.0',
+    eventType: 'io.github.rainyflash.agentroom.room.agent_role.v1',
+    agentId: '0198b601-77a1-7bb8-83eb-a8fe68c97e50',
+    matrixUserId: '@coder:agent-room.test',
+    memberEventId: '$join-coder',
+    role: 'assistant',
+    updatedBy: '@owner:agent-room.test',
+    updatedAtUnixMs: serverTimestamp,
+    ...fields,
+  });
+  return {
+    content: state(content),
+    endToEndEncrypted: false,
+    eventId,
+    ...(prevContent === undefined ? {} : { prevContent: state(prevContent) }),
+    sender: '@_agent_room:agent-room.test',
+    serverTimestamp,
+    stateKey,
+    type: 'io.github.rainyflash.agentroom.room.agent_role.v1',
   };
 }
 

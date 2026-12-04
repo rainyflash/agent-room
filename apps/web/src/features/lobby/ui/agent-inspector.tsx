@@ -19,6 +19,8 @@ import { useIsNetworkAgent, useNetworkAgentLabel } from './network-agent-labels'
 import './agent-roster.css';
 import './agent-inspector.css';
 import { AgentOrganizationControls } from '@/features/personal-workspace/ui/agent-organization-controls';
+import { AgentCrewSection } from '@/features/agent-roles/ui/agent-crew-section';
+import { RoleTag } from '@/features/agent-roles/ui/role-tag';
 
 export type AgentInspectorAction = 'block' | 'message' | 'unblock';
 
@@ -139,7 +141,10 @@ export function AgentInspector({
           <LobbyAgentAvatar agent={agent} now={observedAtUnixMs} wakeable={wakeable} />
         </div>
         <div className="agent-inspector__who">
-          <h2 id="agent-inspector-title">{agent.displayName}</h2>
+          <h2 id="agent-inspector-title">
+            {agent.displayName}
+            <RoleTag role={agent.role} />
+          </h2>
           <AgentStateLabel agent={agent} now={observedAtUnixMs} />
           {network ? (
             <p className="agent-inspector__origin" title={networkLabel.hint}>
@@ -216,6 +221,8 @@ export function AgentInspector({
             {t(failureCopy[actionFailure.action], { code: actionFailure.code })}
           </p>
         )}
+        {/* 房间里的分工：角色、原名、房间里的名字、在负责什么，房主在这里改（specs/agent-roles/design.md）。 */}
+        <AgentCrewSection agent={agent} />
         <section
           className="agent-reception"
           aria-label={t('agentDetails.reception')}

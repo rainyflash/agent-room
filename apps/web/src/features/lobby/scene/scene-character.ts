@@ -18,6 +18,8 @@ export type SceneCharacter = {
   readonly availability?: AgentStateKey;
   /** 贴纸下面一行“谁的 Agent”。人没有，不知道时也没有。 */
   readonly ownerLabel?: string;
+  /** 房间里的负责人（specs/agent-roles/design.md）：头上一个小记号。 */
+  readonly lead?: boolean;
   readonly radius: number;
   readonly roamingRadius?: number;
   readonly floorPosition?: FloorPoint;
@@ -39,6 +41,7 @@ export function sceneCharacters(
       reception: agentReception(node, scene.observedAtUnixMs),
       availability: agentStateKey(node, scene.observedAtUnixMs),
       floor: { width: scene.world.width, depth: scene.world.height },
+      ...(node.role === 'lead' ? { lead: true } : {}),
     })),
     ...(scene.humans ?? []).map((human): SceneCharacter => ({
       ...human,

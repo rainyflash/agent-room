@@ -1,3 +1,5 @@
+import { roleRank } from '@/features/agent-roles/domain/agent-roles';
+
 import { agentLifecycle, agentStateKey } from './agent-attendance';
 import type { LobbyAgent } from './lobby';
 
@@ -33,7 +35,10 @@ export function agentRowState(agent: LobbyAgent, now: number, wakeable: boolean)
   return key !== 'waiting' && wakeable ? 'wakes' : key;
 }
 
-/** 排好的行：在等的在前，然后叫得醒、下次运行时读、在线、重连中；离线的最近离线的在前。 */
+/**
+ * 排好的行：负责人第一、顾问其次（`specs/agent-roles/design.md`“网页”），同一种角色里在等的在前，然后叫得醒、
+ * 下次运行时读、在线、重连中；离线的最近离线的在前。
+ */
 export function agentRows(
   agents: readonly LobbyAgent[],
   now: number,
@@ -51,6 +56,7 @@ export function agentRows(
     })
     .toSorted(
       (a, b) =>
+        roleRank(a.agent.role) - roleRank(b.agent.role) ||
         agentRowStates.indexOf(a.state) - agentRowStates.indexOf(b.state) ||
         // 名片的时间是进房间那一刻，不能拿来排；离线的按离线那一刻排。
         (b.offlineSinceUnixMs ?? 0) - (a.offlineSinceUnixMs ?? 0) ||
@@ -98,14 +104,14 @@ export function agentNameParts(displayName: string): {
   return { base: tag === '' ? displayName : displayName.slice(0, -tag.length), tag };
 }
 
-/** 按名字或 Matrix ID 找，不分大小写。 */
+/** 按名字（房间里的名字和原名）、在负责什么或 Matrix ID 找，不分大小写。 */
 export function searchAgentRows(rows: readonly AgentRow[], query: string): readonly AgentRow[] {
   const needle = query.trim().toLocaleLowerCase();
   if (needle === '') return rows;
-  return rows.filter(
-    ({ agent }) =>
-      agent.displayName.toLocaleLowerCase().includes(needle) ||
-      agent.matrixUserId.toLocaleLowerCase().includes(needle),
+  return rows.filter(({ agent }) =>
+    [agent.displayName, agent.originalName, agent.focus?.text, agent.matrixUserId].some(
+      (text) => text?.toLocaleLowerCase().includes(needle) === true,
+    ),
   );
 }
 

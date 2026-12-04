@@ -24,6 +24,8 @@ import {
   estimatedTextWidth,
   humanMarker,
   labelStack,
+  leadMark,
+  leadMarkPoints,
   nameplate,
   ownerTag,
   sceneInk,
@@ -370,6 +372,16 @@ function SvgCharacter({
           stroke={sceneInk}
           strokeWidth="2"
         />
+        {node.lead === true ? (
+          <polygon
+            className="room-character-lead"
+            fill={leadMark.fill}
+            points={leadMarkPoints().join(' ')}
+            stroke={sceneInk}
+            strokeLinejoin="round"
+            strokeWidth={leadMark.strokeWidth}
+          />
+        ) : null}
       </g>
       <rect x="-38" y="-92" width="76" height="132" fill="transparent" />
     </>

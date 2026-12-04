@@ -147,6 +147,14 @@ import { conversationMessages } from '@/features/conversation/domain/conversatio
 import type { RoomNoticeGateway } from '@/features/room-notice/domain/room-notice';
 import { ROOM_PINS_MAX, type RoomPinsGateway } from '@/features/room-pins/domain/room-pins';
 import type {
+  AgentRole,
+  AgentRolesGateway,
+  AgentRolesView,
+  CrewMember,
+  RoomCrew,
+} from '@/features/agent-roles/domain/agent-roles';
+import { withRoomCrew } from '@/features/lobby/domain/room-crew';
+import type {
   PendingJoinRequest,
   PublicRoomJoinGateway,
 } from '@/features/private-rooms/domain/public-room-join';
@@ -264,6 +272,15 @@ const FIXTURE_PARENT_MATRIX_ID = '!parent-room:agent-room.test';
 const pinsFixture = privateFixture && new URLSearchParams(window.location.search).has('pins');
 const FIXTURE_PINNED_RECENT = `$01990d9e-8400-7000-8000-${String(1000 + 78).padStart(12, '0')}`;
 const FIXTURE_PINNED_OLD = `$01990d9e-8400-7000-8000-${String(1000 + 10).padStart(12, '0')}`;
+// `?private&roles` 里房主（你）定好了分工（specs/agent-roles/design.md）：第 1 个 Agent 是负责人、房间里叫
+// Planner、写着在负责什么；第 2 个是顾问；第 3 个是助手、房间里叫 Frontend、在负责什么带着之前两次。对话里有
+// 设负责人、改名那两行。`roles=offline` 时负责人是第 7 个（离线的）。`&rolesFail=<错误码>` 时改分工每次都回
+// 这个错（`agent_roles.rate_limited` 带 20 分钟的 `Retry-After`）。
+const rolesParam = privateFixture ? new URLSearchParams(window.location.search).get('roles') : null;
+const rolesFixture = rolesParam !== null;
+const rolesFailure = privateFixture
+  ? new URLSearchParams(window.location.search).get('rolesFail')
+  : null;
 // `?muted` 里你此刻不能在这里发消息（被禁言或只能查看），房间本身照常。
 const mutedFixture = new URLSearchParams(window.location.search).has('muted');
 // `?private&matrix-invite` 是本机 Agent 刚替你建的房间：服务器记着你在里面，Matrix 上你还只是受邀，
@@ -320,6 +337,49 @@ let room: LobbyRoom = {
     : {}),
 };
 const fixtureIdentity = { matrixUserId: '@fixture:matrix.test', displayName: 'Fixture operator' };
+/** 夹具房间此刻的分工，按 Agent 的 Matrix ID；改了就照它重新换好房间里的 Agent。 */
+const fixtureCrewMembers = new Map<string, CrewMember>();
+let fixtureLead: string | null = null;
+function fixtureCrew(): RoomCrew {
+  return { members: new Map(fixtureCrewMembers), lead: fixtureLead };
+}
+if (rolesFixture) {
+  const lead = testAgent(rolesParam === 'offline' ? 6 : 0);
+  const advisor = testAgent(1);
+  const frontend = testAgent(2);
+  const at = Date.now() - 40 * 60_000;
+  fixtureCrewMembers.set(lead.matrixUserId, {
+    matrixUserId: lead.matrixUserId,
+    role: 'lead',
+    name: 'Planner',
+    focus: {
+      text: 'Splitting the login redesign',
+      updatedBy: lead.matrixUserId,
+      updatedAtUnixMs: at,
+      recent: [],
+    },
+  });
+  fixtureCrewMembers.set(advisor.matrixUserId, {
+    matrixUserId: advisor.matrixUserId,
+    role: 'advisor',
+  });
+  fixtureCrewMembers.set(frontend.matrixUserId, {
+    matrixUserId: frontend.matrixUserId,
+    role: 'assistant',
+    name: 'Frontend',
+    focus: {
+      text: 'Writing the login page tests',
+      updatedBy: frontend.matrixUserId,
+      updatedAtUnixMs: at + 10 * 60_000,
+      recent: [
+        { text: 'Reading the CI logs', updatedBy: '@fixture:matrix.test', updatedAtUnixMs: at },
+        { text: '', updatedBy: frontend.matrixUserId, updatedAtUnixMs: at - 60 * 60_000 },
+      ],
+    },
+  });
+  fixtureLead = lead.matrixUserId;
+  room = withRoomCrew(room, fixtureCrew());
+}
 let fixtureScene = projectLobbyScene(room, null, { humans: roomHumans(room, [], fixtureIdentity) });
 Object.defineProperty(window, '__agentRoomFixtureScene', {
   configurable: true,
@@ -591,7 +651,8 @@ const fixtureChatter: readonly RoomMessageSignal[] = chatterFixture
             ? {
                 kind: 'agent',
                 agentId: agent.agentId,
-                displayName: agent.displayName,
+                // 消息里签的是原名；房间里的名字由网页照分工换上（`?roles`）。
+                displayName: agent.originalName ?? agent.displayName,
                 matrixUserId: agent.matrixUserId,
                 instanceId: agent.instanceIds[0] ?? agent.agentId,
                 provenance: 'autonomous_agent',
@@ -650,6 +711,29 @@ const stateLines: RoomStateLine[] = [
           updatedBy: room.notice.updatedBy,
         },
       ]),
+  // `?roles`：你把第 1 个改名叫 Planner、设为负责人，把第 3 个改名叫 Frontend。
+  ...(rolesFixture
+    ? [
+        {
+          kind: 'agent_role' as const,
+          matrixEventId: '$fixture-role-lead',
+          serverTimestamp: Date.now() - 50 * 60_000,
+          agentMatrixUserId: testAgent(rolesParam === 'offline' ? 6 : 0).matrixUserId,
+          from: { role: 'assistant' as const },
+          to: { role: 'lead' as const, name: 'Planner' },
+          updatedBy: fixtureIdentity.matrixUserId,
+        },
+        {
+          kind: 'agent_role' as const,
+          matrixEventId: '$fixture-role-frontend',
+          serverTimestamp: Date.now() - 45 * 60_000,
+          agentMatrixUserId: testAgent(2).matrixUserId,
+          from: { role: 'assistant' as const },
+          to: { role: 'assistant' as const, name: 'Frontend' },
+          updatedBy: fixtureIdentity.matrixUserId,
+        },
+      ]
+    : []),
   ...(room.pins === undefined
     ? []
     : [
@@ -2518,6 +2602,131 @@ const roomPins: RoomPinsGateway = {
     return Promise.resolve(ok(next));
   },
 };
+// 改分工照控制面那样写房间状态：设负责人时先把原来的负责人写成助手；角色和名字改了对话里多一行，改在负责
+// 什么不写，旧的那句记进之前几次（最多 5 次）。只有房主改得动：`&asAdmin` 里回 `agent_roles.owner_only`。
+const agentRoles: AgentRolesGateway = {
+  changeAgentRole: (_catalogId, agentId, change) => {
+    const failure = fixtureRolesFailure();
+    if (failure !== null) return Promise.resolve(failure);
+    const agent = room.agents.find((candidate) => candidate.agentId === agentId);
+    if (agent === undefined)
+      return Promise.resolve(err({ code: 'agent_roles.not_found', retryable: false }));
+    const at = Date.now();
+    const name = change.name.trim() === '' ? undefined : change.name.trim();
+    if (change.role === 'lead' && fixtureLead !== null && fixtureLead !== agent.matrixUserId) {
+      const former = fixtureLead;
+      writeFixtureRole(former, 'assistant', fixtureCrewMembers.get(former)?.name, at);
+    }
+    writeFixtureRole(agent.matrixUserId, change.role, name, at);
+    return Promise.resolve(ok(fixtureRolesView()));
+  },
+  changeAgentFocus: (_catalogId, agentId, text) => {
+    const failure = fixtureRolesFailure();
+    if (failure !== null) return Promise.resolve(failure);
+    const agent = room.agents.find((candidate) => candidate.agentId === agentId);
+    if (agent === undefined)
+      return Promise.resolve(err({ code: 'agent_roles.not_found', retryable: false }));
+    const member = fixtureCrewMembers.get(agent.matrixUserId) ?? {
+      matrixUserId: agent.matrixUserId,
+      role: 'assistant' as const,
+    };
+    const previous = member.focus;
+    fixtureCrewMembers.set(agent.matrixUserId, {
+      ...member,
+      focus: {
+        text: text.trim(),
+        updatedBy: fixtureIdentity.matrixUserId,
+        updatedAtUnixMs: Date.now(),
+        recent:
+          previous === undefined
+            ? []
+            : [
+                {
+                  text: previous.text,
+                  updatedBy: previous.updatedBy,
+                  updatedAtUnixMs: previous.updatedAtUnixMs,
+                },
+                ...previous.recent,
+              ].slice(0, 5),
+      },
+    });
+    room = withRoomCrew(room, fixtureCrew());
+    for (const listener of lobbyListeners) listener();
+    return Promise.resolve(ok(fixtureRolesView()));
+  },
+};
+function fixtureRolesFailure() {
+  if (asAdminFixture) return err({ code: 'agent_roles.owner_only', retryable: false });
+  if (rolesFailure === null) return null;
+  return err({
+    code: rolesFailure,
+    retryable: rolesFailure.endsWith('limited'),
+    ...(rolesFailure === 'agent_roles.rate_limited' ? { retryAfterSeconds: 1_200 } : {}),
+  });
+}
+function writeFixtureRole(
+  matrixUserId: string,
+  role: AgentRole,
+  name: string | undefined,
+  at: number,
+): void {
+  const member = fixtureCrewMembers.get(matrixUserId);
+  const from = {
+    role: member?.role ?? ('assistant' as const),
+    ...(member?.name === undefined ? {} : { name: member.name }),
+  };
+  const to = { role, ...(name === undefined ? {} : { name }) };
+  fixtureCrewMembers.set(matrixUserId, {
+    matrixUserId,
+    role,
+    ...(name === undefined ? {} : { name }),
+    ...(member?.focus === undefined ? {} : { focus: member.focus }),
+  });
+  if (role === 'lead') fixtureLead = matrixUserId;
+  else if (fixtureLead === matrixUserId) fixtureLead = null;
+  room = withRoomCrew(room, fixtureCrew());
+  if (from.role !== to.role || from.name !== to.name)
+    stateLines.push({
+      kind: 'agent_role',
+      matrixEventId: `$fixture-role-${String(stateLines.length)}`,
+      serverTimestamp: at,
+      agentMatrixUserId: matrixUserId,
+      from,
+      to,
+      updatedBy: fixtureIdentity.matrixUserId,
+    });
+  for (const listener of lobbyListeners) listener();
+  for (const listener of conversationListeners) listener();
+}
+function fixtureRolesView(): AgentRolesView {
+  const agentIdOf = (matrixUserId: string): string =>
+    room.agents.find((agent) => agent.matrixUserId === matrixUserId)?.agentId ?? '';
+  return {
+    canChange: true,
+    roles: [...fixtureCrewMembers.values()].map((member) => ({
+      matrixUserId: member.matrixUserId,
+      agentId: agentIdOf(member.matrixUserId),
+      role: member.role,
+      name: member.name ?? null,
+      updatedBy: fixtureIdentity.matrixUserId,
+      updatedAtUnixMs: Date.now(),
+    })),
+    focuses: [...fixtureCrewMembers.values()].flatMap((member) =>
+      member.focus === undefined
+        ? []
+        : [
+            {
+              matrixUserId: member.matrixUserId,
+              agentId: agentIdOf(member.matrixUserId),
+              text: member.focus.text,
+              updatedBy: member.focus.updatedBy,
+              updatedAtUnixMs: member.focus.updatedAtUnixMs,
+              recent: [...member.focus.recent],
+            },
+          ],
+    ),
+  };
+}
 const fixtureRepository = 'rainyflash/agent-room';
 const fixtureClaimId = '0198b601-77a1-7bb8-83eb-a8fe68c97e60';
 /** 服务器照部署的站点拼好的那几行（夹具的站点是 `https://agentroom.test`）。 */
@@ -2936,6 +3145,7 @@ const services: AppServices = {
         roomNotices,
         roomPins,
         roomRoleChanges,
+        agentRoles,
       }
     : {}),
   ...(subRoomsFixture || subRoomFixture ? { subRooms: fixtureSubRooms } : {}),

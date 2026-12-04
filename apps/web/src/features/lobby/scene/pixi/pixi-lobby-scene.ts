@@ -428,6 +428,7 @@ class PixiLobbyScene implements LobbySceneHandle {
         node.displayName,
         node.ownerLabel ?? '',
         node.availability,
+        node.lead === true,
         node.kind,
         node.radius,
         detail,

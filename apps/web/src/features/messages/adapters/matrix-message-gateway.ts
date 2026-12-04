@@ -26,6 +26,12 @@ import {
   roomOwnerHandoverEventType,
 } from '@/features/private-rooms/domain/owner-handover';
 import {
+  agentStateKey,
+  roomAgentFocusEventType,
+  roomAgentRoleChange,
+  roomAgentRoleEventType,
+} from '@/features/agent-roles/domain/agent-roles';
+import {
   messageProvenances,
   messageSensitivities,
   type MessageActor,
@@ -36,6 +42,7 @@ import {
   type MessageRelation,
   type MessageRoomProjection,
   type ReadOnlyFederatedEvent,
+  type RoomAgentRoleChange,
   type RoomNoticeChange,
   type RoomOwnerHandover,
   type RoomPinsChange,
@@ -51,9 +58,9 @@ const MAX_PROJECTED_MESSAGES = 200;
 const MAX_PROJECTED_READ_ONLY_EVENTS = 50;
 const MAX_PROJECTED_STATE_LINES = 50;
 /**
- * 我们自己写的房间状态：第一次公开的时间、公告、子房间里父房间须知的副本、置顶、Agent 名册的设置、换了房主。
- * 大厅和公告条从房间状态里读，不是聊天记录，也不是看不懂的事件；公告改了、置顶改了、换了房主另在对话里写一行，
- * 副本不写。
+ * 我们自己写的房间状态：第一次公开的时间、公告、子房间里父房间须知的副本、置顶、Agent 名册的设置、换了房主、
+ * Agent 的角色和在负责什么。大厅和公告条从房间状态里读，不是聊天记录，也不是看不懂的事件；公告改了、置顶改了、
+ * 换了房主、Agent 的角色和名字改了另在对话里写一行，副本和在负责什么不写。
  */
 const ownRoomStateEventTypes = new Set([
   roomListingEventType,
@@ -62,6 +69,8 @@ const ownRoomStateEventTypes = new Set([
   roomPinsEventType,
   roomOwnerHandoverEventType,
   matrixRosterPolicyEventType,
+  roomAgentRoleEventType,
+  roomAgentFocusEventType,
 ]);
 const legacyMatrixAgentRoomEventNamespace = ['org', 'agentroom'].join('.');
 const uuidV7Schema = z
@@ -612,10 +621,12 @@ function projectReadOnlyFederatedEvent(
 }
 
 /**
- * 只认 `state_key` 为空的状态事件：同一个类型的普通事件谁都发得了，状态事件只有应用服务写得进
- * （房间的 `state_default` 是管理员那一级），所以内容里写的改的人、接手的人可以照着显示。
+ * 只认 `state_key` 为空的状态事件（Agent 的角色那一条另看，它的 `state_key` 是 Agent 的 Matrix ID）：同一个
+ * 类型的普通事件谁都发得了，状态事件只有应用服务写得进（房间的 `state_default` 是管理员那一级），所以内容里
+ * 写的改的人、接手的人可以照着显示。
  */
 function parseStateLine(event: MatrixMessageTimelineEvent): RoomStateLine | null {
+  if (event.type === roomAgentRoleEventType) return parseAgentRoleChange(event);
   if (
     event.stateKey !== '' ||
     event.eventId === undefined ||
@@ -630,6 +641,32 @@ function parseStateLine(event: MatrixMessageTimelineEvent): RoomStateLine | null
   if (event.type === roomPinsEventType)
     return parsePinsChange(event.eventId, event.serverTimestamp, event.content);
   return null;
+}
+
+/**
+ * Agent 的角色那一条，`state_key` 是 Agent ID、要和内容里的一样，改的是哪个 Agent 看内容里的 Matrix 用户 ID：
+ * 和上一版比，角色或房间里的名字变了才写一行。状态事件只有应用服务写得进（`state_default`），所以内容里写的
+ * 改的人可以照着显示。
+ */
+function parseAgentRoleChange(event: MatrixMessageTimelineEvent): RoomAgentRoleChange | null {
+  if (
+    event.stateKey === undefined ||
+    event.eventId === undefined ||
+    !validServerTimestamp(event.serverTimestamp)
+  ) {
+    return null;
+  }
+  const change = roomAgentRoleChange(event.content, event.prevContent);
+  if (change === undefined || agentStateKey(change.agentId) !== event.stateKey) return null;
+  return Object.freeze({
+    kind: 'agent_role',
+    matrixEventId: event.eventId,
+    serverTimestamp: event.serverTimestamp,
+    agentMatrixUserId: change.matrixUserId,
+    from: change.from,
+    to: change.to,
+    updatedBy: change.updatedBy,
+  });
 }
 
 function parsePinsChange(
