@@ -377,6 +377,7 @@ class NoiseTableTests(unittest.TestCase):
             "2026-12-01 07:27:13,001 WARNING synapse.config.logger ***** STARTING SERVER *****",
             "2026-12-01 07:27:13,002 WARNING synapse.config.logger Server /usr/local/lib/python3.12/site-packages/synapse/app/homeserver.py version 1.159.0",
             "2026-12-01 07:27:13,003 WARNING synapse.config.logger Copyright (c) 2023 New Vector, Inc",
+            "2026-12-01 07:27:13,004 WARNING synapse.config.logger Licensed under the AGPL 3.0 license. Website: https://github.com/element-hq/synapse",
             "2026-12-01 07:27:13,004 WARNING synapse.config.logger something else went wrong",
         ]
         digest = summarize({"control-plane": [], "identity": [], "synapse": lines, "gateway": []}, load_noise(NOISE_FILE))
