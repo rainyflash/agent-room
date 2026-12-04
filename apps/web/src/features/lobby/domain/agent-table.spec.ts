@@ -103,6 +103,34 @@ describe('agentRows', () => {
     ]);
   });
 
+  it('负责人排第一、顾问其次，不管在不在线；同一种角色里照旧按状态排', () => {
+    const lead = { ...agent('Lead', away('offline', 60_000)), role: 'lead' as const };
+    const advisor = { ...agent('Advisor', online('on_resume')), role: 'advisor' as const };
+    const rows = agentRows([waiting, advisor, resume, lead], NOW, new Set());
+    expect(rows.map((row) => row.agent.displayName)).toEqual([
+      'Lead',
+      'Advisor',
+      'Waiter',
+      'Resume',
+    ]);
+  });
+
+  it('按房间里的名字、原名、在负责什么都找得到', () => {
+    const named: LobbyAgent = {
+      ...agent('前端 #2316'),
+      originalName: 'Codex #2316',
+      focus: { text: 'Login tests', updatedBy: '@a:t', updatedAtUnixMs: 1, recent: [] },
+    };
+    const rows = agentRows([named, resume], NOW, new Set());
+    expect(searchAgentRows(rows, 'codex').map((row) => row.agent.displayName)).toEqual([
+      '前端 #2316',
+    ]);
+    expect(searchAgentRows(rows, 'login').map((row) => row.agent.displayName)).toEqual([
+      '前端 #2316',
+    ]);
+    expect(searchAgentRows(rows, '前端')).toHaveLength(1);
+  });
+
   it('同一种状态里按名字排，离线的带着离线的时刻', () => {
     const rows = agentRows([agent('Beta'), agent('Alpha'), offline('Gone', 5)], NOW, new Set());
     expect(rows.map((row) => row.agent.displayName)).toEqual(['Alpha', 'Beta', 'Gone']);

@@ -45,6 +45,47 @@ describe('MatrixSdkLobbySource', () => {
     });
   });
 
+  it('有分工的状态时原样带上，连同已加入成员各自那条成员事件的 ID；没有时不给', () => {
+    const roleEvent = {
+      getContent: () => ({ role: 'lead' }),
+      getSender: () => '@_agent_room:agent-room.test',
+      getStateKey: () => '@a:agent-room.test',
+    } as unknown as MatrixEvent;
+    const registry = new MatrixClientRegistry();
+    registry.replace(
+      matrixClient(
+        matrixRoom(
+          matrixState(
+            {},
+            true,
+            [SELF],
+            undefined,
+            new Map([['io.github.rainyflash.agentroom.room.agent_role.v1', [roleEvent]]]),
+          ),
+        ),
+      ).value,
+    );
+    const read = new MatrixSdkLobbySource(registry).read('!public:agent-room.test');
+    expect(read.kind === 'ready' && read.room.crew).toEqual({
+      roles: [
+        {
+          content: { role: 'lead' },
+          sender: '@_agent_room:agent-room.test',
+          stateKey: '@a:agent-room.test',
+        },
+      ],
+      focuses: [],
+      memberEventIds: new Map([
+        ['@a:agent-room.test', '$join-@a:agent-room.test'],
+        ['@z:agent-room.test', '$join-@z:agent-room.test'],
+      ]),
+    });
+    const plain = new MatrixClientRegistry();
+    plain.replace(matrixClient(matrixRoom(matrixState({}))).value);
+    const none = new MatrixSdkLobbySource(plain).read('!public:agent-room.test');
+    expect(none.kind === 'ready' && 'crew' in none.room).toBe(false);
+  });
+
   it('房间有加密状态事件时标为加密', () => {
     const registry = new MatrixClientRegistry();
     registry.replace(matrixClient(matrixRoom(matrixState({}, true))).value);
@@ -197,6 +238,7 @@ function matrixState(
   encrypted = false,
   speakers: readonly string[] = [SELF],
   joinRule?: string,
+  crewEvents: ReadonlyMap<string, readonly MatrixEvent[]> = new Map(),
 ): RoomState {
   const statusEvent = {
     getContent: () => statusContent,
@@ -217,6 +259,8 @@ function matrixState(
       if (eventType === matrixAgentStatusEventType) {
         return [statusEvent];
       }
+      // 和 SDK 一样：不给 state_key 时回这一类的全部（没有就是空的）。
+      if (stateKey === undefined) return crewEvents.get(eventType) ?? [];
       if (eventType === 'm.room.encryption' && stateKey === '') {
         return encrypted ? encryptionEvent : null;
       }
@@ -235,13 +279,19 @@ function matrixRoom(
   membership = 'join',
   members = ['@z:agent-room.test', '@a:agent-room.test'],
 ): Room {
+  const memberEvent = (userId: string) =>
+    ({ getId: () => `$join-${userId}` }) as unknown as MatrixEvent;
   const timeline = {
     getState: () => state,
   } as unknown as EventTimeline;
   return {
     getMyMembership: () => membership,
     getJoinedMembers: () =>
-      members.map((userId) => ({ rawDisplayName: `Name of ${userId}`, userId })) as RoomMember[],
+      members.map((userId) => ({
+        events: { member: memberEvent(userId) },
+        rawDisplayName: `Name of ${userId}`,
+        userId,
+      })) as unknown as RoomMember[],
     getLiveTimeline: () => timeline,
     name: '  公开大厅  ',
   } as unknown as Room;

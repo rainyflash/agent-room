@@ -9,6 +9,8 @@ import {
   characterFill,
   estimatedTextWidth,
   labelStack,
+  leadMark,
+  leadMarkPoints,
   nameplate,
   ownerTag,
   sceneFont,
@@ -67,6 +69,13 @@ export function createAgentNodeView(
   character.addChild(body);
   if (characterDimmed(node)) character.alpha = 0.56;
   character.addChild(parts.marker);
+  if (node.lead === true)
+    character.addChild(
+      new pixi.Graphics()
+        .poly([...leadMarkPoints()])
+        .fill(leadMark.fill)
+        .stroke({ color: sceneInk, width: leadMark.strokeWidth }),
+    );
   // 名牌与状态贴纸。胶囊宽度按字形估算，与 SVG 回退完全一致；
   // 字体加载完成后场景会整体重建一次，让画布文字换成真正的字体。
   // 它们不随离线人物一起变淡：离线已经由灰色贴纸说明，名字要保持可读。

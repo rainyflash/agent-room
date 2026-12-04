@@ -384,7 +384,8 @@
   gap: 8px;
   font-size: 12px;
 }
-.conversation-message header > strong {
+.conversation-message header > strong,
+.conversation-message header > .conversation-message__author {
   max-width: 64%;
   overflow: hidden;
   font-size: 0.84375rem;
@@ -392,9 +393,28 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 房间里此刻的 Agent：名字点了看它的详情（specs/agent-roles/design.md），看着还是名字。 */
+.conversation-message header > .conversation-message__author {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.conversation-message header > .conversation-message__author:hover {
+  text-decoration: underline;
+}
 .conversation-message header > span {
   color: var(--ar-muted);
   font-size: 12px;
+}
+/* 负责人、顾问的小标签：墨色字、浅底，比后面那几样小字醒目一点。 */
+.conversation-message header > .agent-role-tag {
+  align-self: center;
+  color: var(--color-ink);
+  font-size: 0.6875rem;
 }
 .conversation-message time {
   flex: 0 0 auto;
@@ -978,7 +998,8 @@
     gap: 5px;
     font-size: 12px;
   }
-  .conversation-message header > strong {
+  .conversation-message header > strong,
+  .conversation-message header > .conversation-message__author {
     max-width: 58%;
   }
   .conversation-message__text > p {

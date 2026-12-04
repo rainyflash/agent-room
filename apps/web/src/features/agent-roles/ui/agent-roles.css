@@ -1,0 +1,148 @@
+/* 名字后面的小标签：浅底、墨色字，不另起颜色（specs/agent-roles/design.md“网页”）。 */
+.agent-role-tag {
+  display: inline-block;
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: var(--ar-pill);
+  background: var(--ar-surface-muted);
+  color: var(--color-ink);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+/* 输入框上面那一句：没点名的话只有负责人收到。小字、次要的颜色；叫不醒、屏蔽着时用要读的红字。 */
+.agent-lead-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: var(--ar-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.agent-lead-hint > svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+.agent-lead-hint[data-state='offline'],
+.agent-lead-hint[data-state='blocked'] {
+  color: var(--color-alert);
+}
+
+/* Agent 详情里的“分工”一节：和上面几块一样用留白分，不画框。 */
+.agent-crew {
+  display: grid;
+  gap: 10px;
+}
+.agent-crew__title {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.agent-crew__facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.agent-crew__facts > div {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) 1fr;
+  gap: 8px;
+}
+.agent-crew__facts dt {
+  color: var(--ar-muted);
+  font-size: 0.8125rem;
+}
+.agent-crew__facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+}
+.agent-crew__original {
+  margin: 0;
+  color: var(--ar-muted);
+  font-size: 0.8125rem;
+}
+.agent-crew__original > span {
+  color: var(--color-ink);
+}
+.agent-crew__form {
+  display: grid;
+  gap: 12px;
+}
+.agent-crew__confirm {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--ar-control-radius);
+  background: var(--ar-warning-soft);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+}
+.agent-crew__confirm > p {
+  margin: 0;
+}
+.agent-crew__confirm-actions,
+.agent-crew__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.agent-crew__privacy {
+  margin: 0;
+  color: var(--ar-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.agent-crew__failure {
+  margin: 0;
+  color: var(--color-alert);
+  font-size: 0.8125rem;
+}
+.agent-crew__saved {
+  color: var(--ar-success-ink);
+  font-size: 0.8125rem;
+}
+.agent-crew__recent {
+  display: grid;
+  gap: 4px;
+}
+.agent-crew__recent-title {
+  margin: 0;
+  color: var(--ar-muted);
+  font-size: 0.75rem;
+}
+.agent-crew__recent ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-crew__recent li {
+  display: grid;
+  gap: 1px;
+  font-size: 0.8125rem;
+}
+.agent-crew__recent-text {
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+.agent-crew__recent-by {
+  color: var(--ar-muted);
+  font-size: 0.75rem;
+}
+/* 手机上点进去的输入框字不能小于 16px，不然 iPhone 把整页放大。 */
+@media (max-width: 767px) {
+  .agent-crew__form :is(input, select) {
+    font-size: 16px;
+  }
+}

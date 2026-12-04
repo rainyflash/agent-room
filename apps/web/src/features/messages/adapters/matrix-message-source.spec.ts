@@ -740,6 +740,11 @@ class FakeEvent {
     return this.#stateKey;
   }
 
+  /** 和 SDK 一样：没有上一版时是空对象。 */
+  getPrevContent(): Record<string, unknown> {
+    return {};
+  }
+
   decryptAs(type: string): void {
     this.type = type;
     this.decryption = null;

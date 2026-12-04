@@ -1,6 +1,7 @@
 import type { Result } from '@/shared/result';
 import type { RoomNotice } from '@/features/room-notice/domain/room-notice';
 import type { RoomPins } from '@/features/room-pins/domain/room-pins';
+import type { AgentFocus, RoomCrew } from '@/features/agent-roles/domain/agent-roles';
 import type { AgentLifecycle, MatrixPresenceObservation } from '@agent-room/protocol';
 
 export const lobbyAgentStatuses = [
@@ -19,7 +20,17 @@ export type LobbyAgentVisibility = 'coarse' | 'detailed';
 export type LobbyAgent = {
   readonly agentId: string;
   readonly avatarUrl?: string;
+  /**
+   * 这间房里显示的名字：房主给它起了房间里的名字时是“名字 + 原来的编号”（`specs/agent-roles/design.md`），
+   * 不然是它名片上签的原名。
+   */
   readonly displayName: string;
+  /** 房主给它起了房间里的名字时，名片上签的原名（带编号）；没起名时没有。 */
+  readonly originalName?: string;
+  /** 负责人、顾问；助手（大多数）不写。 */
+  readonly role?: 'lead' | 'advisor';
+  /** 它在负责什么（带最近几次）；没写过时没有。 */
+  readonly focus?: AgentFocus;
   readonly instanceIds: readonly string[];
   readonly matrixUserId: string;
   readonly status: LobbyAgentStatus;
@@ -64,6 +75,11 @@ export type LobbyRoom = {
   readonly notice?: RoomNotice;
   /** 房主和管理员置顶的几句，新的在最前面；一条都没有时不给。公共大厅没有。 */
   readonly pins?: RoomPins;
+  /**
+   * 房主定的分工：谁是负责人、顾问，房间里的名字，在负责什么（`specs/agent-roles/design.md`）。`agents` 里
+   * 已经照它换好了名字、带上了角色；一条都没有时不给。公共大厅、私聊没有。
+   */
+  readonly crew?: RoomCrew;
   readonly observedAtUnixMs: number;
   /**
    * 公共大厅：谁都能直接进、不加密。它不在你的房间列表里，也不会是子房间，打开时不用单独问

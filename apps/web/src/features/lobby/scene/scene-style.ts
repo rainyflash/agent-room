@@ -25,6 +25,31 @@ export const selectionRing = {
 export const humanMarker = { fill: sceneInk, mark: '#ffffff' } as const;
 
 /**
+ * 负责人头上的小记号（specs/agent-roles/design.md“网页”）：一颗明黄的星，描一圈墨色。位置以脚为原点，
+ * 在头顶上面一点。
+ */
+export const leadMark = {
+  x: 0,
+  y: -100,
+  outerRadius: 9,
+  innerRadius: 4,
+  points: 5,
+  fill: '#ffc53d',
+  strokeWidth: 2,
+} as const;
+
+/** 星的几个顶点，SVG 和 Pixi 画的是同一颗。 */
+export function leadMarkPoints(): readonly number[] {
+  const coordinates: number[] = [];
+  for (let index = 0; index < leadMark.points * 2; index += 1) {
+    const radius = index % 2 === 0 ? leadMark.outerRadius : leadMark.innerRadius;
+    const angle = -Math.PI / 2 + (index * Math.PI) / leadMark.points;
+    coordinates.push(leadMark.x + Math.cos(angle) * radius, leadMark.y + Math.sin(angle) * radius);
+  }
+  return coordinates;
+}
+
+/**
  * 状态贴纸与头顶圆点共用的底色：在等消息是薄荷绿，重连中和离线是灰，别的白底，人也是白底。
  * 彩色底上只放墨色字，对比度都在 8:1 以上。
  */

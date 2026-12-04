@@ -1,7 +1,11 @@
 import type { MatrixPresenceObservation } from '@agent-room/protocol';
-import type { Direction, RoomState } from 'matrix-js-sdk';
+import type { Direction, RoomMember, RoomState } from 'matrix-js-sdk';
 
 import type { AgentPresenceSource } from './matrix-presence-tracker';
+import {
+  roomAgentFocusEventType,
+  roomAgentRoleEventType,
+} from '@/features/agent-roles/domain/agent-roles';
 import { roomNoticeEventType } from '@/features/room-notice/domain/room-notice';
 import { roomPinsEventType } from '@/features/room-pins/domain/room-pins';
 import type { MatrixClientSource } from '@/shared/matrix/matrix-client-registry';
@@ -45,6 +49,15 @@ export type MatrixLobbyRoomSnapshot = {
   readonly notice?: unknown;
   /** 房间状态里的置顶（`m.room.pinned_events`），原样；没有这条状态时不给。 */
   readonly pins?: unknown;
+  /**
+   * 房主定的分工（`specs/agent-roles/design.md`）：角色和在负责什么两类状态原样，加上此刻已加入的成员各自
+   * 那条 `m.room.member` 事件的 ID（每条状态要绑着它才算）。两类状态一条都没有时不给。
+   */
+  readonly crew?: {
+    readonly roles: readonly MatrixLobbyStateEvent[];
+    readonly focuses: readonly MatrixLobbyStateEvent[];
+    readonly memberEventIds: ReadonlyMap<string, string>;
+  };
   readonly roomId: string;
   readonly statusEvents: readonly MatrixLobbyStateEvent[];
   readonly rosterPolicy?: unknown;
@@ -114,6 +127,7 @@ export class MatrixSdkLobbySource implements MatrixLobbySource {
       }),
     );
     const presence = this.#cardPresence(statusEvents, joinedMemberIds);
+    const crew = readCrewState(state, joinedMembers);
     const self = client.getUserId();
     return {
       kind: 'ready',
@@ -137,6 +151,7 @@ export class MatrixSdkLobbySource implements MatrixLobbySource {
         ...(!encrypted && joinRule === 'public' ? { publicLobby: true as const } : {}),
         ...(notice === null ? {} : { notice: notice.getContent() }),
         ...(pins === null ? {} : { pins: pins.getContent() }),
+        ...(crew === undefined ? {} : { crew }),
         roomId,
         ...(rosterPolicy === null ? {} : { rosterPolicy: rosterPolicy.getContent() }),
         statusEvents: Object.freeze(statusEvents),
@@ -176,6 +191,34 @@ export class MatrixSdkLobbySource implements MatrixLobbySource {
     );
     return cardHolders.size === 0 ? undefined : this.#presence.observe([...cardHolders]);
   }
+}
+
+/** 角色和在负责什么两类状态；一条都没有时不去数成员事件（公共大厅里人多）。 */
+function readCrewState(
+  state: RoomState,
+  joinedMembers: readonly RoomMember[],
+): MatrixLobbyRoomSnapshot['crew'] {
+  const read = (type: string): readonly MatrixLobbyStateEvent[] =>
+    state.getStateEvents(type).map((event) =>
+      Object.freeze({
+        content: event.getContent(),
+        sender: event.getSender(),
+        stateKey: event.getStateKey(),
+      }),
+    );
+  const roles = read(roomAgentRoleEventType);
+  const focuses = read(roomAgentFocusEventType);
+  if (roles.length === 0 && focuses.length === 0) return undefined;
+  const memberEventIds = new Map<string, string>();
+  for (const member of joinedMembers) {
+    const eventId = member.events.member?.getId();
+    if (eventId !== undefined) memberEventIds.set(member.userId, eventId);
+  }
+  return Object.freeze({
+    roles: Object.freeze(roles),
+    focuses: Object.freeze(focuses),
+    memberEventIds,
+  });
 }
 
 function isCard(content: unknown): boolean {

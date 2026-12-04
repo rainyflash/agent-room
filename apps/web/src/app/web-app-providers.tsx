@@ -48,6 +48,7 @@ import { ControlPlanePrivateRoomClient } from '@/features/private-rooms/adapters
 import { ControlPlaneSubRoomClient } from '@/features/private-rooms/adapters/control-plane-sub-room-client';
 import { ControlPlaneProjectRoomClient } from '@/features/private-rooms/adapters/control-plane-project-room-client';
 import { ControlPlaneRoomLiveViewClient } from '@/features/private-rooms/adapters/control-plane-room-live-view-client';
+import { ControlPlaneAgentRolesClient } from '@/features/agent-roles/adapters/control-plane-agent-roles-client';
 import { ControlPlaneRoomExcerptClient } from '@/features/room-excerpts/adapters/control-plane-room-excerpt-client';
 import { ControlPlaneSharePreviewClient } from '@/features/room-share/adapters/control-plane-share-preview-client';
 import { MatrixSdkPrivateRoomGateway } from '@/features/private-rooms/adapters/matrix-private-room-gateway';
@@ -292,6 +293,7 @@ export function createCloudRuntime(
     roomExcerpts: new ControlPlaneRoomExcerptClient(businessApi),
     roomNotices: privateRooms,
     roomPins: privateRooms,
+    agentRoles: new ControlPlaneAgentRolesClient(businessApi),
     roomRoleChanges: privateRooms,
     publicRoomEntry: privateRooms,
     publicRoomJoins: privateRooms,

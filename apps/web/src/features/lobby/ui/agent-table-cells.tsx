@@ -2,6 +2,7 @@ import { Star } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { RoleTag } from '@/features/agent-roles/ui/role-tag';
 import { formatRelativeTime } from '@/shared/i18n/formatters';
 
 import { agentNameParts, type AgentRow, type AgentRowState } from '../domain/agent-table';
@@ -19,7 +20,8 @@ const avatarStates: Readonly<Record<AgentRowState, AgentAvatarState>> = {
 };
 
 /**
- * 名字那一格里的按钮：头像、名字（太长时截前面、留着编号）、收藏的星。点它看这个 Agent 的详情。
+ * 名字那一格里的按钮：头像、名字（太长时截前面、留着编号）、负责人和顾问的小标签、收藏的星，名字下面一行
+ * 小字写它在负责什么（`specs/agent-roles/design.md`“网页”）。点它看这个 Agent 的详情。
  * `ownerLine` 是窄的时候写在名字下面的“谁的”，样式里按宽度决定显不显示。
  */
 export function AgentNameButton({
@@ -64,7 +66,11 @@ export function AgentNameButton({
         >
           <span>{name.base}</span>
           {name.tag === '' ? null : <span>{name.tag}</span>}
+          <RoleTag role={row.agent.role} />
         </span>
+        {row.agent.focus === undefined || row.agent.focus.text === '' ? null : (
+          <span className="agent-table__focus">{row.agent.focus.text}</span>
+        )}
         {ownerLine === null ? null : <span className="agent-table__owner-line">{ownerLine}</span>}
       </span>
       {favorite ? (

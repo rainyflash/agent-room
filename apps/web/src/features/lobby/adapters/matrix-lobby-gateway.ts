@@ -25,6 +25,8 @@ import {
   type LobbyRoom,
 } from '@/features/lobby/domain/lobby';
 import { shownMemberName } from '@/features/lobby/domain/member-names';
+import { withRoomCrew } from '@/features/lobby/domain/room-crew';
+import { readRoomCrew } from '@/features/agent-roles/domain/agent-roles';
 import { parseRoomNotice } from '@/features/room-notice/domain/room-notice';
 import { parseRoomPins } from '@/features/room-pins/domain/room-pins';
 import { err, ok } from '@/shared/result';
@@ -162,7 +164,13 @@ export class MatrixLobbyGateway implements LobbyGateway {
         });
       }
       const observedAtUnixMs = this.#now();
-      return ok(projectRoom(read.room, observedAtUnixMs));
+      const projected = projectRoom(read.room, observedAtUnixMs);
+      // 房主定的分工：名字换成房间里的名字、带上角色（specs/agent-roles/design.md）。
+      return ok(
+        read.room.crew === undefined
+          ? projected
+          : withRoomCrew(projected, readRoomCrew(read.room.crew)),
+      );
     } catch {
       return err({ code: 'lobby.room_projection_invalid', retryable: true });
     }

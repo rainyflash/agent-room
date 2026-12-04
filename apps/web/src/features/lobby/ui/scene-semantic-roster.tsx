@@ -17,6 +17,11 @@ export function SceneSemanticRoster({
   optionId,
 }: SceneSemanticRosterProps) {
   const { t } = useTranslation();
+  // 负责人、顾问在名字后面读出来，和名单上的小标签一样（specs/agent-roles/design.md）。
+  const withRole = (node: LobbyAgentNodeProjection): string =>
+    node.role === undefined
+      ? node.displayName
+      : `${node.displayName} ${t(node.role === 'lead' ? 'agentRoles.role.lead' : 'agentRoles.role.advisor')}`;
   return (
     <>
       {nodes.map((node) => (
@@ -29,11 +34,11 @@ export function SceneSemanticRoster({
         >
           {node.ownerLabel === undefined
             ? t('lobby.agent.accessibility', {
-                name: node.displayName,
+                name: withRole(node),
                 state: t(`agentState.${agentStateKey(node, now)}`),
               })
             : t('lobby.agent.accessibilityOwned', {
-                name: node.displayName,
+                name: withRole(node),
                 owner: node.ownerLabel,
                 state: t(`agentState.${agentStateKey(node, now)}`),
               })}

@@ -71,6 +71,11 @@
   overflow-wrap: anywhere;
 }
 
+.agent-inspector__who h2 > .agent-role-tag {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
 .agent-inspector__who .agent-state-label {
   font-size: 13px;
 }

@@ -14,6 +14,7 @@ import {
 import type { useConversationComposer } from '@/features/conversation/ui/use-conversation-composer';
 import type { TypingNotifier } from '@/features/conversation/domain/typing';
 import { useTypingNotice } from '@/features/conversation/ui/use-typing-notice';
+import { LeadHint } from '@/features/agent-roles/ui/lead-hint';
 
 export type ConversationComposerController = ReturnType<typeof useConversationComposer>;
 
@@ -156,6 +157,15 @@ export function ConversationComposer({
         </div>
       )}
       <AttachmentPreview composer={composer} disabled={!canEdit} />
+      {canEdit ? (
+        <LeadHint
+          addressed={
+            composer.mentions.length > 0 || composer.mentionsEveryone || composer.reply !== null
+          }
+          id={`chat-${roomId}-lead`}
+          roomId={roomId}
+        />
+      ) : null}
       <label className="sr-only" htmlFor={`chat-${roomId}`}>
         {t('conversation.input')}
       </label>

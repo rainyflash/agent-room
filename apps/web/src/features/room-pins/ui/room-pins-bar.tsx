@@ -7,6 +7,8 @@ import type { RoomMessageSignal } from '@/features/messages/domain/message';
 import { useRoomMessages } from '@/features/messages/ui/room-messages-context';
 import type { RoomPin, RoomPins } from '@/features/room-pins/domain/room-pins';
 import { formatDateTime } from '@/shared/i18n/formatters';
+import { crewNamedMessages } from '@/features/agent-roles/domain/crew-messages';
+import { useRoomCrew } from '@/features/agent-roles/ui/room-crew-context';
 
 import type { RoomPinsActions, RoomPinsFailureKind } from './room-pins-actions';
 import { usePinsSeen } from './use-pins-seen';
@@ -50,7 +52,13 @@ export function RoomPinsBar({
   const [expanded, setExpanded] = useState(false);
   const { seenAt, known, markSeen } = usePinsSeen(roomId);
   const { state } = useRoomMessages(roomId);
-  const loaded = state.kind === 'ready' ? state.room.messages : emptyMessages;
+  const signed = state.kind === 'ready' ? state.room.messages : emptyMessages;
+  // 房主给 Agent 起了房间里的名字时，照它写是谁说的（specs/agent-roles/design.md）。
+  const crew = useRoomCrew(roomId)?.crew ?? null;
+  const loaded = useMemo(
+    () => (crew === null ? signed : crewNamedMessages(signed, crew)),
+    [signed, crew],
+  );
   // 只认对话里的那几句（还有删了的）：资料卡片不在对话里，点了也跳不过去。
   const byEvent = useMemo(
     () =>
