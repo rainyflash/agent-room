@@ -1,6 +1,10 @@
 //! iOS 推送（`specs/ios-app/push.md`）：登记设备时替本人登记 pusher 和“提到我”的规则；发送方报“找你”，
 //! 只推给房间里此刻在的人、等正文最多 6 秒；免打扰、暂停提醒、读过的不推；Synapse 交来的加密房间
-//! 消息按房间合并、不响，报过“找你”的不重复；私聊只推对方；APNs 说令牌没了就删设备。
+//! 消息按房间合并、不响，报过“找你”的不重复；私聊只推对方；APNs 说令牌没了就删设备。每个房间的档：
+//! 房间默认只推 @ 我、私聊默认有消息就推，设了马上生效（`push_flow/levels.rs`）。
+
+#[path = "push_flow/levels.rs"]
+mod levels;
 
 use std::{
     collections::HashMap,
@@ -32,6 +36,7 @@ use agent_room_domain::{
         HandoffId, LoginAttemptId, PrincipalId, PushDeviceId, PushInstallationId, RoomCatalogId,
         RoomInstanceId, RoomReservationId, WebSessionId,
     },
+    push::PushRoomLevel,
     time::UtcMillis,
 };
 use serde_json::{Value, json};
@@ -40,6 +45,8 @@ use uuid::Uuid;
 const NOW: i64 = 1_790_000_000_000;
 const ROOM: &str = "!room:agentroom.chat";
 const DIRECT: &str = "!direct:agentroom.chat";
+/// 不加密的公开房间。
+const PUBLIC: &str = "!public:agentroom.chat";
 const ANN: &str = "@ann:agentroom.chat";
 const BOB: &str = "@bob:agentroom.chat";
 const AGENT: &str = "@_agent_codex:agentroom.chat";
@@ -326,6 +333,7 @@ async fn 私聊里_agent_说的每一句都推给人() {
 async fn synapse_交来的加密消息按房间合并_不响_找过你的不算() {
     let fixture = Fixture::new();
     fixture.register(ANN, 1).await;
+    fixture.matrix.set_level(ANN, ROOM, PushRoomLevel::All);
     let pushkey = fixture.devices.all()[0].pushkey.clone();
     for event in ["$1", "$2", "$3"] {
         let rejected = fixture
@@ -358,6 +366,33 @@ async fn synapse_交来的加密消息按房间合并_不响_找过你的不算(
         .gateway_notify(encrypted("$4", "unknown-pushkey"))
         .await;
     assert_eq!(rejected, vec!["unknown-pushkey".to_owned()]);
+}
+
+#[tokio::test]
+async fn 房间没设过时只推找你的_合并的别的消息不推() {
+    let fixture = Fixture::new();
+    fixture.register(ANN, 1).await;
+    let pushkey = fixture.devices.all()[0].pushkey.clone();
+    for event in ["$1", "$2"] {
+        fixture
+            .service
+            .gateway_notify(encrypted(event, &pushkey))
+            .await;
+    }
+    fixture.matrix.add_event("$2", BOB, NOW - 100);
+    fixture
+        .service
+        .announce(hint(BOB, "$2", &[ANN]), None)
+        .await
+        .expect("能报");
+    assert_eq!(fixture.service.flush_due().await.delivered, 1, "找你的照推");
+    fixture.clock.advance(10_000);
+    let round = fixture.service.flush_due().await;
+    assert_eq!((round.delivered, round.skipped), (0, 1), "别的消息不推");
+    assert_eq!(
+        opened(&fixture.apns.sent()[0].payload["ar"]["c"])["kind"],
+        "mention"
+    );
 }
 
 #[tokio::test]
@@ -526,6 +561,20 @@ fn opened(sealed: &Value) -> Value {
     serde_json::from_slice(&bytes).expect("json")
 }
 
+fn unencrypted(event: &str, pushkey: &str, mentions: Option<&[&str]>) -> GatewayNotification {
+    GatewayNotification {
+        event_id: Some(event.to_owned()),
+        room_id: Some(PUBLIC.to_owned()),
+        event_type: Some("io.github.rainyflash.agentroom.message.preview.v2".to_owned()),
+        sender: Some(BOB.to_owned()),
+        sender_display_name: Some("Bob".to_owned()),
+        text: Some("大家好".to_owned()),
+        mentions: mentions.map(|users| users.iter().map(|user| (*user).to_owned()).collect()),
+        pushkeys: vec![pushkey.to_owned()],
+        ..GatewayNotification::default()
+    }
+}
+
 fn workspace_entry(kind: &str, id: &str, value: &Value) -> Value {
     json!({ "schema": 1, "entries": [{ "kind": kind, "id": id, "value": value, "clock": 1, "writerId": "web" }] })
 }
@@ -661,7 +710,7 @@ impl PushDirectory for TestDirectory {
     ) -> PortFuture<'a, DomainResult<Option<PushRoom>>> {
         Box::pin(async move {
             let kind = match matrix_room_id {
-                ROOM => PushRoomKind::Room,
+                ROOM | PUBLIC => PushRoomKind::Room,
                 DIRECT => PushRoomKind::Direct {
                     person: ANN.to_owned(),
                     agent: AGENT.to_owned(),
@@ -673,7 +722,7 @@ impl PushDirectory for TestDirectory {
                 matrix_room_id: matrix_room_id.to_owned(),
                 name: "备份改造".to_owned(),
                 parent_name: None,
-                encrypted: true,
+                encrypted: matrix_room_id != PUBLIC,
                 kind,
             }))
         })
@@ -708,6 +757,12 @@ struct TestMatrix {
     pushers: Mutex<Vec<(String, String, String, String)>>,
     removed: Mutex<Vec<String>>,
     rules: Mutex<Vec<String>>,
+    /// （人，房间）→ 设的档：照 Synapse 的样子拼成推送规则交出去。
+    levels: Mutex<HashMap<(String, String), PushRoomLevel>>,
+    /// 读推送规则、设档时报聊天服务器用不了。
+    rules_unavailable: Mutex<bool>,
+    /// 读了几次推送规则。
+    rule_reads: AtomicU64,
 }
 
 impl TestMatrix {
@@ -738,6 +793,60 @@ impl TestMatrix {
 
     fn rules(&self) -> Vec<String> {
         self.rules.lock().expect("锁").clone()
+    }
+
+    fn set_level(&self, user: &str, room: &str, level: PushRoomLevel) {
+        self.levels
+            .lock()
+            .expect("锁")
+            .insert((user.to_owned(), room.to_owned()), level);
+    }
+
+    fn level(&self, user: &str, room: &str) -> Option<PushRoomLevel> {
+        self.levels
+            .lock()
+            .expect("锁")
+            .get(&(user.to_owned(), room.to_owned()))
+            .copied()
+    }
+
+    fn rules_unavailable(&self, unavailable: bool) {
+        *self.rules_unavailable.lock().expect("锁") = unavailable;
+    }
+
+    fn rule_reads(&self) -> u64 {
+        self.rule_reads.load(Ordering::SeqCst)
+    }
+
+    /// 照 Synapse `GET /pushrules/` 的样子：不推送是 `override`，另外两档是 `room`。
+    fn ruleset(&self, user: &str) -> Value {
+        let mut overrides = vec![json!({
+            "rule_id": "io.github.rainyflash.agentroom.mention",
+            "enabled": true,
+            "conditions": [],
+            "actions": ["notify"],
+        })];
+        let mut rooms = Vec::new();
+        for ((owner, room), level) in self.levels.lock().expect("锁").iter() {
+            if owner != user {
+                continue;
+            }
+            match level {
+                PushRoomLevel::Off => overrides.push(json!({
+                    "rule_id": room,
+                    "enabled": true,
+                    "conditions": [{ "kind": "event_match", "key": "room_id", "pattern": room }],
+                    "actions": [],
+                })),
+                PushRoomLevel::Mentions => {
+                    rooms.push(json!({ "rule_id": room, "enabled": true, "actions": [] }));
+                }
+                PushRoomLevel::All => {
+                    rooms.push(json!({ "rule_id": room, "enabled": true, "actions": ["notify"] }));
+                }
+            }
+        }
+        json!({ "global": { "override": overrides, "room": rooms } })
     }
 }
 
@@ -794,6 +903,34 @@ impl PushMatrixGateway for TestMatrix {
     ) -> PortFuture<'a, Result<(), PushMatrixUnavailable>> {
         Box::pin(async move {
             self.removed.lock().expect("锁").push(user_id.to_owned());
+            Ok(())
+        })
+    }
+
+    fn push_rules<'a>(
+        &'a self,
+        user_id: &'a str,
+    ) -> PortFuture<'a, Result<Option<Value>, PushMatrixUnavailable>> {
+        Box::pin(async move {
+            self.rule_reads.fetch_add(1, Ordering::SeqCst);
+            if *self.rules_unavailable.lock().expect("锁") {
+                return Err(PushMatrixUnavailable);
+            }
+            Ok(Some(self.ruleset(user_id)))
+        })
+    }
+
+    fn set_room_push_level<'a>(
+        &'a self,
+        user_id: &'a str,
+        matrix_room_id: &'a str,
+        level: PushRoomLevel,
+    ) -> PortFuture<'a, Result<(), PushMatrixUnavailable>> {
+        Box::pin(async move {
+            if *self.rules_unavailable.lock().expect("锁") {
+                return Err(PushMatrixUnavailable);
+            }
+            self.set_level(user_id, matrix_room_id, level);
             Ok(())
         })
     }

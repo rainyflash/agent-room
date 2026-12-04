@@ -3,7 +3,7 @@
 use agent_room_domain::{
     DomainResult,
     ids::{AgentId, PrincipalId, PushDeviceId, PushInstallationId, RoomCatalogId},
-    push::{ApnsEnvironment, ApnsToken, PushDeviceName, PushLocale, PushPreviewKey},
+    push::{ApnsEnvironment, ApnsToken, PushDeviceName, PushLocale, PushPreviewKey, PushRoomLevel},
     time::UtcMillis,
 };
 use serde_json::Value;
@@ -242,6 +242,21 @@ pub trait PushMatrixGateway: Send + Sync {
         user_id: &'a str,
         app_id: &'a str,
         pushkey: &'a str,
+    ) -> PortFuture<'a, Result<(), PushMatrixUnavailable>>;
+
+    /// 替本人读他账户上的推送规则（`GET /_matrix/client/v3/pushrules/`，整份）；读不到回 `None`。
+    fn push_rules<'a>(
+        &'a self,
+        user_id: &'a str,
+    ) -> PortFuture<'a, Result<Option<Value>, PushMatrixUnavailable>>;
+
+    /// 替本人把这间房设成这一档（`specs/ios-app/push.md`“每个房间推什么”）：先写这一档的规则，再删
+    /// 另一类里同一个 ID 的。做几遍都一样。
+    fn set_room_push_level<'a>(
+        &'a self,
+        user_id: &'a str,
+        matrix_room_id: &'a str,
+        level: PushRoomLevel,
     ) -> PortFuture<'a, Result<(), PushMatrixUnavailable>>;
 
     /// 设好“提到我”的推送规则（不加密的房间里点了他名字的消息交给推送网关）。做几遍都一样。

@@ -1,7 +1,7 @@
 //! iOS 推送要在 Synapse 上做的几样事（`specs/ios-app/push.md`“整体怎么走”“Synapse 上的设置”）：
 //! 以应用服务冒充本服务器上的人（`?user_id=`），读一条事件、读房间里此刻的人、读他的个人工作区，
-//! 替他登记和删 pusher，设好“提到我”的推送规则。冒充本地的人靠应用服务注册里覆盖本地用户的
-//! 非独占命名空间（ADR 0011）。
+//! 替他登记和删 pusher，设好“提到我”的推送规则，读、写他给每间房设的档（按房间的推送规则）。冒充本地的
+//! 人靠应用服务注册里覆盖本地用户的非独占命名空间（ADR 0011）。
 //!
 //! 结果只分两种：读不到、不许读的当“没有”（`None`、空列表；删 pusher 时当已经删好）；聊天服务器
 //! 用不了（不通、超时、5xx、429、令牌不对、回答不对）报 [`PushMatrixUnavailable`]。
@@ -12,6 +12,7 @@ use agent_room_application::ports::{
     MatrixEventId, MatrixOperation, MatrixPusher, MatrixRoomId, MatrixUserId, PortFuture,
     PushEventFacts, PushMatrixGateway, PushMatrixUnavailable,
 };
+use agent_room_domain::push::PushRoomLevel;
 use reqwest::{Method, StatusCode};
 use serde::{
     Deserialize, Deserializer,
@@ -339,6 +340,82 @@ impl MatrixApplicationServiceProvisioner {
     }
 }
 
+impl MatrixApplicationServiceProvisioner {
+    /// 整份推送规则（`{ "global": … }`）。`/pushrules/` 末尾的斜杠不能少：Synapse 没有它回 400。
+    async fn read_push_rules(&self, user_id: &str) -> Result<Option<Value>, PushMatrixUnavailable> {
+        let operation = MatrixOperation::ReadAccountData;
+        let Some(user) = self.push_user(user_id, operation) else {
+            return Ok(None);
+        };
+        let segments = ["_matrix", "client", "v3", "pushrules", ""];
+        let (status, body) = self
+            .send_as_push_user(
+                operation,
+                Method::GET,
+                &segments,
+                &user,
+                None,
+                MAX_LARGE_RESPONSE_BYTES,
+            )
+            .await?;
+        let body = answer(status, body, operation, never)?.ok_or(PushMatrixUnavailable)?;
+        decode(&body, operation).map(Some)
+    }
+
+    /// 这间房设成这一档（`specs/ios-app/push.md`“每个房间推什么”）：先 `PUT` 这一档的规则，再删另一类
+    /// 里同一个 ID 的，一间房只留一条。不推送是只认这间房的 `override` 规则，另外两档是 `room` 规则。
+    async fn write_room_push_level(
+        &self,
+        user_id: &str,
+        matrix_room_id: &str,
+        level: PushRoomLevel,
+    ) -> Result<(), PushMatrixUnavailable> {
+        let operation = PUSHER_OPERATION;
+        let (Some(user), Ok(room)) = (
+            self.push_user(user_id, operation),
+            MatrixRoomId::new(matrix_room_id),
+        ) else {
+            return Err(PushMatrixUnavailable);
+        };
+        let room = room.as_str();
+        let (kind, other, body) = match level {
+            PushRoomLevel::Off => (
+                "override",
+                "room",
+                json!({
+                    "actions": [],
+                    "conditions": [{ "kind": "event_match", "key": "room_id", "pattern": room }],
+                }),
+            ),
+            PushRoomLevel::Mentions => ("room", "override", json!({ "actions": [] })),
+            PushRoomLevel::All => ("room", "override", json!({ "actions": ["notify"] })),
+        };
+        let rule = |kind| ["_matrix", "client", "v3", "pushrules", "global", kind, room];
+        let (status, response) = self
+            .send_as_push_user(
+                operation,
+                Method::PUT,
+                &rule(kind),
+                &user,
+                Some(&body),
+                MAX_RESPONSE_BYTES,
+            )
+            .await?;
+        answer(status, response, operation, never)?;
+        let (status, response) = self
+            .send_as_push_user(
+                operation,
+                Method::DELETE,
+                &rule(other),
+                &user,
+                None,
+                MAX_RESPONSE_BYTES,
+            )
+            .await?;
+        answer(status, response, operation, already_gone).map(|_| ())
+    }
+}
+
 /// 不加密的房间里点了这个人的 Agent Room 消息交给推送网关；只 `notify`，响不响由控制面定。
 fn mention_rule(user: &MatrixUserId) -> Value {
     json!({
@@ -435,6 +512,22 @@ impl PushMatrixGateway for MatrixApplicationServiceProvisioner {
         pushkey: &'a str,
     ) -> PortFuture<'a, Result<(), PushMatrixUnavailable>> {
         Box::pin(self.unregister_pusher(user_id, app_id, pushkey))
+    }
+
+    fn push_rules<'a>(
+        &'a self,
+        user_id: &'a str,
+    ) -> PortFuture<'a, Result<Option<Value>, PushMatrixUnavailable>> {
+        Box::pin(self.read_push_rules(user_id))
+    }
+
+    fn set_room_push_level<'a>(
+        &'a self,
+        user_id: &'a str,
+        matrix_room_id: &'a str,
+        level: PushRoomLevel,
+    ) -> PortFuture<'a, Result<(), PushMatrixUnavailable>> {
+        Box::pin(self.write_room_push_level(user_id, matrix_room_id, level))
     }
 
     fn ensure_mention_rule<'a>(

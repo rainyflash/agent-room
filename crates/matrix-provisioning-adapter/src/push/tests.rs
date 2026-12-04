@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use agent_room_application::ports::{
     MatrixPusher, PushEventFacts, PushMatrixGateway, PushMatrixUnavailable, SecretValue,
 };
+use agent_room_domain::push::PushRoomLevel;
 use axum::{
     Json, Router,
     body::Bytes,
@@ -54,9 +55,10 @@ impl Reply {
     }
 }
 
-/// 假的 Synapse：每个请求都照 `reply` 回，记下收到了什么。
+/// 假的 Synapse：每个请求都照 `reply` 回（`DELETE` 给了 `delete_reply` 就照它），记下收到了什么。
 struct Synapse {
     reply: Reply,
+    delete_reply: Option<Reply>,
     seen: Vec<Seen>,
 }
 
@@ -72,6 +74,7 @@ impl FakeSynapse {
     async fn start(reply: Reply) -> Self {
         let state = Arc::new(Mutex::new(Synapse {
             reply,
+            delete_reply: None,
             seen: Vec::new(),
         }));
         let app = Router::new().fallback(handle).with_state(state.clone());
@@ -91,6 +94,10 @@ impl FakeSynapse {
 
     async fn answer_with(&self, reply: Reply) {
         self.state.lock().await.reply = reply;
+    }
+
+    async fn answer_deletes_with(&self, reply: Reply) {
+        self.state.lock().await.delete_reply = Some(reply);
     }
 
     async fn seen(&self) -> Vec<Seen> {
@@ -117,6 +124,7 @@ async fn handle(
     body: Bytes,
 ) -> Response {
     let mut synapse = state.lock().await;
+    let deleting = method == Method::DELETE;
     synapse.seen.push(Seen {
         method: method.to_string(),
         path: uri.path().to_owned(),
@@ -127,7 +135,11 @@ async fn handle(
             == Some(format!("Bearer {AS_TOKEN}").as_str()),
         body: (!body.is_empty()).then(|| serde_json::from_slice(&body).expect("请求体是 JSON")),
     });
-    match &synapse.reply {
+    let reply = match &synapse.delete_reply {
+        Some(reply) if deleting => reply,
+        _ => &synapse.reply,
+    };
+    match reply {
         Reply::Json(status, value) => (*status, Json(value.clone())).into_response(),
         Reply::Text(status, text) => (*status, *text).into_response(),
     }
@@ -401,6 +413,116 @@ async fn 提到我的推送规则_每次整条写同一个_id() {
 }
 
 #[tokio::test]
+async fn 读推送规则_整份带着末尾的斜杠() {
+    let ruleset = json!({ "global": { "room": [{ "rule_id": ROOM, "actions": ["notify"] }] } });
+    let synapse = FakeSynapse::start(Reply::ok(ruleset.clone())).await;
+
+    assert_eq!(synapse.gateway().push_rules(HUMAN).await, Ok(Some(ruleset)));
+    assert_eq!(
+        synapse.seen().await,
+        [get("/_matrix/client/v3/pushrules/", HUMAN)]
+    );
+}
+
+#[tokio::test]
+async fn 房间的档_先写这一档再删另一类里的同一个_id() {
+    let synapse = FakeSynapse::start(Reply::ok(json!({}))).await;
+    let gateway = synapse.gateway();
+    let room_rule = format!("/_matrix/client/v3/pushrules/global/room/{ROOM}");
+    let override_rule = format!("/_matrix/client/v3/pushrules/global/override/{ROOM}");
+    let delete = |path: &str| Seen {
+        method: "DELETE".to_owned(),
+        path: path.to_owned(),
+        user_id: Some(HUMAN.to_owned()),
+        as_token: true,
+        body: None,
+    };
+
+    assert_eq!(
+        gateway
+            .set_room_push_level(HUMAN, ROOM, PushRoomLevel::Off)
+            .await,
+        Ok(())
+    );
+    assert_eq!(
+        gateway
+            .set_room_push_level(HUMAN, ROOM, PushRoomLevel::Mentions)
+            .await,
+        Ok(())
+    );
+    assert_eq!(
+        gateway
+            .set_room_push_level(HUMAN, ROOM, PushRoomLevel::All)
+            .await,
+        Ok(())
+    );
+    assert_eq!(
+        synapse.seen().await,
+        [
+            send(
+                "PUT",
+                &override_rule,
+                HUMAN,
+                json!({
+                    "actions": [],
+                    "conditions": [{ "kind": "event_match", "key": "room_id", "pattern": ROOM }],
+                })
+            ),
+            delete(&room_rule),
+            send("PUT", &room_rule, HUMAN, json!({ "actions": [] })),
+            delete(&override_rule),
+            send("PUT", &room_rule, HUMAN, json!({ "actions": ["notify"] })),
+            delete(&override_rule),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn 房间的档_要删的那条本来就没有也算设好_写不进去不算() {
+    let synapse = FakeSynapse::start(Reply::ok(json!({}))).await;
+    synapse
+        .answer_deletes_with(Reply::error(StatusCode::NOT_FOUND, "M_NOT_FOUND"))
+        .await;
+    let gateway = synapse.gateway();
+    assert_eq!(
+        gateway
+            .set_room_push_level(HUMAN, ROOM, PushRoomLevel::Mentions)
+            .await,
+        Ok(())
+    );
+    assert_eq!(synapse.seen().await.len(), 2);
+
+    synapse
+        .answer_deletes_with(Reply::error(StatusCode::INTERNAL_SERVER_ERROR, "M_UNKNOWN"))
+        .await;
+    assert_eq!(
+        gateway
+            .set_room_push_level(HUMAN, ROOM, PushRoomLevel::Off)
+            .await,
+        Err(PushMatrixUnavailable),
+        "删不掉另一条时两条可能都在，报出来"
+    );
+
+    synapse
+        .answer_with(Reply::error(StatusCode::NOT_FOUND, "M_NOT_FOUND"))
+        .await;
+    assert_eq!(
+        gateway
+            .set_room_push_level(HUMAN, ROOM, PushRoomLevel::All)
+            .await,
+        Err(PushMatrixUnavailable)
+    );
+    assert_eq!(synapse.seen().await.len(), 5, "写不进去就不再删");
+    assert_eq!(
+        gateway
+            .set_room_push_level(HUMAN, "room", PushRoomLevel::Off)
+            .await,
+        Err(PushMatrixUnavailable),
+        "房间号不像样"
+    );
+}
+
+#[tokio::test]
 async fn 只冒充本服务器上的人() {
     let synapse = FakeSynapse::start(Reply::ok(json!({}))).await;
     let gateway = synapse.gateway();
@@ -420,6 +542,13 @@ async fn 只冒充本服务器上的人() {
         assert_eq!(gateway.remove_pusher(other, APP_ID, PUSHKEY).await, Ok(()));
         assert_eq!(
             gateway.ensure_mention_rule(other).await,
+            Err(PushMatrixUnavailable)
+        );
+        assert_eq!(gateway.push_rules(other).await, Ok(None));
+        assert_eq!(
+            gateway
+                .set_room_push_level(other, ROOM, PushRoomLevel::Off)
+                .await,
             Err(PushMatrixUnavailable)
         );
     }
@@ -454,7 +583,7 @@ async fn 聊天服务器用不了时_每一样都报出来() {
 
         assert_all_unavailable(&synapse.gateway()).await;
 
-        assert_eq!(synapse.seen().await.len(), 6, "每一样都发了请求");
+        assert_eq!(synapse.seen().await.len(), 8, "每一样都发了请求");
     }
 }
 
@@ -514,6 +643,13 @@ async fn assert_all_unavailable(gateway: &MatrixApplicationServiceProvisioner) {
     );
     assert_eq!(
         gateway.ensure_mention_rule(HUMAN).await,
+        Err(PushMatrixUnavailable)
+    );
+    assert_eq!(gateway.push_rules(HUMAN).await, Err(PushMatrixUnavailable));
+    assert_eq!(
+        gateway
+            .set_room_push_level(HUMAN, ROOM, PushRoomLevel::Mentions)
+            .await,
         Err(PushMatrixUnavailable)
     );
 }

@@ -1,18 +1,27 @@
-//! 到点的推出去：先看免打扰、暂停提醒、读到的位置，再封存“谁、在哪”，带上正文，交给 APNs。
+//! 到点的推出去：先看免打扰、暂停提醒、房间的档、读到的位置，再封存“谁、在哪”，带上正文，交给 APNs。
 
 use agent_room_domain::push::PushKind;
-use futures_util::{StreamExt as _, stream};
+use futures_util::{StreamExt as _, future, stream};
 
 use super::{
     PersonalWorkspace, PushRound, PushService,
+    levels::RoomPushRules,
     payload::{PushContext, apns_payload, text_plaintext},
     state::{Delivery, DeliveryText},
 };
 use crate::ports::{ApnsOutcome, ApnsRequest, ApnsUrgency, SealedPushPreview};
 
-/// 个人工作区读一次用多久：读到的位置会变，不能留太久。
-const WORKSPACE_TTL_MS: i64 = 15_000;
-const MAX_CACHED_WORKSPACES: usize = 5_000;
+/// 个人工作区和推送规则读一次用多久：读到的位置会变，不能留太久。改房间的档时马上作废
+/// （[`PushService::forget_preferences`]），所以切了马上生效。
+const PREFERENCES_TTL_MS: i64 = 15_000;
+const MAX_CACHED_PREFERENCES: usize = 5_000;
+/// 推之前要看的一个人的设置：个人工作区（读到的位置、免打扰、暂停提醒）和每间房的档。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Preferences {
+    pub workspace: PersonalWorkspace,
+    pub rules: RoomPushRules,
+}
+
 /// 一轮里同时发几条。
 const CONCURRENT_DELIVERIES: usize = 8;
 
@@ -48,8 +57,12 @@ impl PushService {
     }
 
     async fn deliver(&self, delivery: Delivery, now: i64) -> Outcome {
-        let workspace = self.workspace(&delivery.device.matrix_user_id, now).await;
-        if should_skip(&workspace, &delivery, now) {
+        let preferences = self.preferences(&delivery.device.matrix_user_id, now).await;
+        if should_skip(&preferences, &delivery, now) {
+            if delivery.kind == PushKind::Activity {
+                self.state()
+                    .forget_activity(delivery.device.id, &delivery.room.matrix_room_id);
+            }
             return Outcome::Skipped;
         }
         let Some((context, text)) = self.seal(&delivery) else {
@@ -128,38 +141,64 @@ impl PushService {
         }
     }
 
-    /// 读个人工作区，留 15 秒。读不到当什么都没写过：宁可多推一条。
-    async fn workspace(&self, user: &str, now: i64) -> PersonalWorkspace {
-        if let Some((workspace, at)) = self.cached_workspaces().get(user)
-            && now - at < WORKSPACE_TTL_MS
+    /// 读个人工作区和推送规则，留 15 秒。哪一样读不到就当那一样什么都没写过（工作区：宁可多推一条；
+    /// 规则：按房间的默认），这一次不留。
+    async fn preferences(&self, user: &str, now: i64) -> Preferences {
+        if let Some((preferences, at)) = self.cached_preferences().get(user)
+            && now - at < PREFERENCES_TTL_MS
         {
-            return workspace.clone();
+            return preferences.clone();
         }
-        let Ok(document) = self.matrix.personal_workspace(user).await else {
-            return PersonalWorkspace::empty();
+        let (document, ruleset) = future::join(
+            self.matrix.personal_workspace(user),
+            self.matrix.push_rules(user),
+        )
+        .await;
+        let complete = document.is_ok() && ruleset.is_ok();
+        let preferences = Preferences {
+            workspace: document.map_or_else(
+                |_| PersonalWorkspace::empty(),
+                |document| PersonalWorkspace::parse(document.as_ref()),
+            ),
+            rules: ruleset.map_or_else(
+                |_| RoomPushRules::empty(),
+                |ruleset| RoomPushRules::parse(ruleset.as_ref()),
+            ),
         };
-        let workspace = PersonalWorkspace::parse(document.as_ref());
-        let mut cache = self.cached_workspaces();
-        if cache.len() >= MAX_CACHED_WORKSPACES {
-            cache.retain(|_, (_, at)| now - *at < WORKSPACE_TTL_MS);
+        if complete {
+            let mut cache = self.cached_preferences();
+            if cache.len() >= MAX_CACHED_PREFERENCES {
+                cache.retain(|_, (_, at)| now - *at < PREFERENCES_TTL_MS);
+            }
+            cache.insert(user.to_owned(), (preferences.clone(), now));
         }
-        cache.insert(user.to_owned(), (workspace.clone(), now));
-        workspace
+        preferences
     }
 
-    fn cached_workspaces(
+    /// 这个人刚改了设置：下一次推之前重新读。
+    pub(super) fn forget_preferences(&self, user: &str) {
+        self.cached_preferences().remove(user);
+    }
+
+    fn cached_preferences(
         &self,
-    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, (PersonalWorkspace, i64)>>
-    {
-        self.workspaces
+    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, (Preferences, i64)>> {
+        self.preferences
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
-/// 暂停提醒、开了免打扰、已经在别的设备上读到了，都不推。邀请不看读到的位置（房间里还没有他）。
-fn should_skip(workspace: &PersonalWorkspace, delivery: &Delivery, now: i64) -> bool {
-    if workspace.paused_at(now) || workspace.muted.contains(&delivery.room.matrix_room_id) {
+/// 暂停提醒、开了免打扰、房间的档不推这一种、已经在别的设备上读到了，都不推。邀请不看档和读到的位置
+/// （房间里还没有他）。
+fn should_skip(preferences: &Preferences, delivery: &Delivery, now: i64) -> bool {
+    let workspace = &preferences.workspace;
+    let room = &delivery.room;
+    if workspace.paused_at(now) || workspace.muted.contains(&room.matrix_room_id) {
+        return true;
+    }
+    let level = preferences.rules.level(&room.matrix_room_id, &room.kind);
+    if !level.allows(delivery.kind, delivery.explicit) {
         return true;
     }
     delivery.kind != PushKind::Invite

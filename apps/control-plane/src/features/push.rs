@@ -6,6 +6,7 @@
 //! - `PUT`、`DELETE /push/devices/{installationId}`：iOS 外壳里的网页登记、注销这台手机。
 //! - `POST /push/hints`、`POST /push/hints/{hintId}/texts`：发完一条消息报“点了谁”，再交每台手机封存好的
 //!   正文。
+//! - `GET`、`PUT /push/rooms/{matrixRoomId}`：读、设这间房的档（不推送、只推 @ 我、有消息就推）。
 //!
 //! 本机 Bridge 用设备签名的另一组地址（`/devices/current/push/hints…`），正文多带 `agentId`，用例核对这个
 //! Agent 属于这台电脑的账户。
@@ -24,9 +25,13 @@ use agent_room_application::{
     push::{
         ForgetPushDevice, GatewayNotification, PushFailure, PushFailureKind, PushHintAccepted,
         PushHintRequest, PushHintSender, PushTextsRequest, PushUseCases, RegisterPushDevice,
+        RoomPushLevelRequest, RoomPushLevelView,
     },
 };
-use agent_room_domain::ids::{AgentId, PushDeviceId, PushHintId, PushInstallationId};
+use agent_room_domain::{
+    ids::{AgentId, PushDeviceId, PushHintId, PushInstallationId},
+    push::PushRoomLevel,
+};
 use agent_room_protocol_conformance::generated::ErrorCategory;
 use axum::{
     Json, Router,
@@ -96,6 +101,7 @@ pub(crate) fn router(state: PushHttpState) -> Router {
             "/push/devices/{installation_id}",
             put(register).delete(forget),
         )
+        .route("/push/rooms/{room_id}", get(room_level).put(set_room_level))
         .route("/push/hints", post(hint))
         .route(DEVICE_HINTS, post(device_hint))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
@@ -221,6 +227,77 @@ async fn forget(
         .await
     {
         Ok(()) => no_store(StatusCode::NO_CONTENT.into_response()),
+        Err(failure) => failure_response(&failure, correlation_id),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoomLevelBody {
+    level: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RoomLevelResponse {
+    level: &'static str,
+    default_level: &'static str,
+}
+
+impl From<RoomPushLevelView> for RoomLevelResponse {
+    fn from(view: RoomPushLevelView) -> Self {
+        Self {
+            level: view.level.as_str(),
+            default_level: view.default_level.as_str(),
+        }
+    }
+}
+
+async fn room_level(
+    State(state): State<PushHttpState>,
+    Extension(correlation_id): Extension<CorrelationId>,
+    Path(room_id): Path<String>,
+    headers: HeaderMap,
+    jar: CookieJar,
+) -> Response {
+    let actor = match person(&state, &headers, &jar, correlation_id).await {
+        Ok(actor) => actor,
+        Err(response) => return response,
+    };
+    let request = RoomPushLevelRequest {
+        actor,
+        matrix_room_id: room_id,
+    };
+    match state.push.room_level(request).await {
+        Ok(view) => no_store(Json(RoomLevelResponse::from(view)).into_response()),
+        Err(failure) => failure_response(&failure, correlation_id),
+    }
+}
+
+async fn set_room_level(
+    State(state): State<PushHttpState>,
+    Extension(correlation_id): Extension<CorrelationId>,
+    Path(room_id): Path<String>,
+    headers: HeaderMap,
+    jar: CookieJar,
+    body: Bytes,
+) -> Response {
+    let actor = match person(&state, &headers, &jar, correlation_id).await {
+        Ok(actor) => actor,
+        Err(response) => return response,
+    };
+    let Some(level) = serde_json::from_slice::<RoomLevelBody>(&body)
+        .ok()
+        .and_then(|body| PushRoomLevel::parse(&body.level).ok())
+    else {
+        return invalid(correlation_id);
+    };
+    let request = RoomPushLevelRequest {
+        actor,
+        matrix_room_id: room_id,
+    };
+    match state.push.set_room_level(request, level).await {
+        Ok(view) => no_store(Json(RoomLevelResponse::from(view)).into_response()),
         Err(failure) => failure_response(&failure, correlation_id),
     }
 }
@@ -479,12 +556,28 @@ async fn notify(State(push): State<Arc<dyn PushUseCases>>, body: Bytes) -> Respo
         // 但它只来自我们自己的 Synapse。
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let text = notification
+    let conversation = notification
         .content
         .as_ref()
-        .and_then(|content| content.pointer("/preview/conversation/text"))
+        .and_then(|content| content.pointer("/preview/conversation"));
+    let text = conversation
+        .and_then(|conversation| conversation.get("text"))
         .and_then(Value::as_str)
         .map(str::to_owned);
+    // 点了谁：没写这一项当没点人（`mentions` 是可选的），整段对话都没有才是“内容里没说”。
+    let mentions = conversation.map(|conversation| {
+        conversation
+            .get("mentions")
+            .and_then(Value::as_array)
+            .map(|mentions| {
+                mentions
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default()
+    });
     let rejected = push
         .gateway_notify(GatewayNotification {
             event_id: notification.event_id,
@@ -495,6 +588,7 @@ async fn notify(State(push): State<Arc<dyn PushUseCases>>, body: Bytes) -> Respo
             membership: notification.membership,
             user_is_target: notification.user_is_target,
             text,
+            mentions,
             pushkeys: notification
                 .devices
                 .into_iter()
@@ -572,7 +666,8 @@ fn invalid(correlation_id: CorrelationId) -> Response {
     no_store(ApiError::invalid_request("push.invalid_request", correlation_id).into_response())
 }
 
-/// 错误码统一以 `push.` 开头，网页认 `push.unavailable`、`push.hint_rejected`、`push.hint_expired`。
+/// 错误码统一以 `push.` 开头，网页认 `push.unavailable`、`push.hint_rejected`、`push.hint_expired`、
+/// `push.room_unknown`。
 fn failure_response(failure: &PushFailure, correlation_id: CorrelationId) -> Response {
     let (status, code, category, message) = match failure.kind {
         PushFailureKind::Unavailable => (
@@ -604,6 +699,12 @@ fn failure_response(failure: &PushFailure, correlation_id: CorrelationId) -> Res
             "push.hint_expired",
             ErrorCategory::Validation,
             "正文来晚了，推送已经发出去了。",
+        ),
+        PushFailureKind::RoomUnknown => (
+            StatusCode::NOT_FOUND,
+            "push.room_unknown",
+            ErrorCategory::Validation,
+            "找不到这间房，或者你不在里面。",
         ),
         PushFailureKind::RateLimited => (
             StatusCode::TOO_MANY_REQUESTS,

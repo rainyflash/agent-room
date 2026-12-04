@@ -8,9 +8,10 @@ use agent_room_application::{
     push::{
         ForgetPushDevice, GatewayNotification, PushHintAccepted, PushHintRequest, PushHintSender,
         PushResult, PushRound, PushTextsRequest, PushUseCases, RegisterPushDevice,
+        RoomPushLevelRequest, RoomPushLevelView,
     },
 };
-use agent_room_domain::ids::PushDeviceId;
+use agent_room_domain::{ids::PushDeviceId, push::PushRoomLevel};
 use uuid::Uuid;
 
 use super::{
@@ -55,6 +56,21 @@ impl PushUseCases for RecordingPush {
     ) -> PortFuture<'_, PushResult<()>> {
         self.announced.lock().unwrap().push((request, text));
         Box::pin(async { Ok(()) })
+    }
+
+    fn room_level(
+        &self,
+        _request: RoomPushLevelRequest,
+    ) -> PortFuture<'_, PushResult<RoomPushLevelView>> {
+        unreachable!("网关不设房间的档")
+    }
+
+    fn set_room_level(
+        &self,
+        _request: RoomPushLevelRequest,
+        _level: PushRoomLevel,
+    ) -> PortFuture<'_, PushResult<RoomPushLevelView>> {
+        unreachable!("网关不设房间的档")
     }
 
     fn gateway_notify(&self, _notification: GatewayNotification) -> PortFuture<'_, Vec<String>> {

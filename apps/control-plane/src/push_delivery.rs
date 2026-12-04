@@ -83,10 +83,11 @@ mod tests {
         ports::PortFuture,
         push::{
             ForgetPushDevice, GatewayNotification, PushHintAccepted, PushHintRequest, PushResult,
-            PushRound, PushTextsRequest, RegisterPushDevice,
+            PushRound, PushTextsRequest, RegisterPushDevice, RoomPushLevelRequest,
+            RoomPushLevelView,
         },
     };
-    use agent_room_domain::ids::PushDeviceId;
+    use agent_room_domain::{ids::PushDeviceId, push::PushRoomLevel};
 
     use super::*;
 
@@ -119,6 +120,21 @@ mod tests {
         ) -> PortFuture<'_, PushResult<()>> {
             unreachable!()
         }
+        fn room_level(
+            &self,
+            _request: RoomPushLevelRequest,
+        ) -> PortFuture<'_, PushResult<RoomPushLevelView>> {
+            unreachable!("后台不设房间的档")
+        }
+
+        fn set_room_level(
+            &self,
+            _request: RoomPushLevelRequest,
+            _level: PushRoomLevel,
+        ) -> PortFuture<'_, PushResult<RoomPushLevelView>> {
+            unreachable!("后台不设房间的档")
+        }
+
         fn gateway_notify(
             &self,
             _notification: GatewayNotification,

@@ -5,11 +5,14 @@
 //! - 找你的消息：发送方报“这条点了谁”，这里核对事件和房间里的人，回要封存正文的设备，等正文（最多
 //!   6 秒）再推。
 //! - 别的消息、邀请：Synapse 经 pusher 交来，加密房间里的同一间房合并成一条不响的，邀请马上推。
-//! - 推之前看免打扰、暂停提醒、读到的位置（个人工作区），推的时候服务器只封存“谁、在哪”。
+//! - 推之前看免打扰、暂停提醒、读到的位置（个人工作区）和这间房的档（推送规则，[`levels`]），推的时候
+//!   服务器只封存“谁、在哪”。
+//! - 每个房间的档：替本人读、写他账户上这间房的推送规则。
 //!
 //! 等着的提示、合并中的批次都在内存里（[`state`]），由控制面每半秒调一次 [`PushUseCases::flush_due`]。
 
 mod delivery;
+mod levels;
 mod payload;
 mod state;
 mod workspace;
@@ -23,9 +26,10 @@ use agent_room_domain::{
     ids::{AgentId, PrincipalId, PushDeviceId, PushHintId, PushInstallationId},
     push::{
         ApnsEnvironment, ApnsToken, PUSH_HINT_MAX_DEVICES, PushAddressing, PushDeviceName,
-        PushLocale, PushPreviewKey, addressed_people,
+        PushLocale, PushPreviewKey, PushReason, PushRoomLevel, addressed_people,
     },
 };
+pub use levels::{RoomPushRules, default_level};
 pub use payload::{PushContext, room_path, text_plaintext};
 pub use workspace::{Pause, PersonalWorkspace, ReadPosition};
 
@@ -84,6 +88,8 @@ pub enum PushFailureKind {
     HintRejected,
     /// 提示过期了（正文来晚了），推送已经只带“谁、在哪”发出去了。
     HintExpired,
+    /// 设档的房间不是 Agent Room 的房间，或者他此刻不在里面。
+    RoomUnknown,
     RateLimited,
     /// 库或聊天服务器用不了。
     Dependency,
@@ -159,6 +165,20 @@ pub struct PushHintAccepted {
     pub recipients: Vec<PushHintRecipient>,
 }
 
+/// 读、改一间房的档。
+#[derive(Debug, Clone)]
+pub struct RoomPushLevelRequest {
+    pub actor: AuthenticatedPrincipal,
+    pub matrix_room_id: String,
+}
+
+/// 一间房此刻生效的档，和没设过时的档（网页拿它写“默认”）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RoomPushLevelView {
+    pub level: PushRoomLevel,
+    pub default_level: PushRoomLevel,
+}
+
 #[derive(Debug, Clone)]
 pub struct PushTextsRequest {
     pub sender: PushHintSender,
@@ -178,6 +198,8 @@ pub struct GatewayNotification {
     pub user_is_target: bool,
     /// 不加密的 Agent Room 消息的正文（`preview.conversation.text`）。
     pub text: Option<String>,
+    /// 不加密的 Agent Room 消息点了谁（`preview.conversation.mentions`）；内容里没有这一项是 `None`。
+    pub mentions: Option<Vec<String>>,
     pub pushkeys: Vec<String>,
 }
 
@@ -213,6 +235,19 @@ pub trait PushUseCases: Send + Sync {
         text: Option<String>,
     ) -> PortFuture<'_, PushResult<()>>;
 
+    /// 这间房此刻生效的档（直接问聊天服务器，不用留着的那一份）。
+    fn room_level(
+        &self,
+        request: RoomPushLevelRequest,
+    ) -> PortFuture<'_, PushResult<RoomPushLevelView>>;
+
+    /// 把这间房设成这一档，马上生效。
+    fn set_room_level(
+        &self,
+        request: RoomPushLevelRequest,
+        level: PushRoomLevel,
+    ) -> PortFuture<'_, PushResult<RoomPushLevelView>>;
+
     /// Synapse 交来的一条；回认不出的 `pushkey`，Synapse 会删掉那些 pusher。
     fn gateway_notify(&self, notification: GatewayNotification) -> PortFuture<'_, Vec<String>>;
 
@@ -241,7 +276,7 @@ pub struct PushService {
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdentifierFactory>,
     state: Mutex<PushState>,
-    workspaces: Mutex<HashMap<String, (PersonalWorkspace, i64)>>,
+    preferences: Mutex<HashMap<String, (delivery::Preferences, i64)>>,
 }
 
 impl PushService {
@@ -256,7 +291,7 @@ impl PushService {
             clock: dependencies.clock,
             ids: dependencies.ids,
             state: Mutex::new(PushState::default()),
-            workspaces: Mutex::new(HashMap::new()),
+            preferences: Mutex::new(HashMap::new()),
         }
     }
 
@@ -471,6 +506,7 @@ impl PushService {
                     .get(&device.matrix_user_id)
                     .map(|reason| HintRecipient {
                         reason: *reason,
+                        explicit: explicitly_addressed(request, &device.matrix_user_id, *reason),
                         device,
                     })
             })
@@ -574,6 +610,73 @@ impl PushService {
         }
     }
 
+    /// 设档、读档之前核对：开着推送、是 Agent Room 的房间、他此刻在里面。
+    async fn level_room(
+        &self,
+        request: &RoomPushLevelRequest,
+        operation: &'static str,
+    ) -> PushResult<PushRoom> {
+        self.require_enabled(operation)?;
+        let unknown = || PushFailure::new(operation, PushFailureKind::RoomUnknown);
+        let dependency = || PushFailure::new(operation, PushFailureKind::Dependency);
+        let user = &request.actor.matrix_user_id;
+        let room = self
+            .directory
+            .push_room(&request.matrix_room_id)
+            .await
+            .map_err(|_| dependency())?
+            .ok_or_else(unknown)?;
+        let members = self
+            .matrix
+            .joined_members(user, &request.matrix_room_id)
+            .await
+            .map_err(|_| dependency())?;
+        if members.iter().any(|member| member == user) {
+            Ok(room)
+        } else {
+            Err(unknown())
+        }
+    }
+
+    async fn room_level_internal(
+        &self,
+        request: RoomPushLevelRequest,
+    ) -> PushResult<RoomPushLevelView> {
+        const OPERATION: &str = "push.room_level";
+        let room = self.level_room(&request, OPERATION).await?;
+        let ruleset = self
+            .matrix
+            .push_rules(&request.actor.matrix_user_id)
+            .await
+            .map_err(|_| PushFailure::new(OPERATION, PushFailureKind::Dependency))?;
+        let rules = RoomPushRules::parse(ruleset.as_ref());
+        Ok(RoomPushLevelView {
+            level: rules.level(&room.matrix_room_id, &room.kind),
+            default_level: default_level(&room.kind),
+        })
+    }
+
+    async fn set_room_level_internal(
+        &self,
+        request: RoomPushLevelRequest,
+        level: PushRoomLevel,
+    ) -> PushResult<RoomPushLevelView> {
+        const OPERATION: &str = "push.set_room_level";
+        let room = self.level_room(&request, OPERATION).await?;
+        let user = &request.actor.matrix_user_id;
+        let written = self
+            .matrix
+            .set_room_push_level(user, &room.matrix_room_id, level)
+            .await;
+        // 写到一半出错时也作废：规则可能已经变了。
+        self.forget_preferences(user);
+        written.map_err(|_| PushFailure::new(OPERATION, PushFailureKind::Dependency))?;
+        Ok(RoomPushLevelView {
+            level,
+            default_level: default_level(&room.kind),
+        })
+    }
+
     async fn notify_internal(&self, notification: GatewayNotification) -> Vec<String> {
         let mut rejected = Vec::new();
         let (Some(room_id), Some(event_type)) = (
@@ -609,16 +712,28 @@ impl PushService {
 }
 
 /// Synapse 交来的这一条对这个人算什么；不推的回 `None`。
+///
+/// 不加密的 Agent Room 消息以前只因为“提到我”的规则交来；房间设成“有消息就推”以后没点他的也会交来，
+/// 照内容里点了谁分开。内容里没写点了谁的照旧当提到他。
 fn arrival(notification: &GatewayNotification, event_type: &str, user: &str) -> Option<Arrival> {
     let event_id = notification.event_id.clone();
     if event_type == "m.room.encrypted" {
-        return Some(Arrival::Encrypted {
+        return Some(Arrival::Message {
             event_id: event_id?,
         });
     }
     if event_type.starts_with(MESSAGE_EVENT_PREFIX) {
         if notification.sender.as_deref() == Some(user) {
             return None;
+        }
+        if notification
+            .mentions
+            .as_ref()
+            .is_some_and(|mentions| !mentions.iter().any(|mentioned| mentioned == user))
+        {
+            return Some(Arrival::Message {
+                event_id: event_id?,
+            });
         }
         return Some(Arrival::Mention {
             event_id: event_id?,
@@ -635,6 +750,15 @@ fn arrival(notification: &GatewayNotification, event_type: &str, user: &str) -> 
         });
     }
     None
+}
+
+/// 这一条明着找了这个人：点了他、回复他、@所有人。私聊里对方的话都算 [`PushReason::Direct`]，
+/// 要另外看有没有点他（房间设成“只推 @ 我”时用）；别的理由本来就是明着找的。
+fn explicitly_addressed(request: &PushHintRequest, user: &str, reason: PushReason) -> bool {
+    reason != PushReason::Direct
+        || request.everyone
+        || request.mentions.iter().any(|mentioned| mentioned == user)
+        || request.reply_to.as_deref() == Some(user)
 }
 
 /// 私聊的对方：人发的找 Agent，Agent 发的找人。不是私聊、发送方不在这一对里回 `None`。
@@ -685,6 +809,21 @@ impl PushUseCases for PushService {
         text: Option<String>,
     ) -> PortFuture<'_, PushResult<()>> {
         Box::pin(self.announce_internal(request, text))
+    }
+
+    fn room_level(
+        &self,
+        request: RoomPushLevelRequest,
+    ) -> PortFuture<'_, PushResult<RoomPushLevelView>> {
+        Box::pin(self.room_level_internal(request))
+    }
+
+    fn set_room_level(
+        &self,
+        request: RoomPushLevelRequest,
+        level: PushRoomLevel,
+    ) -> PortFuture<'_, PushResult<RoomPushLevelView>> {
+        Box::pin(self.set_room_level_internal(request, level))
     }
 
     fn gateway_notify(&self, notification: GatewayNotification) -> PortFuture<'_, Vec<String>> {

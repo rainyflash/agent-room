@@ -53,6 +53,7 @@ fn hint(ann: &PushDeviceRecord, due: i64) -> PendingHint {
         recipients: vec![HintRecipient {
             device: ann.clone(),
             reason: PushReason::Mention,
+            explicit: true,
         }],
         texts: HashMap::new(),
         due,
@@ -104,7 +105,7 @@ fn encrypted_messages_are_batched_per_room_and_skip_the_ones_that_found_him() {
         state.arrive(
             ann.clone(),
             room(),
-            Arrival::Encrypted {
+            Arrival::Message {
                 event_id: event.to_owned(),
             },
             0,
@@ -126,7 +127,7 @@ fn a_room_is_pushed_at_most_once_every_two_minutes() {
         state.arrive(
             ann.clone(),
             room(),
-            Arrival::Encrypted {
+            Arrival::Message {
                 event_id: event.to_owned(),
             },
             now,

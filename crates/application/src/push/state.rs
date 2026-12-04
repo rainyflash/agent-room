@@ -34,6 +34,9 @@ const MAX_LATE: usize = 20_000;
 pub struct HintRecipient {
     pub device: PushDeviceRecord,
     pub reason: PushReason,
+    /// 这一条明着找了他（点了、回复、@所有人）。私聊里对方的每一句都是 [`PushReason::Direct`]，
+    /// 房间设成“只推 @ 我”时要靠它分。
+    pub explicit: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -60,6 +63,8 @@ pub struct Delivery {
     pub sender_name: Option<String>,
     pub count: Option<u32>,
     pub text: DeliveryText,
+    /// 明着找了他：见 [`HintRecipient::explicit`]。合并的别的消息、邀请是 `false`。
+    pub explicit: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -96,8 +101,9 @@ struct LateMention {
 /// Synapse 交来的一条。
 #[derive(Debug, Clone)]
 pub enum Arrival {
-    /// 加密房间里的一条：先攒着。
-    Encrypted { event_id: String },
+    /// 加密房间里的一条，或者不加密房间里没点他的一条（房间设成“有消息就推”时 Synapse 才交）：
+    /// 先攒着，合并成“有新消息”。
+    Message { event_id: String },
     /// 不加密房间里提到他的一条。
     Mention {
         event_id: String,
@@ -196,10 +202,11 @@ impl PushState {
         true
     }
 
-    /// Synapse 交来一条：找过他的不管，加密的攒起来，提到他的等一会儿，邀请马上推。
+    /// Synapse 交来一条：找过他的不管，别的消息攒起来，提到他的等一会儿，邀请马上推。房间的档到推的
+    /// 时候再看（[`super::delivery`]）。
     pub fn arrive(&mut self, device: PushDeviceRecord, room: PushRoom, arrival: Arrival, now: i64) {
         match arrival {
-            Arrival::Encrypted { event_id } => {
+            Arrival::Message { event_id } => {
                 if self.was_addressed(&room.matrix_room_id, &event_id, &device.matrix_user_id) {
                     return;
                 }
@@ -248,8 +255,14 @@ impl PushState {
                 sender_name,
                 count: None,
                 text: DeliveryText::None,
+                explicit: false,
             }),
         }
+    }
+
+    /// 合并的“别的消息”到点了却没推（房间的档不推、免打扰、读过了）：不算推过，下一批不用等两分钟。
+    pub fn forget_activity(&mut self, device: PushDeviceId, room: &str) {
+        self.last_activity.remove(&(device, room.to_owned()));
     }
 
     /// 到点的都拿出来：等完正文的提示、攒够了的“别的消息”、没人报过的提到你、邀请。顺带扔掉过期的记录。
@@ -291,6 +304,7 @@ impl PushState {
                     sender_name: Some(hint.sender_name.clone()),
                     count: None,
                     text,
+                    explicit: recipient.explicit,
                 });
             }
         }
@@ -318,6 +332,7 @@ impl PushState {
                 sender_name: mention.sender_name,
                 count: None,
                 text: mention.text.map_or(DeliveryText::None, DeliveryText::Plain),
+                explicit: true,
             });
         }
     }
@@ -359,6 +374,7 @@ impl PushState {
                 sender_name: None,
                 count: Some(u32::try_from(batch.events.len()).unwrap_or(u32::MAX)),
                 text: DeliveryText::None,
+                explicit: false,
             });
         }
     }
