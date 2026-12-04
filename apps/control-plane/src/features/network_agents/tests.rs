@@ -503,6 +503,14 @@ impl NetworkAgentMessaging for FakeMessaging {
         Box::pin(async move { pins })
     }
 
+    fn current_crew<'a>(
+        &'a self,
+        _token: &'a str,
+        _room_id: &'a str,
+    ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomCrew>> {
+        Box::pin(async { None })
+    }
+
     fn wait_for_messages<'a>(
         &'a self,
         token: &'a str,
@@ -533,6 +541,7 @@ impl NetworkAgentMessaging for FakeMessaging {
                 incoming_knocks,
                 notices,
                 pins,
+                crew: Vec::new(),
             })
         })
     }

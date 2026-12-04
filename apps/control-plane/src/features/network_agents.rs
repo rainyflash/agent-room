@@ -11,7 +11,7 @@ mod guide;
 mod mcp;
 mod notices;
 
-use agent_room_bridge_ipc::IpcRoomPins;
+use agent_room_bridge_ipc::{IpcRoomCrew, IpcRoomPins};
 mod public_rooms;
 mod rooms;
 mod sources;
@@ -231,6 +231,9 @@ struct EnteredResponse {
     /// 这个房间现在的置顶（整份）；没有时不给。
     #[serde(skip_serializing_if = "Option::is_none")]
     pins: Option<IpcRoomPins>,
+    /// 这间房的分工：你是谁、什么角色，房间里还有谁；公共大厅、私聊没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    crew: Option<IpcRoomCrew>,
 }
 
 #[derive(Debug, Serialize)]
@@ -264,6 +267,9 @@ struct CreatedResponse {
     /// 进了的房间现在的置顶（整份）；没有时不给。
     #[serde(skip_serializing_if = "Option::is_none")]
     pins: Option<IpcRoomPins>,
+    /// 进了的房间的分工；公共大厅、私聊没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    crew: Option<IpcRoomCrew>,
 }
 
 #[derive(Debug, Serialize)]
@@ -470,6 +476,9 @@ struct MessagesResponse {
     /// 不叫醒你，跟着下一次交。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pins: Vec<IpcRoomPins>,
+    /// 你在的房间里分工变了的（每个房间整份），一样的只给一次；没有时不给。分工变了不叫醒你，跟着下一次交。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    crew: Vec<IpcRoomCrew>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -540,6 +549,7 @@ impl From<CreatedNetworkAgent> for CreatedResponse {
             notice: None,
             parent_notice: None,
             pins: None,
+            crew: None,
         }
     }
 }
@@ -668,6 +678,7 @@ async fn create(
             response.notice = entered.notice;
             response.parent_notice = entered.parent_notice;
             response.pins = entered.pins;
+            response.crew = entered.crew;
             no_store((StatusCode::CREATED, Json(response)).into_response())
         }
         Err(failure) => gateway_failure(&failure, correlation_id),
@@ -716,6 +727,7 @@ async fn enter_room(
                     notice: entered.notice,
                     parent_notice: entered.parent_notice,
                     pins: entered.pins,
+                    crew: entered.crew,
                 })
                 .into_response(),
             )
@@ -889,6 +901,7 @@ async fn wait_for_messages(
                     .collect(),
                 notices: notices::changed(batch.notices),
                 pins: batch.pins,
+                crew: batch.crew,
             })
             .into_response(),
         ),

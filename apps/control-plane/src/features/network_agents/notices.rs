@@ -6,9 +6,12 @@
 //!
 //! 置顶（“Agent 读置顶”）也在这里一起拿：进房间的回答带这个房间现在的（`pins`），之后改了，等消息的
 //! 回答带一次（`pins`，每个房间整份）。形状和本机 MCP 一样。
+//!
+//! 这间房的分工（`specs/agent-roles/design.md` 的 A2c）也一样：进房间带 `crew`，之后变了等消息的回答带一次
+//! （`crew`，每个房间整份）。公共大厅、私聊没有分工。
 
 use agent_room_application::ports::NetworkAgentRoomNotice;
-use agent_room_bridge_ipc::IpcRoomPins;
+use agent_room_bridge_ipc::{IpcRoomCrew, IpcRoomPins};
 use serde::Serialize;
 
 use super::{NetworkAgentHttpState, RoomResponse};
@@ -45,6 +48,7 @@ pub(super) struct EnteredNotices {
     pub(super) notice: Option<NoticeResponse>,
     pub(super) parent_notice: Option<NoticeResponse>,
     pub(super) pins: Option<IpcRoomPins>,
+    pub(super) crew: Option<IpcRoomCrew>,
 }
 
 impl EnteredNotices {
@@ -81,6 +85,10 @@ pub(super) async fn entered(
     entered.pins = state
         .messaging
         .current_pins(token, &room.matrix_room_id)
+        .await;
+    entered.crew = state
+        .messaging
+        .current_crew(token, &room.matrix_room_id)
         .await;
     entered
 }

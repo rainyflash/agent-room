@@ -672,7 +672,8 @@ impl SqliteMessageTimelineRepository {
         .map_err(|error| map_query_sqlx_error(&error))?;
         Ok(matches!(
             row,
-            Some((Some(changed), given)) if given.is_none_or(|given| given < changed)
+            // 同一毫秒里交的也当没交过：宁可多算一遍（一样的不交），不能漏掉那一毫秒里同步到的变化。
+            Some((Some(changed), given)) if given.is_none_or(|given| given <= changed)
         ))
     }
 

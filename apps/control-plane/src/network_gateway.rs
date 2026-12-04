@@ -83,6 +83,7 @@ pub(crate) use viewing::{
 mod backfill;
 mod before_join;
 mod cleanup;
+pub(crate) mod crew;
 mod encrypted;
 mod knocks;
 mod notices;
@@ -196,6 +197,9 @@ pub(crate) struct NetworkAgentMessages {
     /// 交这一批时置顶改了的房间（全取消了也算），每个房间是整份，每一版只交一次。被新的等待顶掉时
     /// 不列。
     pub(crate) pins: Vec<agent_room_bridge_ipc::IpcRoomPins>,
+    /// 交这一批时分工变了的房间（`specs/agent-roles/design.md` 的 A2c），每个房间是整份，一样的只交一次。
+    /// 被新的等待顶掉时不列。
+    pub(crate) crew: Vec<agent_room_bridge_ipc::IpcRoomCrew>,
 }
 
 /// 一次等消息：最多等多久、一次最多取几条、听什么（`specs/agent-reading/waiting.md`）。
@@ -251,6 +255,14 @@ pub(crate) trait NetworkAgentMessaging: Send + Sync {
         token: &'a str,
         room_id: &'a str,
     ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomPins>>;
+
+    /// 进房间以后，这个房间现在的分工（`specs/agent-roles/design.md` 的 A2c），记成交过了。公共大厅、私聊
+    /// 没有分工；读不到也是没有。
+    fn current_crew<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: &'a str,
+    ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomCrew>>;
 
     /// 等消息：按 `request` 的规则等到有事，防抖后交出去；等满时间就空手返回。
     fn wait_for_messages<'a>(
@@ -335,6 +347,8 @@ pub(crate) struct NetworkGatewayDependencies {
     pub(crate) encrypted: Option<Arc<dyn EncryptedSessions>>,
     /// iOS 推送：发完一条由控制面自己报“点了谁”。
     pub(crate) push: Arc<dyn agent_room_application::push::PushUseCases>,
+    /// 现算这间房的分工（A2c）；没接上时不给分工。
+    pub(crate) crew: Option<crew::CrewSources>,
 }
 
 pub(crate) struct NetworkGateway {
@@ -362,6 +376,7 @@ pub(crate) struct NetworkGateway {
     /// 有人敲网络 Agent 建的房间的门时叫醒它。
     knocks: knocks::KnockWatch,
     push: push_hints::PushAnnouncer,
+    crew: Option<crew::CrewSources>,
 }
 
 impl NetworkGateway {
@@ -389,6 +404,7 @@ impl NetworkGateway {
                 push: dependencies.push,
                 history: dependencies.history,
             },
+            crew: dependencies.crew,
         }
     }
 
@@ -645,6 +661,7 @@ impl NetworkGateway {
                         let mut batch = knocks.attach(delivered(page, delivery));
                         batch.notices = self.changed_notices(&session, room.as_ref()).await;
                         batch.pins = self.changed_pins(&session, room.as_ref()).await;
+                        batch.crew = self.changed_crew(&session, room.as_ref()).await;
                         return Ok(batch);
                     }
                     WaitDecision::Deliver(delivery) => (Some(delivery), None),
@@ -653,6 +670,7 @@ impl NetworkGateway {
                         let mut batch = knocks.attach(nothing(&page, WakeReason::Knocks));
                         batch.notices = self.changed_notices(&session, room.as_ref()).await;
                         batch.pins = self.changed_pins(&session, room.as_ref()).await;
+                        batch.crew = self.changed_crew(&session, room.as_ref()).await;
                         return Ok(batch);
                     }
                     WaitDecision::Wait { recheck_at_ms } => (None, recheck_at_ms),
@@ -764,6 +782,7 @@ impl NetworkGateway {
                 undecryptable_before_join,
                 room_notices: notices::synced(batch, &session.agent_matrix_user_id),
                 room_pins: pins::synced(batch, &session.agent_matrix_user_id),
+                crew_touched: crew::synced(batch, &session.agent_matrix_user_id),
             })
             .await
             .map_err(|_| NetworkGatewayFailure::Unavailable)?;
@@ -1208,6 +1227,14 @@ impl NetworkAgentMessaging for NetworkGateway {
         Box::pin(self.current_pins_internal(token, room_id))
     }
 
+    fn current_crew<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: &'a str,
+    ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomCrew>> {
+        Box::pin(self.current_crew_internal(token, room_id))
+    }
+
     fn wait_for_messages<'a>(
         &'a self,
         token: &'a str,
@@ -1575,6 +1602,7 @@ fn delivered(page: NetworkAgentInboxPage, delivery: Delivery) -> NetworkAgentMes
         incoming_knocks: Vec::new(),
         notices: Vec::new(),
         pins: Vec::new(),
+        crew: Vec::new(),
     }
 }
 
@@ -1614,6 +1642,7 @@ fn nothing(page: &NetworkAgentInboxPage, reason: WakeReason) -> NetworkAgentMess
         incoming_knocks: Vec::new(),
         notices: Vec::new(),
         pins: Vec::new(),
+        crew: Vec::new(),
     }
 }
 

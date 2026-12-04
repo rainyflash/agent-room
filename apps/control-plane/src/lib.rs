@@ -2007,6 +2007,21 @@ fn network_agent_public_rooms(
     })
 }
 
+/// 网关现算网络 Agent 的分工要的两样（`specs/agent-roles/design.md` 的 A2c）。
+fn network_crew_sources(
+    dependencies: &AgentFeatureDependencies,
+) -> network_gateway::crew::CrewSources {
+    network_gateway::crew::CrewSources {
+        roles: dependencies.matrix_identities.clone(),
+        people: Arc::new(
+            agent_room_application::room_people::crew_people::RoomCrewPeopleService::new(
+                dependencies.repositories.clone(),
+                dependencies.repositories.clone(),
+            ),
+        ),
+    }
+}
+
 fn build_network_agent_routes(
     config: &ControlPlaneConfig,
     request_timeout: Duration,
@@ -2079,6 +2094,7 @@ fn build_network_agent_routes(
             clock: dependencies.system_runtime.clone(),
             encrypted,
             push: dependencies.push.clone(),
+            crew: Some(network_crew_sources(dependencies)),
         },
     ));
     let cleanup = config

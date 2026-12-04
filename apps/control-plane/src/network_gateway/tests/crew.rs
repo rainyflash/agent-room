@@ -1,0 +1,315 @@
+//! 这间房的分工（A2c）：进房间时给现在的，记成交过了；同步里看到会改分工的状态以后，交消息时现算，一样的
+//! 不交。没有分工的房间（公共大厅）不给，也不去读整份房间状态。
+
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use agent_room_application::{
+    ports::{
+        MatrixEventId, MatrixEventType, MatrixResult, MatrixRoomId, MatrixRoomSync,
+        MatrixRoomSyncKind, MatrixSyncBatch, MatrixSyncToken, MatrixTimelineEvent, MatrixUserId,
+        PortFuture, RoomAgentCrew, RoomAgentFocusChange, RoomAgentKind, RoomAgentOwnerRecord,
+        RoomAgentRolesGateway, RoomCrewAgent, RoomPersonName,
+    },
+    room_people::{
+        RoomPeopleFailure, RoomPeopleResult,
+        crew_people::{
+            CrewPeople, CrewPerson, CrewPersonRole, ReadCrewPeople, RoomCrewPeopleUseCases,
+        },
+    },
+};
+use agent_room_domain::{
+    ids::{AgentId, PrincipalId},
+    room_agent_roles::{
+        AgentRoomName, ROOM_AGENT_ROLE_EVENT_TYPE, RoomAgentRole, RoomAgentRoleChange,
+        RoomAgentRoleState,
+    },
+    time::UtcMillis,
+};
+use serde_json::json;
+use uuid::Uuid;
+
+use super::{
+    FakeSignatures, Harness, KnownInstances, NetworkAgentMessaging, OTHER_AGENT, OWN_AGENT,
+    PRIVATE_ROOM, TOKEN, TokioClock, agent, everything, harness_in, matrix_user,
+};
+use crate::network_gateway::{
+    EncryptedSessions, NetworkAgentMessages, NetworkGateway, NetworkGatewayDependencies,
+    crew::CrewSources,
+};
+
+/// 假的应用服务：整份房间状态挑出来的分工照 `crew` 给，记着读了几次。
+#[derive(Default)]
+struct FakeRoles {
+    crew: Mutex<RoomAgentCrew>,
+    reads: Mutex<usize>,
+}
+
+impl RoomAgentRolesGateway for FakeRoles {
+    fn joined_member_event<'a>(
+        &'a self,
+        _room_id: &'a MatrixRoomId,
+        _user_id: &'a MatrixUserId,
+    ) -> PortFuture<'a, MatrixResult<Option<String>>> {
+        Box::pin(async { unreachable!("网关不改角色") })
+    }
+
+    fn crew<'a>(
+        &'a self,
+        room_id: &'a MatrixRoomId,
+    ) -> PortFuture<'a, MatrixResult<RoomAgentCrew>> {
+        assert_eq!(room_id.as_str(), PRIVATE_ROOM);
+        *self.reads.lock().unwrap() += 1;
+        let crew = self.crew.lock().unwrap().clone();
+        Box::pin(async move { Ok(crew) })
+    }
+
+    fn change_role<'a>(
+        &'a self,
+        _room_id: &'a MatrixRoomId,
+        _change: &'a RoomAgentRoleChange,
+    ) -> PortFuture<'a, MatrixResult<()>> {
+        Box::pin(async { unreachable!("网关不改角色") })
+    }
+
+    fn change_focus<'a>(
+        &'a self,
+        _room_id: &'a MatrixRoomId,
+        _change: &'a RoomAgentFocusChange,
+    ) -> PortFuture<'a, MatrixResult<bool>> {
+        Box::pin(async { unreachable!("网关不改在负责什么") })
+    }
+}
+
+/// 假的控制面用例：另一个 Agent 是小张的，房主是小张；`no_roles` 时说这间房没有分工。
+#[derive(Default)]
+struct FakePeople {
+    requests: Mutex<Vec<ReadCrewPeople>>,
+    no_roles: bool,
+}
+
+impl RoomCrewPeopleUseCases for FakePeople {
+    fn crew_people(&self, request: ReadCrewPeople) -> PortFuture<'_, RoomPeopleResult<CrewPeople>> {
+        let asked = request.agent_ids.clone();
+        self.requests.lock().unwrap().push(request);
+        let no_roles = self.no_roles;
+        Box::pin(async move {
+            if no_roles {
+                return Err(RoomPeopleFailure::NotFound);
+            }
+            Ok(CrewPeople {
+                agents: asked
+                    .into_iter()
+                    .map(|agent_id| RoomAgentOwnerRecord {
+                        agent_id,
+                        kind: RoomAgentKind::Local,
+                        owner: Some(RoomPersonName {
+                            principal_id: PrincipalId::from_uuid(Uuid::now_v7()),
+                            display_name: "小张".to_owned(),
+                        }),
+                        admitted_by: None,
+                    })
+                    .collect(),
+                people: vec![CrewPerson {
+                    matrix_user_id: "@zhang:matrix.test".to_owned(),
+                    display_name: "小张".to_owned(),
+                    role: CrewPersonRole::Owner,
+                }],
+                other_people: 1,
+            })
+        })
+    }
+}
+
+/// 在私人房间里的网络 Agent，分工照 `roles`、`people` 算；同步按顺序给这几批。
+fn in_private(
+    batches: Vec<MatrixSyncBatch>,
+    roles: &Arc<FakeRoles>,
+    people: &Arc<FakePeople>,
+) -> Harness {
+    let mut harness = harness_in(&[PRIVATE_ROOM]);
+    *harness.agents.encrypted_since.lock().unwrap() = Some(UtcMillis::new(1).unwrap());
+    harness
+        .encrypted
+        .batches
+        .lock()
+        .unwrap()
+        .extend(batches.into_iter().map(Ok));
+    harness.gateway = NetworkGateway::new(NetworkGatewayDependencies {
+        agents: harness.agents.clone(),
+        owned_rooms: harness.agents.clone(),
+        inbox: harness.inbox.clone(),
+        history: harness.inbox.clone(),
+        submissions: harness.submissions.clone(),
+        matrix: harness.matrix.clone(),
+        content: harness.content.clone(),
+        rooms: harness.rooms.clone(),
+        verification: Arc::new(KnownInstances),
+        signatures: Arc::new(FakeSignatures),
+        clock: Arc::new(TokioClock {
+            started: tokio::time::Instant::now(),
+        }),
+        encrypted: Some(harness.encrypted.clone() as Arc<dyn EncryptedSessions>),
+        push: harness.push.clone(),
+        crew: Some(CrewSources {
+            roles: roles.clone(),
+            people: people.clone(),
+        }),
+    });
+    harness
+}
+
+fn batch(next: &str, events: Vec<MatrixTimelineEvent>) -> MatrixSyncBatch {
+    MatrixSyncBatch::new(
+        MatrixSyncToken::new(next).unwrap(),
+        vec![MatrixRoomSync::new(
+            MatrixRoomId::new(PRIVATE_ROOM).unwrap(),
+            MatrixRoomSyncKind::Joined,
+            false,
+            None,
+            events,
+            Vec::new(),
+        )],
+    )
+}
+
+/// 同步里看到一条角色状态：分工可能变了。内容不要紧，网关读整份房间状态现算。
+fn role_event(event_id: &str) -> MatrixTimelineEvent {
+    MatrixTimelineEvent::new(
+        Some(MatrixEventId::new(event_id).unwrap()),
+        Some(MatrixUserId::new("@appservice:matrix.test").unwrap()),
+        MatrixEventType::new(ROOM_AGENT_ROLE_EVENT_TYPE).unwrap(),
+        Some(OTHER_AGENT.to_owned()),
+        None,
+        Some(1_794_816_000_000),
+        json!({}),
+    )
+    .unwrap()
+}
+
+/// 自己和另一个 Agent 在房间里；`lead` 时另一个是负责人。
+fn crew(lead: bool) -> RoomAgentCrew {
+    let other = matrix_user(OTHER_AGENT);
+    RoomAgentCrew {
+        roles: if lead {
+            vec![(
+                other.clone(),
+                RoomAgentRoleState {
+                    agent_id: agent(OTHER_AGENT),
+                    matrix_user_id: other.clone(),
+                    member_event_id: "$join-other".to_owned(),
+                    role: RoomAgentRole::Lead,
+                    name: AgentRoomName::parse("前端").unwrap(),
+                    updated_by: "@zhang:matrix.test".to_owned(),
+                    updated_at: UtcMillis::new(1).unwrap(),
+                },
+            )]
+        } else {
+            Vec::new()
+        },
+        focuses: Vec::new(),
+        agents: vec![
+            RoomCrewAgent {
+                matrix_user_id: matrix_user(OWN_AGENT),
+                agent_id: agent(OWN_AGENT),
+                display_name: "Scout #0001".to_owned(),
+            },
+            RoomCrewAgent {
+                matrix_user_id: other,
+                agent_id: agent(OTHER_AGENT),
+                display_name: "Claude #0042".to_owned(),
+            },
+        ],
+    }
+}
+
+async fn take(harness: &Harness) -> NetworkAgentMessages {
+    harness
+        .gateway
+        .wait_for_messages(TOKEN, everything(Duration::ZERO, 50))
+        .await
+        .unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn 进房间给现在的分工_同步里变了交一次_一样的不再交() {
+    let roles = Arc::new(FakeRoles::default());
+    *roles.crew.lock().unwrap() = crew(false);
+    let people = Arc::new(FakePeople::default());
+    let harness = in_private(
+        vec![
+            batch("e1", vec![role_event("$r1:matrix.test")]),
+            batch("e2", vec![role_event("$r2:matrix.test")]),
+        ],
+        &roles,
+        &people,
+    );
+
+    let entered = harness
+        .gateway
+        .current_crew(TOKEN, PRIVATE_ROOM)
+        .await
+        .expect("私人房间里有分工");
+    assert_eq!(entered.you.name, "Scout #0001");
+    assert!(entered.lead.is_none());
+    assert_eq!(entered.agents[0].owner.as_deref(), Some("小张"));
+    assert_eq!(entered.people[0].role, "owner");
+    assert_eq!(entered.other_people, 1);
+    let asked: Vec<Vec<AgentId>> = people
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|request| {
+            assert_eq!(request.asking_agent, agent(OWN_AGENT));
+            assert_eq!(request.device_principal, None, "网关替它问，不核对设备");
+            request.agent_ids.clone()
+        })
+        .collect();
+    assert_eq!(asked, vec![Vec::new(), vec![agent(OTHER_AGENT)]]);
+
+    assert!(
+        take(&harness).await.crew.is_empty(),
+        "同步里变了，算出来和进房间时的一样"
+    );
+    *roles.crew.lock().unwrap() = crew(true);
+    let changed = take(&harness).await.crew;
+    let [room] = changed.as_slice() else {
+        panic!("一个房间：{changed:?}");
+    };
+    assert_eq!(room.room_id, PRIVATE_ROOM);
+    assert_eq!(room.lead.as_ref().unwrap().name, "前端 #0042");
+    assert_eq!(room.lead.as_ref().unwrap().owner.as_deref(), Some("小张"));
+    assert!(take(&harness).await.crew.is_empty(), "交过一次就不再交");
+}
+
+#[tokio::test(start_paused = true)]
+async fn 没有分工的房间不给_也不读整份房间状态() {
+    let roles = Arc::new(FakeRoles::default());
+    let people = Arc::new(FakePeople {
+        no_roles: true,
+        ..FakePeople::default()
+    });
+    let harness = in_private(
+        vec![batch("e1", vec![role_event("$r1:matrix.test")])],
+        &roles,
+        &people,
+    );
+
+    assert_eq!(
+        harness.gateway.current_crew(TOKEN, PRIVATE_ROOM).await,
+        None
+    );
+    assert!(take(&harness).await.crew.is_empty());
+    assert_eq!(*roles.reads.lock().unwrap(), 0);
+    assert_eq!(
+        harness
+            .gateway
+            .current_crew(TOKEN, "!elsewhere:matrix.test")
+            .await,
+        None,
+        "不在的房间没有分工"
+    );
+}
