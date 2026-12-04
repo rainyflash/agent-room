@@ -173,11 +173,11 @@ pub use rooms::{
     RevokedAgentDepartureStore, RoomAgentKind, RoomAgentOwnerRecord, RoomAllocationEvidence,
     RoomAllocationMode, RoomAllocationStore, RoomDirectory, RoomDirectoryQuery,
     RoomMembershipGateway, RoomModerationGrant, RoomModerationGrantStore, RoomNoticeWrite,
-    RoomPeopleDirectory, RoomPersonName, RoomProvisioningClaim, RoomProvisioningClaimOutcome,
-    RoomProvisioningFailureCode, RoomProvisioningGateway, RoomProvisioningJob,
-    RoomProvisioningKind, RoomProvisioningStore, RoomProvisioningTarget, RoomReservationClaim,
-    RoomReservationOutcome, RoomRoleChange, RoomRoleChangeLog, RoomRoleChangeRecord,
-    RoomRoleChangeSubRoom, SealedInviteLink, SealedJoinCode,
+    RoomPeopleDirectory, RoomPersonAccount, RoomPersonName, RoomProvisioningClaim,
+    RoomProvisioningClaimOutcome, RoomProvisioningFailureCode, RoomProvisioningGateway,
+    RoomProvisioningJob, RoomProvisioningKind, RoomProvisioningStore, RoomProvisioningTarget,
+    RoomReservationClaim, RoomReservationOutcome, RoomRoleChange, RoomRoleChangeLog,
+    RoomRoleChangeRecord, RoomRoleChangeSubRoom, SealedInviteLink, SealedJoinCode,
 };
 pub use rooms::{
     BindRepository, BindRepositoryOutcome, BoundRepositoryRoom, CreateProjectRoom, DueClaimQuery,

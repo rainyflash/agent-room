@@ -51,6 +51,7 @@ use uuid::{Uuid, Version};
 mod automation;
 pub mod computer_release;
 mod content;
+pub mod crew_people;
 mod handoffs;
 mod host_agents;
 mod join_codes;

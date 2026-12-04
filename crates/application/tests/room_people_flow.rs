@@ -6,7 +6,7 @@ use agent_room_application::{
     ports::{
         Clock, PortFuture, PrivateRoomSnapshot, PrivateRoomStore, PublicLobbyDirectoryEntry,
         PublicLobbyObservationRoom, RoomAgentKind, RoomAgentOwnerRecord, RoomDirectory,
-        RoomDirectoryQuery, RoomPeopleDirectory, RoomPersonName,
+        RoomDirectoryQuery, RoomPeopleDirectory, RoomPersonAccount, RoomPersonName,
     },
     room_people::{
         ListRoomPeople, LookupRoomAgentOwners, MAX_AGENT_OWNER_CANDIDATES, RoomPeopleDependencies,
@@ -59,6 +59,13 @@ impl RoomPeopleDirectory for 记录名录 {
                 admitted_by: None,
             }])
         })
+    }
+
+    fn accounts<'a>(
+        &'a self,
+        _principal_ids: &'a [PrincipalId],
+    ) -> PortFuture<'a, RepositoryResult<Vec<RoomPersonAccount>>> {
+        Box::pin(async { unreachable!("网页的两个接口不问 Matrix 用户 ID") })
     }
 }
 

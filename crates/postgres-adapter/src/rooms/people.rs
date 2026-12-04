@@ -1,6 +1,9 @@
 use agent_room_application::{
     persistence::RepositoryResult,
-    ports::{PortFuture, RoomAgentKind, RoomAgentOwnerRecord, RoomPeopleDirectory, RoomPersonName},
+    ports::{
+        PortFuture, RoomAgentKind, RoomAgentOwnerRecord, RoomPeopleDirectory, RoomPersonAccount,
+        RoomPersonName,
+    },
 };
 use agent_room_domain::ids::{AgentId, PrincipalId, RoomCatalogId};
 use sqlx::postgres::PgRow;
@@ -101,6 +104,35 @@ impl RoomPeopleDirectory for PostgresRepositories {
             .map_err(|error| map_sqlx_error(operation, &error))?;
             rows.iter()
                 .map(|row| decode_owner(row, operation))
+                .collect()
+        })
+    }
+
+    fn accounts<'a>(
+        &'a self,
+        principal_ids: &'a [PrincipalId],
+    ) -> PortFuture<'a, RepositoryResult<Vec<RoomPersonAccount>>> {
+        Box::pin(async move {
+            let operation = "room_people.accounts";
+            let ids: Vec<Uuid> = principal_ids.iter().map(|id| id.as_uuid()).collect();
+            let rows = sqlx::query(
+                r"SELECT id, display_name, matrix_user_id
+                    FROM agent_room.principal
+                   WHERE id = ANY($1)
+                   ORDER BY id",
+            )
+            .bind(&ids)
+            .fetch_all(self.pool())
+            .await
+            .map_err(|error| map_sqlx_error(operation, &error))?;
+            rows.iter()
+                .map(|row| {
+                    Ok(RoomPersonAccount {
+                        principal_id: PrincipalId::from_uuid(decode_column(row, "id", operation)?),
+                        display_name: decode_column(row, "display_name", operation)?,
+                        matrix_user_id: decode_column(row, "matrix_user_id", operation)?,
+                    })
+                })
                 .collect()
         })
     }

@@ -11,6 +11,15 @@ pub struct RoomPersonName {
     pub display_name: String,
 }
 
+/// 一个人的显示名和 Matrix 用户 ID：给 Agent 的“分工”里列房主、管理员用（`specs/agent-roles/design.md`），
+/// Agent 要拿 Matrix 用户 ID 点名。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoomPersonAccount {
+    pub principal_id: PrincipalId,
+    pub display_name: String,
+    pub matrix_user_id: String,
+}
+
 /// 本机的 Agent 有人类主人；网络 Agent 替它记账的是一个合成主体，没有人类主人。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RoomAgentKind {
@@ -43,4 +52,10 @@ pub trait RoomPeopleDirectory: Send + Sync {
         catalog_id: RoomCatalogId,
         agent_ids: &'a [AgentId],
     ) -> PortFuture<'a, RepositoryResult<Vec<RoomAgentOwnerRecord>>>;
+
+    /// 这几个人的显示名和 Matrix 用户 ID；没有的不回答。
+    fn accounts<'a>(
+        &'a self,
+        principal_ids: &'a [PrincipalId],
+    ) -> PortFuture<'a, RepositoryResult<Vec<RoomPersonAccount>>>;
 }

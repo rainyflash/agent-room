@@ -34,6 +34,8 @@ use crate::{
     },
 };
 
+pub(crate) mod device;
+
 #[derive(Clone)]
 pub(crate) struct RoomPeopleHttpState {
     pub(crate) people: Arc<dyn RoomPeopleUseCases>,

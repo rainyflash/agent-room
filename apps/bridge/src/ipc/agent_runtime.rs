@@ -183,6 +183,8 @@ pub(crate) struct BridgeAgentRuntimeSnapshot {
     room_entry: Option<Arc<AgentRoomEntry>>,
     /// iOS 推送：发完一条报“点了谁”。
     push_hints: Option<Arc<crate::push_hints::PushHints>>,
+    /// 分工里的人（房间里别的 Agent 是谁的、房主和管理员），问控制面、带缓存。
+    crew_people: Option<Arc<crate::crew_people::CrewPeople>>,
 }
 
 impl BridgeAgentRuntimeSnapshot {
@@ -214,11 +216,17 @@ impl BridgeAgentRuntimeSnapshot {
             message_content_protection: None,
             room_entry: None,
             push_hints: None,
+            crew_people: None,
         }
     }
 
     pub(crate) fn with_push_hints(mut self, hints: Arc<crate::push_hints::PushHints>) -> Self {
         self.push_hints = Some(hints);
+        self
+    }
+
+    pub(crate) fn with_crew_people(mut self, people: Arc<crate::crew_people::CrewPeople>) -> Self {
+        self.crew_people = Some(people);
         self
     }
 
