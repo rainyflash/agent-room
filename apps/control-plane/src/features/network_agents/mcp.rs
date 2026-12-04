@@ -880,7 +880,10 @@ pub(super) fn router(state: NetworkAgentHttpState) -> Router {
         .allow_origin(Any)
         .allow_methods([Method::GET, Method::POST, Method::DELETE])
         .allow_headers(Any);
-    Router::new().route_service("/mcp", service).layer(cors)
+    Router::new()
+        .route_service("/mcp", service)
+        .layer(axum::middleware::from_fn(failures::log_internal_errors))
+        .layer(cors)
 }
 
 /// 请求头里的令牌优先，其次才是工具参数；都没有时交给用例，由它按总开关回答“已关闭”或“未认证”。
@@ -986,6 +989,7 @@ fn lobby_json(lobby: &NetworkAgentLobby) -> Value {
     })
 }
 
+mod failures;
 mod rooms;
 #[cfg(test)]
 mod tests;
