@@ -153,9 +153,11 @@ function header(page: PageHead, context: PageContext): string {
     ? `<a href="${guidesPath(page.language)}">${escapeHtml(copy.nav.guides)}</a>`
     : '';
   const { register, signIn } = context.account;
+  // 这两个链接开始一次登录：爬虫顺着点进身份服务，再点“忘记密码”“注册”和切换语言又不带 Cookie，
+  // 身份服务就记一串 cookie_not_found（Alpha 109 上线当天，agent-room-ops#49、#159）。
   const account = `<div class="site-account">
-<a class="site-button site-button--quiet" href="${escapeHtml(signIn)}">${escapeHtml(copy.landing['landing.login'])}</a>
-${register === null ? '' : `<a class="site-button" href="${escapeHtml(register)}">${escapeHtml(copy.landing['landing.register'])}</a>\n`}</div>`;
+<a class="site-button site-button--quiet" rel="nofollow" href="${escapeHtml(signIn)}">${escapeHtml(copy.landing['landing.login'])}</a>
+${register === null ? '' : `<a class="site-button" rel="nofollow" href="${escapeHtml(register)}">${escapeHtml(copy.landing['landing.register'])}</a>\n`}</div>`;
   return `<header class="site-header">
 <a class="site-brand" href="${homePath(page.language)}"><img alt="" src="${context.assets.mark}" width="32" height="32"><span>Agent Room</span></a>
 <nav class="site-nav" aria-label="${escapeHtml(copy.nav.label)}">
