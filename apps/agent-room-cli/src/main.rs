@@ -442,7 +442,13 @@ async fn send(backend: &dyn BridgeToolClient, mut args: cli::SendArgs) -> CliRes
             .take()
             .ok_or_else(|| CliFailure::validation("cli.text_required"))?
     };
-    let request = chat_request(args, body)?;
+    let mut request = chat_request(args, body)?;
+    // 点名可以写房间里的名字，正文里的 @名字 也算（A4）：照这间房的分工换成 Matrix 用户 ID。
+    if let IpcMethod::WithSession { session_id, method } = &mut request
+        && let IpcMethod::SendMessage(message) = method.as_mut()
+    {
+        agent_room_agent_client::resolve_send_mentions(backend, session_id, message).await?;
+    }
     success(call(backend, request).await?)
 }
 

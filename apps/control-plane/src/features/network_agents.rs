@@ -1049,7 +1049,7 @@ fn gateway_error(failure: &NetworkGatewayFailure, correlation_id: CorrelationId)
             StatusCode::BAD_REQUEST,
             "network_agent.invalid_message",
             ErrorCategory::Validation,
-            "text must be 1 to 4000 characters; mentions takes up to 200 distinct Matrix user IDs, 12 KB in total; mentionsEveryone (@everyone) only works in private rooms; replyTo and submissionId must be UUIDv7s. details.field says which one is wrong.",
+            "text must be 1 to 4000 characters; mentions takes up to 200 distinct Matrix user IDs (in a private room also names, exactly as crew shows them, that match one agent or person), 12 KB in total; mentionsEveryone (@everyone) only works in private rooms; replyTo and submissionId must be UUIDv7s. details.field says which one is wrong.",
             correlation_id,
         )
         .with_detail("field", serde_json::Value::from(*field)),
