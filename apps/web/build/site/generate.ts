@@ -9,7 +9,9 @@ import {
   guidePath,
   guidesIndexPage,
   landingPage,
+  llmsFullTxt,
   llmsTxt,
+  movedPage,
   notFoundPage,
   robots,
   sitemap,
@@ -66,12 +68,21 @@ async function assetFiles(
       contents: await readFile(path.join(sources.publicDir, 'icons', '180x180.png')),
     },
     {
+      path: '_site/icon-512.png',
+      contents: await readFile(path.join(sources.publicDir, 'icons', '512x512.png')),
+    },
+    {
       path: '_site/social-preview.png',
       contents: await readFile(path.join(sources.publicDir, 'social-preview.png')),
     },
   ];
-  const [mark, icon, socialPreview] = fixed.map((file) => `/${file.path}`);
-  if (mark === undefined || icon === undefined || socialPreview === undefined) {
+  const [mark, icon, logo, socialPreview] = fixed.map((file) => `/${file.path}`);
+  if (
+    mark === undefined ||
+    icon === undefined ||
+    logo === undefined ||
+    socialPreview === undefined
+  ) {
     throw new Error('Static site assets are incomplete.');
   }
   return {
@@ -86,6 +97,7 @@ async function assetFiles(
       },
       mark,
       icon,
+      logo,
       socialPreview,
     },
     files: [font, css, script, square, round, capsule, ...fixed],
@@ -112,6 +124,16 @@ async function indexNowKeyFile(sources: SiteSources): Promise<SiteFile> {
     );
   }
   return { path: `${key}.txt`, contents: key };
+}
+
+/** `/en/…` 下每个英文页一份跳转页（见 `movedPage`）。 */
+function movedPages(build: SiteBuild, hasEnglishGuides: boolean): SiteFile[] {
+  const targets = ['/'];
+  if (hasEnglishGuides) targets.push('/guides/');
+  for (const guide of build.guides.filter((candidate) => candidate.language === 'en')) {
+    targets.push(guidePath('en', guide.slug));
+  }
+  return targets.map((target) => ({ path: pagePath(`/en${target}`), contents: movedPage(target) }));
 }
 
 /** 整个网站要写出的文件，不碰磁盘以外的东西，测试直接看它。 */
@@ -143,10 +165,12 @@ export async function siteFiles(sources: SiteSources, build: SiteBuild): Promise
   return [
     ...files,
     ...pages,
+    ...movedPages(build, hasGuides.en),
     { path: '404.html', contents: notFoundPage(context) },
     { path: 'sitemap.xml', contents: sitemap(build) },
     { path: 'robots.txt', contents: robots() },
     { path: 'llms.txt', contents: llmsTxt(build) },
+    { path: 'llms-full.txt', contents: llmsFullTxt(build) },
     await indexNowKeyFile(sources),
   ];
 }

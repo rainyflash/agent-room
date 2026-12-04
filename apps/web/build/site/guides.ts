@@ -56,6 +56,7 @@ export function parseGuide(
     updated,
     order,
     html: markdown.parse(text.slice(header[0].length), { async: false }).trim(),
+    markdown: text.slice(header[0].length).trim(),
   };
 }
 
@@ -80,12 +81,13 @@ export async function loadGuides(directory: string): Promise<GuidePage[]> {
         left.slug.localeCompare(right.slug) ||
         siteLanguages.indexOf(left.language) - siteLanguages.indexOf(right.language),
     )
-    .map(({ slug, language, title, description, updated, html }) => ({
+    .map(({ slug, language, title, description, updated, html, markdown: source }) => ({
       slug,
       language,
       title,
       description,
       updated,
       html,
+      markdown: source,
     }));
 }

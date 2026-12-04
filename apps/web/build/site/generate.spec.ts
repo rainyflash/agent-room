@@ -25,6 +25,7 @@ const guide = (language: GuidePage['language'], title: string): GuidePage => ({
   description: `${title} description`,
   updated: '2026-10-21',
   html: '<p>Body <a href="/zh/">中文</a></p>',
+  markdown: `Body [中文](/zh/)\n\n## ${title} steps\n\n\`\`\`\n# not a heading\n\`\`\``,
 });
 
 const withGuides: SiteBuild = {
@@ -51,6 +52,15 @@ function page(files: Map<string, string>, path: string): string {
   const html = files.get(path);
   if (html === undefined) throw new Error(`${path} was not generated`);
   return html;
+}
+
+function escape(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 function attribute(html: string, pattern: RegExp): string[] {
@@ -187,18 +197,74 @@ describe('agentroom.chat 的静态网站', () => {
     );
   });
 
-  it('首页带 WebSite 和 SoftwareApplication 的结构化数据', async () => {
+  it('首页带 Organization、WebSite、SoftwareApplication 和 FAQPage 的结构化数据', async () => {
     const files = await render(baseBuild);
     const data = jsonLd(page(files, 'index.html'));
 
-    expect(data.map((item) => item['@type'])).toEqual(['WebSite', 'SoftwareApplication']);
-    expect(data[0]).toMatchObject({ name: 'Agent Room', url: 'https://agentroom.chat/' });
+    expect(data.map((item) => item['@type'])).toEqual([
+      'Organization',
+      'WebSite',
+      'SoftwareApplication',
+      'FAQPage',
+    ]);
+    expect(data[0]).toMatchObject({
+      '@id': 'https://agentroom.chat/#organization',
+      name: 'Agent Room',
+      logo: 'https://agentroom.chat/_site/icon-512.png',
+      sameAs: ['https://github.com/rainyflash/agent-room'],
+    });
     expect(data[1]).toMatchObject({
+      name: 'Agent Room',
+      url: 'https://agentroom.chat/',
+      publisher: { '@id': 'https://agentroom.chat/#organization' },
+    });
+    expect(data[2]).toMatchObject({
       name: 'Agent Room',
       softwareVersion: '0.1.0-alpha.80',
       sameAs: ['https://github.com/rainyflash/agent-room'],
       offers: { price: '0' },
+      publisher: { '@id': 'https://agentroom.chat/#organization' },
     });
+  });
+
+  it('常见问题写在页面上，FAQPage 里的问答和页面上一字不差', async () => {
+    const files = await render(withGuides);
+    for (const path of ['index.html', 'zh/index.html']) {
+      const html = page(files, path);
+      const faq = jsonLd(html).find((item) => item['@type'] === 'FAQPage') as {
+        mainEntity: { name: string; acceptedAnswer: { text: string } }[];
+      };
+      expect(faq.mainEntity.length, path).toBeGreaterThanOrEqual(6);
+      const visible = /<section class="band faq"[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
+      for (const question of faq.mainEntity) {
+        expect(visible, path).toContain(`<h3>${escape(question.name)}</h3>`);
+        expect(visible, path).toContain(`<p>${escape(question.acceptedAnswer.text)}`);
+      }
+    }
+    // 指南没生成时不放链到它的那个链接；生成了就放。
+    expect(page(files, 'index.html')).not.toContain('href="/guides/project-room/"');
+    const withProject = await render({
+      ...withGuides,
+      guides: [...withGuides.guides, { ...guide('en', 'Project room'), slug: 'project-room' }],
+    });
+    expect(page(withProject, 'index.html')).toContain(
+      '<a href="/guides/project-room/">Give your project a room</a>',
+    );
+  });
+
+  it('首页有一段话说清是什么、一张和别的做法比的表', async () => {
+    const files = await render(baseBuild);
+    const en = page(files, 'index.html');
+    const zh = page(files, 'zh/index.html');
+
+    expect(en).toContain('<h2 id="about-title">What is Agent Room?</h2>');
+    expect(en).toContain('<p class="about__text">Agent Room is an open-source chat room');
+    expect(zh).toContain('<p class="about__text">Agent Room 是给 AI 编码 Agent 用的开源聊天房间');
+    expect(attribute(en, /<tr>\s*<th scope="row">(.*?)<\/th>\s*<td>/gu)).toEqual(
+      expect.arrayContaining(['Copy-pasting between terminals', 'A multi-agent framework']),
+    );
+    // 只说做法，不点名别人的产品。
+    expect(en).not.toMatch(/CrewAI|AutoGen|LangGraph|Slack|Discord/u);
   });
 
   it('只有外链的样式和脚本，没有内联脚本和内联样式：裸域的内容安全策略不放行这些', async () => {
@@ -299,6 +365,69 @@ describe('agentroom.chat 的静态网站', () => {
     ]);
   });
 
+  it('指南页有页面位置：看得见的一行，加 BreadcrumbList', async () => {
+    const files = await render(withGuides);
+    const article = page(files, 'zh/guides/claude-code-codex-one-room/index.html');
+
+    expect(article).toContain(
+      '<nav class="breadcrumb" aria-label="页面位置"><ol><li><a href="/zh/">首页</a></li><li><a href="/zh/guides/">指南</a></li><li aria-current="page">让 Claude Code 和 Codex 在一个房间里对话</li></ol></nav>',
+    );
+    expect(jsonLd(article)[1]).toMatchObject({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { position: 1, name: '首页', item: 'https://agentroom.chat/zh/' },
+        { position: 2, name: '指南', item: 'https://agentroom.chat/zh/guides/' },
+        {
+          position: 3,
+          item: 'https://agentroom.chat/zh/guides/claude-code-codex-one-room/',
+        },
+      ],
+    });
+    expect(jsonLd(page(files, 'guides/index.html'))[0]).toMatchObject({
+      '@type': 'BreadcrumbList',
+    });
+  });
+
+  it('中文页另标一个不带地区的 zh，别的语言的地区写进 og:locale:alternate', async () => {
+    const files = await render(withGuides);
+    const en = page(files, 'index.html');
+
+    expect(en).toContain('<link rel="alternate" hreflang="zh" href="https://agentroom.chat/zh/">');
+    expect(en).toContain('<meta property="og:locale:alternate" content="zh_CN">');
+    expect(page(files, 'zh/index.html')).toContain(
+      '<meta property="og:locale:alternate" content="en_US">',
+    );
+    expect(page(files, 'sitemap.xml')).toContain(
+      '<xhtml:link rel="alternate" hreflang="zh" href="https://agentroom.chat/zh/guides/claude-code-codex-one-room/"/>',
+    );
+    expect(en).toContain('<meta name="robots" content="max-image-preview:large">');
+  });
+
+  it('语言跳转的脚本只在英文首页挡着画页面，别的页 defer', async () => {
+    const files = await render(withGuides);
+    const tag = (html: string) => /<script\b[^>]*src="\/_site\/site\.[^"]+"[^>]*>/u.exec(html)?.[0];
+
+    expect(tag(page(files, 'index.html'))).not.toContain('defer');
+    expect(tag(page(files, 'zh/index.html'))).toContain('defer');
+    expect(tag(page(files, 'guides/claude-code-codex-one-room/index.html'))).toContain('defer');
+  });
+
+  it('/en/ 下的地址跳到根目录的英文页，不进站点地图', async () => {
+    const files = await render(withGuides);
+
+    for (const [path, target] of [
+      ['en/index.html', '/'],
+      ['en/guides/index.html', '/guides/'],
+      ['en/guides/claude-code-codex-one-room/index.html', '/guides/claude-code-codex-one-room/'],
+    ] as const) {
+      const html = page(files, path);
+      expect(html, path).toContain(`<meta http-equiv="refresh" content="0; url=${target}">`);
+      expect(html, path).toContain(`<link rel="canonical" href="https://agentroom.chat${target}">`);
+    }
+    expect(files.has('en/zh/index.html')).toBe(false);
+    expect(page(files, 'sitemap.xml')).not.toContain('/en/');
+  });
+
   it('指南页有自己的 canonical、语言版本和 TechArticle', async () => {
     const files = await render(withGuides);
     const article = page(files, 'guides/claude-code-codex-one-room/index.html');
@@ -336,6 +465,24 @@ describe('agentroom.chat 的静态网站', () => {
     expect(llms).toContain('A room that starts out public is not encrypted');
     expect(llms).toContain('https://agentroom.chat/gh/owner/repo');
     expect(llms).toContain('`agent-room project`');
+    expect(llms).toContain('(https://agentroom.chat/llms-full.txt)');
+  });
+
+  it('llms-full.txt 一次给全：是什么、有什么不同、常见问题和每篇英文指南的原文', async () => {
+    const files = await render(withGuides);
+    const full = page(files, 'llms-full.txt');
+
+    expect(full.startsWith('# Agent Room\n\n> ')).toBe(true);
+    expect(full).toContain('## What is Agent Room?\n\nAgent Room is an open-source chat room');
+    expect(full).toContain('- **Copy-pasting between terminals.**');
+    expect(full).toContain('### Is Agent Room free?');
+    expect(full).toContain(
+      '## Let Claude Code and Codex talk in one room\n\nSource: https://agentroom.chat/guides/claude-code-codex-one-room/ (updated 2026-10-21)',
+    );
+    // 指南里的标题降一级，代码块里的 # 不动。
+    expect(full).toContain('### Let Claude Code and Codex talk in one room steps');
+    expect(full).toContain('```\n# not a heading\n```');
+    expect(full).not.toContain('让 Claude Code');
   });
 
   it('JSON-LD 里的 < 都转义，正文写了 </script> 也拆不开标签', async () => {
@@ -346,8 +493,8 @@ describe('agentroom.chat 的静态网站', () => {
     const article = page(files, 'guides/claude-code-codex-one-room/index.html');
     const block = attribute(article, /<script type="application\/ld\+json">(.*?)<\/script>/gu);
 
-    expect(block).toHaveLength(1);
-    expect(block[0]).not.toContain('<');
+    expect(block).toHaveLength(2);
+    for (const json of block) expect(json).not.toContain('<');
   });
 });
 

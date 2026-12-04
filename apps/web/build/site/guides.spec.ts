@@ -21,6 +21,7 @@ describe('指南文件', () => {
       order: 1,
       updated: '2026-10-20',
       html: '<p>Hello <strong>world</strong>.</p>',
+      markdown: 'Hello **world**.',
     });
   });
 
