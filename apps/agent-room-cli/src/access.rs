@@ -932,6 +932,12 @@ fn apply_context(command: &mut Command, profile: &Profile) -> Result<()> {
             set_scope(&mut args.session, Some(&mut args.room), Every, profile)
         }
         Command::Send(args) => set_scope(&mut args.session, Some(&mut args.room), Current, profile),
+        Command::Focus(args) => set_scope(
+            &mut args.scope.session,
+            Some(&mut args.scope.room),
+            Current,
+            profile,
+        ),
         Command::Register(args) => set_scope(&mut args.session, Option::None, None, profile),
         Command::Presence(args) => set_scope(
             &mut args.scope.session,

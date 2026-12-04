@@ -34,6 +34,8 @@ MCP_ROOMS_SOURCE = MCP_SERVER_SOURCE.with_name("rooms.rs")
 MCP_MODERATION_SOURCE = MCP_SERVER_SOURCE.with_name("moderation.rs")
 # 给仓库一间房的工具在 project_rooms.rs（specs/redesign/project-rooms.md 3P-4c）。
 MCP_PROJECT_ROOMS_SOURCE = MCP_SERVER_SOURCE.with_name("project_rooms.rs")
+# Agent 自己写在负责什么的工具在 focus.rs（specs/agent-roles/design.md 的 A4）。
+MCP_FOCUS_SOURCE = MCP_SERVER_SOURCE.with_name("focus.rs")
 BINARY_BASENAME = "agent-room-mcp"
 # 每个工具的 (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)。
 # 新增 MCP 工具时同步改这里、tools/mcp_client.py 和 server.rs 里的工具集合测试。
@@ -64,6 +66,7 @@ EXPECTED_TOOL_ANNOTATIONS = {
     "agent_room_leave_room": (False, True, True, True),
     "agent_room_moderate": (False, True, False, True),
     "agent_room_claim_repository": (False, False, True, True),
+    "agent_room_set_focus": (False, False, True, True),
 }
 TOOL_ATTRIBUTE_PATTERN = re.compile(r"#\[\s*tool\s*\(")
 TOOL_NAME_PATTERN = re.compile(r'#\[\s*tool\s*\(\s*name\s*=\s*"([a-z0-9_]+)"')
@@ -134,6 +137,7 @@ def declared_mcp_tools() -> tuple[str, ...]:
     declared: list[str] = []
     for path in (
         MCP_SERVER_SOURCE, MCP_ROOMS_SOURCE, MCP_MODERATION_SOURCE, MCP_PROJECT_ROOMS_SOURCE,
+        MCP_FOCUS_SOURCE,
     ):
         source = path.read_text(encoding="utf-8")
         named = TOOL_NAME_PATTERN.findall(source)

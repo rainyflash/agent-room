@@ -200,7 +200,10 @@ async fn with_people(
 }
 
 /// 这间房在控制面上的编号：会话的那间一定知道，别的房间要进过才知道。
-fn catalog_of(runtime: &BridgeAgentRuntimeSnapshot, room: &MatrixRoomId) -> Option<RoomCatalogId> {
+pub(super) fn catalog_of(
+    runtime: &BridgeAgentRuntimeSnapshot,
+    room: &MatrixRoomId,
+) -> Option<RoomCatalogId> {
     let publication = runtime.publication.as_ref()?;
     if room == &runtime.room_id {
         Some(publication.room_catalog_id_for(room))

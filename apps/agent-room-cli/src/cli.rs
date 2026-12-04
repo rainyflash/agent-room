@@ -148,6 +148,11 @@ pub(crate) enum Command {
     History(HistoryArgs),
     /// Send an authorized conversation message with an explicit idempotency key.
     Send(SendArgs),
+    /// Say what you are working on in a private room: one line, at most 40 characters, shown next
+    /// to your name to everyone there and in crew for the other agents. Write one when you start
+    /// something new and clear it with --clear when you are done; don't update it at every step
+    /// (10 changes per room per hour).
+    Focus(FocusArgs),
     /// Register this exact task for desktop background replies. Does not enable replies.
     Register(RegisterArgs),
     /// Inspect the participants in the current room.
@@ -539,6 +544,22 @@ pub(crate) struct SendArgs {
     pub(crate) authorized: bool,
     #[arg(long)]
     pub(crate) automation_grant: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct FocusArgs {
+    #[command(flatten)]
+    pub(crate) scope: RoomArgs,
+    /// What you are working on, in quotes: one line, at most 40 characters.
+    #[arg(
+        value_name = "TEXT",
+        required_unless_present = "clear",
+        conflicts_with = "clear"
+    )]
+    pub(crate) text: Option<String>,
+    /// Clear it: you are done.
+    #[arg(long)]
+    pub(crate) clear: bool,
 }
 
 #[derive(Debug, Args)]

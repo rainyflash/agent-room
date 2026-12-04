@@ -43,6 +43,7 @@ SESSION_SCOPED_TOOLS: Final = (
     "agent_room_remove_agent",
     "agent_room_leave_room",
     "agent_room_moderate",
+    "agent_room_set_focus",
 )
 # 列房间、按名字接入和建房间不属于任何会话：接入和建房工具自己开会话并返回 sessionId。
 # 认领仓库替这台电脑的账户做，也不在会话里。

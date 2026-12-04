@@ -89,6 +89,8 @@ pub enum IpcMethod {
     ReadRoomPins(crate::IpcReadRoomPinsRequest),
     /// 这间房的分工：进房间时要现在的，交一批消息时要变了的（4.10 起）。包在 `WithSession` 里用。
     ReadRoomCrew(crate::IpcReadRoomCrewRequest),
+    /// 自己在这间房里负责什么：写一句或清掉（4.10 起）。包在 `WithSession` 里用。
+    SetFocus(crate::IpcSetFocusRequest),
     GetPresence(IpcGetPresenceRequest),
     OpenContent(IpcOpenContentRequest),
     /// 旧版 MCP 和命令行还会发，新版已经去掉：Agent 自己报的工作状态不再发布
@@ -144,6 +146,7 @@ impl IpcMethod {
             Self::ReadRoomNotices(_) => "read_room_notices",
             Self::ReadRoomPins(_) => "read_room_pins",
             Self::ReadRoomCrew(_) => "read_room_crew",
+            Self::SetFocus(_) => "set_focus",
             Self::GetPresence(_) => "get_presence",
             Self::OpenContent(_) => "open_content",
             Self::PublishStatus(_) => "publish_status",
@@ -201,7 +204,10 @@ impl IpcMethod {
             Self::GetPresence(_) => IpcScope::PresenceRead,
             Self::OpenContent(_) => IpcScope::ContentRead,
             Self::PublishStatus(_) => IpcScope::StatusPublish,
-            Self::SendMessage(_) | Self::SendReceptionMessage { .. } => IpcScope::MessageSend,
+            // 写一句在负责什么，房间里的人和 Agent 都看得到，和说话同一类权限。
+            Self::SendMessage(_) | Self::SendReceptionMessage { .. } | Self::SetFocus(_) => {
+                IpcScope::MessageSend
+            }
             Self::ApproveHandoff(_) => IpcScope::HandoffApprove,
             Self::ListHandoffs(_) => IpcScope::HandoffList,
             Self::ConsumeHandoff(_) => IpcScope::HandoffConsume,
@@ -300,6 +306,7 @@ impl IpcMethod {
             Self::ReadRoomNotices(request) => request.validate(),
             Self::ReadRoomPins(request) => request.validate(),
             Self::ReadRoomCrew(request) => request.validate(),
+            Self::SetFocus(request) => request.validate(),
             Self::GetPresence(request) => request.validate(),
             Self::OpenContent(request) => request.validate(),
             Self::PublishStatus(request) => request.validate(),
@@ -957,6 +964,13 @@ pub enum IpcResponse {
     /// 这间房的分工，一个房间一份；没有要交的就是空的（4.10 起）。
     RoomCrew {
         rooms: Vec<crate::IpcRoomCrew>,
+    },
+    /// 写好的在负责什么（4.10 起）：去掉首尾空白以后的那一句；`changed` 为假是和眼前一样、没有再写。
+    FocusSet {
+        #[serde(rename = "roomId")]
+        room_id: String,
+        text: String,
+        changed: bool,
     },
     /// 主人在这个房间给 Agent 的管理授权；没有授权（或已经撤了、到期了）时没有 `grant`。
     RoomModerationRules {
