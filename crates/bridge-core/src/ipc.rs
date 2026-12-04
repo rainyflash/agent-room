@@ -77,8 +77,9 @@ impl IpcProtocolVersion {
     /// `specs/redesign/project-rooms.md` 的 3P-4a）。Bridge 同时接受 4.4 到 4.8：升级以后宿主里还开着的
     /// 旧版 MCP 进程照样连得上，它们不会发这两个方法。
     pub const V4_9: Self = Self { major: 4, minor: 9 };
-    /// 4.10：读这间房的分工（`ReadRoomCrew`，`specs/agent-roles/design.md`“Agent 怎么知道”）。Bridge
-    /// 同时接受 4.4 到 4.9：升级以后宿主里还开着的旧版 MCP 进程照样连得上，它们不会发这个方法。
+    /// 4.10：读这间房的分工（`ReadRoomCrew`，`specs/agent-roles/design.md`“Agent 怎么知道”），写自己在负责
+    /// 什么（`SetFocus`，A4）。Bridge 同时接受 4.4 到 4.9：升级以后宿主里还开着的旧版 MCP 进程照样连得上，
+    /// 它们不会发这两个方法。
     pub const V4_10: Self = Self {
         major: 4,
         minor: 10,

@@ -281,6 +281,10 @@ impl BridgeToolClient for Bridge {
                         gaps: Vec::new(),
                     }
                 }
+                // 开始等时问一下每间房里的角色；这里的房间没有分工。
+                IpcMethod::ReadRoomCrew(request) if request.known => {
+                    IpcResponse::RoomCrew { rooms: Vec::new() }
+                }
                 method => panic!("unexpected {}", method.name()),
             })
         })

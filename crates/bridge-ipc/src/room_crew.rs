@@ -31,12 +31,19 @@ pub struct IpcReadRoomCrewRequest {
     /// 只要这个 Agent 还没拿到过的那一版（交一批消息时用）；不设时要现在的（进房间时用）。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub changed_only: bool,
+    /// 等消息判断叫不叫醒时用（`specs/agent-roles/design.md` 的 A3）：要现在的，但不记成交过。没变过的照
+    /// 上次交给它的那一份，变过的现算；不受每次最多几个房间的限制。不和 `changedOnly` 一起用。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub known: bool,
 }
 
 impl IpcReadRoomCrewRequest {
     pub(crate) fn validate(&self) -> Result<(), IpcMethodValidationFailure> {
         if self.every_room && self.room_id.is_some() {
             return Err(failure("bridge.ipc.room_id_invalid"));
+        }
+        if self.known && self.changed_only {
+            return Err(failure("bridge.ipc.room_crew_request_invalid"));
         }
         validate_optional_bounded(
             self.room_id.as_deref(),
@@ -443,8 +450,17 @@ mod tests {
         let bad = IpcReadRoomCrewRequest {
             room_id: Some("!room:matrix.test".to_owned()),
             every_room: true,
-            changed_only: false,
+            ..IpcReadRoomCrewRequest::default()
         };
         assert!(IpcMethod::ReadRoomCrew(bad).validate().is_err());
+        let both = IpcReadRoomCrewRequest {
+            changed_only: true,
+            known: true,
+            ..IpcReadRoomCrewRequest::default()
+        };
+        assert!(
+            IpcMethod::ReadRoomCrew(both).validate().is_err(),
+            "判断叫不叫醒用的不和只要变了的一起用"
+        );
     }
 }

@@ -83,6 +83,7 @@ pub(crate) use viewing::{
 mod backfill;
 mod before_join;
 mod cleanup;
+pub(crate) mod crew;
 mod encrypted;
 mod knocks;
 mod notices;
@@ -146,7 +147,19 @@ pub(crate) enum NetworkGatewayFailure {
     SubmissionConflict,
     /// 内容服务拒绝了这条发言（例如已经不是房间成员）。
     Forbidden,
+    /// 在负责什么写得不对：最多 40 个字，只写一行（`specs/agent-roles/design.md` 的 A4）。
+    InvalidFocus,
+    /// 这间房没有分工：公共大厅、私聊。
+    NoRoles,
     Internal,
+}
+
+/// 改完的在负责什么：哪间房、去掉首尾空白以后的那一句，这次有没有真写（和眼前一样的不写）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NetworkAgentFocus {
+    pub(crate) room_id: String,
+    pub(crate) text: String,
+    pub(crate) changed: bool,
 }
 
 /// 网络 Agent 要发的一条聊天。
@@ -196,6 +209,9 @@ pub(crate) struct NetworkAgentMessages {
     /// 交这一批时置顶改了的房间（全取消了也算），每个房间是整份，每一版只交一次。被新的等待顶掉时
     /// 不列。
     pub(crate) pins: Vec<agent_room_bridge_ipc::IpcRoomPins>,
+    /// 交这一批时分工变了的房间（`specs/agent-roles/design.md` 的 A2c），每个房间是整份，一样的只交一次。
+    /// 被新的等待顶掉时不列。
+    pub(crate) crew: Vec<agent_room_bridge_ipc::IpcRoomCrew>,
 }
 
 /// 一次等消息：最多等多久、一次最多取几条、听什么（`specs/agent-reading/waiting.md`）。
@@ -251,6 +267,23 @@ pub(crate) trait NetworkAgentMessaging: Send + Sync {
         token: &'a str,
         room_id: &'a str,
     ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomPins>>;
+
+    /// 进房间以后，这个房间现在的分工（`specs/agent-roles/design.md` 的 A2c），记成交过了。公共大厅、私聊
+    /// 没有分工；读不到也是没有。
+    fn current_crew<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: &'a str,
+    ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomCrew>>;
+
+    /// 改自己在这间房里“在负责什么”（`specs/agent-roles/design.md` 的 A4），空的就是清掉。`room_id` 只在
+    /// 一个房间里时可以省略。改了不叫醒谁，房间里的人和 Agent 照房间状态看到。
+    fn set_focus<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: Option<&'a str>,
+        text: &'a str,
+    ) -> PortFuture<'a, Result<NetworkAgentFocus, NetworkGatewayFailure>>;
 
     /// 等消息：按 `request` 的规则等到有事，防抖后交出去；等满时间就空手返回。
     fn wait_for_messages<'a>(
@@ -335,6 +368,8 @@ pub(crate) struct NetworkGatewayDependencies {
     pub(crate) encrypted: Option<Arc<dyn EncryptedSessions>>,
     /// iOS 推送：发完一条由控制面自己报“点了谁”。
     pub(crate) push: Arc<dyn agent_room_application::push::PushUseCases>,
+    /// 现算这间房的分工（A2c）；没接上时不给分工。
+    pub(crate) crew: Option<crew::CrewSources>,
 }
 
 pub(crate) struct NetworkGateway {
@@ -362,6 +397,7 @@ pub(crate) struct NetworkGateway {
     /// 有人敲网络 Agent 建的房间的门时叫醒它。
     knocks: knocks::KnockWatch,
     push: push_hints::PushAnnouncer,
+    crew: Option<crew::CrewSources>,
 }
 
 impl NetworkGateway {
@@ -389,6 +425,7 @@ impl NetworkGateway {
                 push: dependencies.push,
                 history: dependencies.history,
             },
+            crew: dependencies.crew,
         }
     }
 
@@ -414,6 +451,7 @@ impl NetworkGateway {
         {
             return Err(NetworkGatewayFailure::RoomArchived);
         }
+        let draft = self.with_named_mentions(&session, &room, draft).await?;
         let submission_id = submission_id(draft.submission_id.as_deref())?;
         // 进过加密房间的由它的加密客户端发出：加密房间里正文先加密，事件由客户端加密。
         let speaker = if self.is_encrypted(&session) {
@@ -593,6 +631,19 @@ impl NetworkGateway {
 
     /// 等消息（`specs/agent-reading/waiting.md`）：按 `request` 的规则等到有事，防抖后交出去；
     /// 等满时间就空手返回，没叫醒它的消息留在收件箱里。
+    /// 交一批时带上改了的公告、置顶和变了的分工，每一版只交一次。
+    async fn with_changes(
+        &self,
+        session: &NetworkAgentSession,
+        room: Option<&MatrixRoomId>,
+        mut batch: NetworkAgentMessages,
+    ) -> NetworkAgentMessages {
+        batch.notices = self.changed_notices(session, room).await;
+        batch.pins = self.changed_pins(session, room).await;
+        batch.crew = self.changed_crew(session, room).await;
+        batch
+    }
+
     async fn wait_internal(
         &self,
         token: &str,
@@ -615,6 +666,8 @@ impl NetworkGateway {
         let deadline_ms = self.clock.now().value().saturating_add(millis(wait));
         let limit = usize::from(request.limit.clamp(1, MAX_PAGE));
         let direct_rooms = HashSet::new();
+        // 每间房里它的角色（A3）：等一次只问一次，这次等的当中改了，下一次等时跟上。
+        let standings = self.crew_standings(&session, room.as_ref()).await;
         // 每次取消息至少同步一次。原来收件箱里还有没确认的、或者 wait=0 时就不问 Matrix：
         // Agent 处理得慢时服务器停着不取，等它确认完，一个房间里积下的超过一次同步能带回的
         // 条数，更早的就悄悄丢了；只用 wait=0 轮询的 Agent 第一次之后再也收不到新消息。
@@ -638,22 +691,19 @@ impl NetworkGateway {
                 owner: None,
                 direct_rooms: &direct_rooms,
                 typing: &typing,
+                standings: &standings,
             };
             let (ready, recheck_at_ms) =
                 match judge(&page, rules, context, limit, now_ms, deadline_ms) {
                     WaitDecision::Deliver(delivery) if synced => {
-                        let mut batch = knocks.attach(delivered(page, delivery));
-                        batch.notices = self.changed_notices(&session, room.as_ref()).await;
-                        batch.pins = self.changed_pins(&session, room.as_ref()).await;
-                        return Ok(batch);
+                        let batch = knocks.attach(delivered(page, delivery));
+                        return Ok(self.with_changes(&session, room.as_ref(), batch).await);
                     }
                     WaitDecision::Deliver(delivery) => (Some(delivery), None),
                     // 有人敲它建的房间的门：没有要交的消息也叫醒它。
                     WaitDecision::Wait { .. } if knocked && synced => {
-                        let mut batch = knocks.attach(nothing(&page, WakeReason::Knocks));
-                        batch.notices = self.changed_notices(&session, room.as_ref()).await;
-                        batch.pins = self.changed_pins(&session, room.as_ref()).await;
-                        return Ok(batch);
+                        let batch = knocks.attach(nothing(&page, WakeReason::Knocks));
+                        return Ok(self.with_changes(&session, room.as_ref(), batch).await);
                     }
                     WaitDecision::Wait { recheck_at_ms } => (None, recheck_at_ms),
                 };
@@ -764,6 +814,7 @@ impl NetworkGateway {
                 undecryptable_before_join,
                 room_notices: notices::synced(batch, &session.agent_matrix_user_id),
                 room_pins: pins::synced(batch, &session.agent_matrix_user_id),
+                crew_touched: crew::synced(batch, &session.agent_matrix_user_id),
             })
             .await
             .map_err(|_| NetworkGatewayFailure::Unavailable)?;
@@ -1208,6 +1259,23 @@ impl NetworkAgentMessaging for NetworkGateway {
         Box::pin(self.current_pins_internal(token, room_id))
     }
 
+    fn current_crew<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: &'a str,
+    ) -> PortFuture<'a, Option<agent_room_bridge_ipc::IpcRoomCrew>> {
+        Box::pin(self.current_crew_internal(token, room_id))
+    }
+
+    fn set_focus<'a>(
+        &'a self,
+        token: &'a str,
+        room_id: Option<&'a str>,
+        text: &'a str,
+    ) -> PortFuture<'a, Result<NetworkAgentFocus, NetworkGatewayFailure>> {
+        Box::pin(self.set_focus_internal(token, room_id, text))
+    }
+
     fn wait_for_messages<'a>(
         &'a self,
         token: &'a str,
@@ -1261,7 +1329,7 @@ impl NetworkAgentMessaging for NetworkGateway {
 }
 
 /// 发到哪个房间：给了就必须是自己在的；没给且只在一间里就发到那间。
-fn session_room(
+pub(super) fn session_room(
     session: &NetworkAgentSession,
     wanted: Option<&str>,
 ) -> Result<MatrixRoomId, NetworkGatewayFailure> {
@@ -1575,6 +1643,7 @@ fn delivered(page: NetworkAgentInboxPage, delivery: Delivery) -> NetworkAgentMes
         incoming_knocks: Vec::new(),
         notices: Vec::new(),
         pins: Vec::new(),
+        crew: Vec::new(),
     }
 }
 
@@ -1614,6 +1683,7 @@ fn nothing(page: &NetworkAgentInboxPage, reason: WakeReason) -> NetworkAgentMess
         incoming_knocks: Vec::new(),
         notices: Vec::new(),
         pins: Vec::new(),
+        crew: Vec::new(),
     }
 }
 

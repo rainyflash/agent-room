@@ -259,6 +259,7 @@ fn changed_crew() -> IpcMethod {
             room_id: None,
             every_room: true,
             changed_only: true,
+            known: false,
         })),
     }
 }
@@ -487,6 +488,10 @@ impl BridgeToolClient for WaitingBridge {
                         gaps: Vec::new(),
                     })
                 }
+            }
+            // 开始等时问一下每间房里的角色；这里没有分工。
+            IpcMethod::ReadRoomCrew(request) if request.known => {
+                Ok(IpcResponse::RoomCrew { rooms: vec![] })
             }
             _ => panic!("unexpected method"),
         };

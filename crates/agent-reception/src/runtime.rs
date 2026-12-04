@@ -217,7 +217,9 @@ async fn poll_inbox(
             50,
             rules,
         )
-        .with_wakes(move |message| policy.wakes(message, private_room));
+        .with_wakes(move |message, standings| {
+            policy.wakes(message, private_room, standings.get(&message.room_id))
+        });
         let batch = waiter
             .next(context.backend, MessageWait::UntilMessage)
             .await
@@ -412,6 +414,17 @@ async fn deliver(
     } else {
         Vec::new()
     };
+    // 回的那间房里它的分工：宿主照它判断这一批该不该它接（A4）。
+    let crew = match messages
+        .iter()
+        .find(|message| message.message_id == record.message_id)
+    {
+        Some(target) => {
+            agent_room_agent_client::known_room_crew(context.backend, session_id, &target.room_id)
+                .await
+        }
+        None => None,
+    };
     let host = context
         .host
         .resume(crate::HostDelivery {
@@ -426,6 +439,7 @@ async fn deliver(
             skipped: batch.skipped,
             gaps: &batch.gaps,
             attachments: &attachments,
+            crew: crew.as_ref(),
         })
         .await;
     let sent = match host {

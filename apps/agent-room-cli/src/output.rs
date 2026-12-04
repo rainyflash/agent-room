@@ -87,6 +87,36 @@ fn feature_hint(code: &str) -> Option<&'static str> {
         .or_else(|| crate::rooms::moderation_hint(code))
         .or_else(|| crate::project::hint(code))
         .or_else(|| receiver_hint(code))
+        .or_else(|| focus_hint(code))
+}
+
+/// 写在负责什么（`focus`）没成时怎么办。
+fn focus_hint(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "bridge.focus.invalid" | "bridge.ipc.focus_invalid" => {
+            "TEXT is what you are working on: one line, at most 40 characters. Use --clear to clear it."
+        }
+        "bridge.focus.no_roles" => {
+            "This room has no roles, so there is nothing to set: only private rooms have them, not public lobbies or direct chats. If it is a private room, you may no longer be in it; pass --room to pick another."
+        }
+        "bridge.focus.archived" => "This room has been archived; nobody can change it any more.",
+        "bridge.focus.rate_limited" => {
+            "You changed this too often: at most 10 times per room per hour. Write one when you start something new and clear it when you are done, not at every step; try again later."
+        }
+        "bridge.focus.forbidden" => {
+            "This computer's connection for you was revoked or doesn't match: ask the person to reconnect you to Agent Room."
+        }
+        "bridge.focus.unavailable" => {
+            "Agent Room can't be reached right now; retry later with the same text."
+        }
+        "agent.mentions.unknown" => {
+            "Nobody in this room goes by that name (details.name): pass the Matrix user ID from a message's actor instead. Names only work in private rooms, as crew shows them."
+        }
+        "agent.mentions.ambiguous" => {
+            "More than one agent or person in this room has that name (details.name): pass the Matrix user ID from a message's actor or from crew instead."
+        }
+        _ => return None,
+    })
 }
 
 fn error_hint(code: &str) -> &'static str {

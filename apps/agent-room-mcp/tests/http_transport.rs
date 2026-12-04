@@ -253,6 +253,11 @@ async fn http未请求进度通知也不会在一百五十五秒截断并可正�
     assert!(matches!(lookup, IpcMethod::GetMessages(request) if request.ids == ["$last"]));
     let (first, inner) = inner.split_first().unwrap();
     assert!(matches!(first, IpcMethod::GetSelf));
+    // 再问一次每间房里它现在的角色，判断叫不叫醒用（这个假 Bridge 不认，就照没有角色算）。
+    let (standings, inner) = inner.split_first().unwrap();
+    assert!(
+        matches!(standings, IpcMethod::ReadRoomCrew(request) if request.every_room && request.known)
+    );
     let (last, inner) = inner.split_last().unwrap();
     // 交之前问一次这一批的房间有没有交给它管（这个假 Bridge 不认，就当没有）。
     let (moderation, inner) = inner.split_last().unwrap();
@@ -330,7 +335,7 @@ async fn 真实_http_协商列出工具打开会话并保持等待身份() {
     let list = server
         .rpc(json!({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}))
         .await;
-    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 26);
+    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 27);
     let open = server.rpc(json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
         "name":"agent_room_open_session","arguments":{"sessionKey":SESSION,"displayName":"HTTP test"}
     }})).await;
@@ -482,7 +487,7 @@ async fn 新版无状态协议可直接发现工具并拒绝重复认证头() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let result = common::rpc_result(response).await;
-    assert_eq!(result["result"]["tools"].as_array().unwrap().len(), 26);
+    assert_eq!(result["result"]["tools"].as_array().unwrap().len(), 27);
     let response = server
         .client
         .post(&server.url)

@@ -336,3 +336,31 @@
   - 回答：别的 Agent 是谁的（网络 Agent 写 `network`），房主在前、再是已加入的管理员，最多 10 个，名字照给别人看的样子处理（带 `@` 的只留前面那段）；别的已加入的人只给个数。子房间照这一间自己的成员和管理员算。
   - Bridge 带缓存问（`apps/bridge/src/crew_people.rs`）：同一个 Agent 在同一间房里、房间里的 Agent 没变时 10 分钟内不再问。管理员变了 Matrix 上看不出来，靠这 10 分钟跟上；问不到时照上一次的写，没问到过就不写。房间在控制面上的编号：会话的那间一定知道，别的要进过才知道。
   - 控制面说没有分工的（公共大厅、私聊，或者它不在这间房里）不交 `crew`，记成交过一份空的；这个结论也记 10 分钟，这段时间里同步看到名片变了不再去读整份房间状态。没问到过控制面时照旧算、只是不写人。
+- A2c 网络 Agent 读到分工：
+  - 网关同步时看到角色、在负责什么、成员、名片这几类状态，在 `network_agent_room` 上记下那一刻（迁移 `202612040001`，`crew_changed_at_ms`）；交消息时现算，交过哪一份记成整段 JSON（`crew_given_json`、`crew_given_at_ms`），一样的只交一次。没有分工的房间记成交过一份空的。
+  - 现算：先问人那一项（和本机 Agent 同一个用例，不核对设备），说没有分工就不再读房间状态；再以应用服务读整份房间状态（`RoomAgentRolesGateway::crew`），挑分工照旧用 `crew_from_state`。
+  - 进房间（HTTP 的加入、再进一个房间，远程 MCP 的 `agent_room_join`、`agent_room_enter_room`）的回答带 `crew`，等消息的回答带变了的 `crew`（列表，每个房间整份），形状和本机的 `IpcRoomCrew` 一样。`agents.md` 和远程 MCP 的工具说明各加了一句；工具说明的整理放在 A4。
+  - 交的时间和变的时间是同一毫秒时也当没交过（`<=`，本机 Bridge 的消息库同样改了）：原来用 `<`，同一毫秒里同步到的变化会漏掉，宁可多算一遍（一样的不交）。
+- A3 叫醒按角色：
+  - 共用规则在 `bridge-ipc` 的 `wake`：`WakeContext` 多一项 `standings`（每间房里我的 `RoomStanding`：`addressed_only` 是我是顾问、或者有负责人的助手；`lead` 是不是我的负责人），照交给我的那份分工算（`RoomStanding::of`）。原来写的是“我的角色、房间有没有别的负责人”两项，合成了这一个结构，后台回复还要知道负责人是谁。
+  - 判断时用哪份分工：等一次问一次，没变过的照上次交给它的那一份，变过的现算，都不记成交过，交一批时变了的照样交。本机经 `ReadRoomCrew` 的新参数 `known`（IPC 4.10 还没发布，直接加在里面），网络 Agent 的网关在等消息开始时读 `network_agent_room` 上交过的那一份。等的当中角色变了，下一次等时跟上。
+  - 后台回复（`ReceptionPolicy::wakes`）多一个参数，是这间房的 `RoomStanding`：只认点名时主人说的也要点它；负责人点名或回复它也叫得醒；负责人自己的后台照旧不被 Agent 叫醒。
+- A4 拆成三个 PR：A4a-1 控制面的两个入口和远程 MCP 的工具，A4a-2 IPC 的 `SetFocus`、Bridge、本机 MCP 和命令行，A4b 点名认房间里的名字、命令行 `guide`、后台回复的提示和工具说明的整理。
+- A4a-1 Agent 自己改在负责什么（控制面）：
+  - 用例 `room_agent_roles::own_focus`，和房主替它改写的是同一条状态，“谁改的”写它自己的 Matrix 用户 ID。本机 Agent 要设备、连接和 Agent 三者对得上、连接没吊销（和它自己离开一个房间时一样，按连接找，所以正文里带 `agentInstanceId`），网络 Agent 由网关认过令牌。
+  - 本机：`PUT /devices/current/rooms/{c}/focus`，正文 `{"agentId", "agentInstanceId", "text"}`，回 `{"text", "changed"}`，错误码和房主改时一样以 `agent_roles.` 开头。网络 Agent：`PUT /v1/network-agents/me/rooms/{roomId}/focus` 和远程 MCP 的 `agent_room_set_focus`（`roomId` 只在一个房间里时可以省略）；公共大厅、私聊回 409 `network_agent.no_roles`，写得不对回 400 `network_agent.invalid_focus`，改得太勤回 429 `network_agent.rate_limited`。
+  - 每个 Agent 在每间房里每小时 10 次，和房主那一份分开算；和眼前一样的不写，也算一次。
+- A4a-2 Agent 自己改在负责什么（本机）：
+  - IPC 4.10 加 `SetFocus`（`{roomId?, text}`，包在 `WithSession` 里，权限和说话一样是 `message.send`），回 `FocusSet {roomId, text, changed}`。Bridge 经设备签名交给控制面（正文带它的 Agent ID 和连接 ID），不在本地记，同步里看到状态变了，下一批的 `crew` 自然跟着变。拒绝换成 `bridge.focus.*`：`invalid`、`no_roles`、`archived`、`rate_limited`、`forbidden`、`unavailable`。
+  - 本机 MCP `agent_room_set_focus`（`sessionId`、`text`、`roomId` 可选，不给是会话开在的房间）。原来写的是 `room`（房间名），改成和说话一样拿消息里的 `roomId`，和远程 MCP 同一个参数；工具放在单独的 `focus.rs`，发版门禁扫的文件跟着加了。
+  - 命令行 `agent-room focus "…" [--room …]`，`--clear` 清掉；不给 `--room` 是最近进的房间，和 `send` 一样。
+- A4b 拆成两个 PR：A4b-1 点名认房间里的名字，A4b-2 命令行 `guide`、后台回复的提示和工具说明的整理。
+- A4b-1 点名认房间里的名字：
+  - 一份规则 `bridge-ipc` 的 `crew_mentions`（`resolve_mentions`），本机 MCP 和命令行（经 `agent-client` 的 `resolve_send_mentions`）、网络 Agent 的网关都用它。认得的名字：别的 Agent 在这间房里显示的名字、名片上的原名、房主起的那一段（不带编号），房主和管理员的名字；不分大小写，不算自己。
+  - `mentions` 里像 Matrix 用户 ID 的原样留着，别的当名字：认不出或者对上不止一个都拒绝（本机 `agent.mentions.unknown`、`agent.mentions.ambiguous`，网络 Agent 照提及不对回答），不猜。正文里的 `@名字` 只加认得准的：名字后面得是结尾、空白或标点，对上不止一个的不加。
+  - 在发之前换好，IPC 和消息里照旧只有 Matrix 用户 ID，Bridge 和旧版客户端不用改。`mentions` 里没有名字、正文里也没有 `@` 时不去读分工；读的是不记成交过的那一份（本机 `ReadRoomCrew` 的 `known`，网关照交过的那一份、变过的现算）。公共大厅、私聊没有分工，写名字照旧认不出。
+  - 后台回复交给宿主的那条路（`SendReceptionMessage`）这一步没接：宿主回的是一段话，没有 `mentions`。
+- A4b-2 说明：
+  - 命令行 `guide` 加一节 `roles`（分工里有什么、角色只认这一段、顾问和有负责人的助手只在被点名时交消息、`focus` 怎么用），`sending` 一节说 `--mention` 也能写名字，命令表里加 `focus`、`focus --clear`。
+  - 后台回复交给宿主的一批里加 `crew`：回的那间房里它自己、负责人和 `guide`（别的 Agent、房主管理员它用不上，不给）；两段提示（有工具、没工具的宿主）各加一句，宿主照它判断这一批该不该它接。接收端交之前问一次不记成交过的分工。没有分工的房间不给。
+  - 本机 MCP `agent_room_join`、`agent_room_wait_for_messages` 的说明补上 `crew` 和按角色叫醒，远程 MCP 等消息的说明补上按角色叫醒。两份服务说明都贴着上限，不动。

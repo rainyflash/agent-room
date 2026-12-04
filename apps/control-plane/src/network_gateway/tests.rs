@@ -886,6 +886,25 @@ struct InboxState {
     notices: HashMap<(MatrixRoomId, bool), (NetworkAgentRoomNotice, Option<i64>)>,
     /// 每个房间现在的置顶，和交过的是哪一版（改的时间）。
     pins: HashMap<MatrixRoomId, (NetworkAgentRoomPins, Option<i64>)>,
+    /// 每个房间的分工：同步里看到变了的时间、交过的时间和那一份（A2c）。
+    crew: HashMap<MatrixRoomId, CrewRow>,
+}
+
+#[derive(Default)]
+struct CrewRow {
+    changed_at_ms: Option<i64>,
+    given_at_ms: Option<i64>,
+    given_json: Option<String>,
+}
+
+impl InboxState {
+    /// 同步里看到分工可能变了：记下那一刻。
+    fn touch_crew(&mut self, rooms: &[MatrixRoomId], at: UtcMillis) {
+        for room in rooms {
+            let row = self.crew.entry(room.clone()).or_default();
+            row.changed_at_ms = Some(row.changed_at_ms.unwrap_or_default().max(at.value()));
+        }
+    }
 }
 
 /// 公告记在它在的哪一间、是不是子房间里父房间那一段。
@@ -1156,6 +1175,7 @@ impl NetworkAgentInboxStore for MemoryInbox {
             for pins in &append.room_pins {
                 state.record_pins(pins, false);
             }
+            state.touch_crew(&append.crew_touched, append.received_at);
             for change in &append.changes {
                 match change {
                     NetworkAgentInboxChange::Message(message) => {
@@ -1308,6 +1328,63 @@ impl NetworkAgentInboxStore for MemoryInbox {
     ) -> PortFuture<'a, RepositoryResult<()>> {
         self.state.lock().unwrap().record_pins(pins, true);
         Box::pin(async { Ok(()) })
+    }
+
+    fn crew_pending<'a>(
+        &'a self,
+        _id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+        limit: u16,
+    ) -> PortFuture<'a, RepositoryResult<Vec<MatrixRoomId>>> {
+        let state = self.state.lock().unwrap();
+        let mut pending: Vec<MatrixRoomId> = state
+            .crew
+            .iter()
+            .filter(|(id, row)| {
+                room.is_none_or(|room| room == *id)
+                    && row
+                        .changed_at_ms
+                        .is_some_and(|changed| row.given_at_ms.is_none_or(|given| given <= changed))
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        pending.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+        pending.truncate(usize::from(limit));
+        Box::pin(async move { Ok(pending) })
+    }
+
+    fn crew_given<'a>(
+        &'a self,
+        _id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+    ) -> PortFuture<'a, RepositoryResult<Vec<(MatrixRoomId, String)>>> {
+        let state = self.state.lock().unwrap();
+        let mut given: Vec<(MatrixRoomId, String)> = state
+            .crew
+            .iter()
+            .filter(|(id, _)| room.is_none_or(|room| room == *id))
+            .filter_map(|(id, row)| {
+                let json = row.given_json.clone().filter(|json| !json.is_empty())?;
+                Some((id.clone(), json))
+            })
+            .collect();
+        given.sort_by(|left, right| left.0.as_str().cmp(right.0.as_str()));
+        Box::pin(async move { Ok(given) })
+    }
+
+    fn give_crew<'a>(
+        &'a self,
+        _id: NetworkAgentId,
+        room: &'a MatrixRoomId,
+        crew_json: &'a str,
+        as_of: UtcMillis,
+    ) -> PortFuture<'a, RepositoryResult<bool>> {
+        let mut state = self.state.lock().unwrap();
+        let row = state.crew.entry(room.clone()).or_default();
+        let changed = row.given_json.as_deref() != Some(crew_json);
+        row.given_json = Some(crew_json.to_owned());
+        row.given_at_ms = Some(row.given_at_ms.unwrap_or_default().max(as_of.value()));
+        Box::pin(async move { Ok(changed) })
     }
 
     fn prune_expired(
@@ -2082,6 +2159,7 @@ fn harness_with(agents: FakeAgents, encrypted_clients: bool) -> Harness {
         }),
         encrypted: encrypted_clients.then(|| encrypted.clone() as Arc<dyn EncryptedSessions>),
         push: push.clone(),
+        crew: None,
     });
     Harness {
         gateway,
@@ -2114,6 +2192,7 @@ fn restarted(harness: &Harness) -> NetworkGateway {
         }),
         encrypted: Some(harness.encrypted.clone() as Arc<dyn EncryptedSessions>),
         push: harness.push.clone(),
+        crew: None,
     })
 }
 
@@ -4900,6 +4979,7 @@ async fn 长轮询开始等待时在每个房间宣布一次_没再等十秒后�
 
 mod backfill;
 mod before_join;
+mod crew;
 mod knocks;
 mod notices;
 mod pins;

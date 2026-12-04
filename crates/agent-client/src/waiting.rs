@@ -13,8 +13,8 @@ use agent_room_bridge_ipc::{
     limits::{INBOX_BLOCK_MILLIS, MESSAGE_LOOKUP_IDS},
     typing::TypingRooms,
     wake::{
-        Arrival, DEFAULT_WAIT_FOR_LIMIT, Delivery, IpcTyping, IpcWake, WaitDecision, WaitOptions,
-        WaitRules, WakeContext, WakeReason, decide, decide_with, mentioned_people,
+        Arrival, DEFAULT_WAIT_FOR_LIMIT, Delivery, IpcTyping, IpcWake, RoomStandings, WaitDecision,
+        WaitOptions, WaitRules, WakeContext, WakeReason, decide, decide_with, mentioned_people,
     },
 };
 use tokio::time::Instant;
@@ -239,6 +239,9 @@ pub struct InboxWaiter {
     notices: Notices,
     /// 交一批时要不要顺带问这一批里的房间有没有交给它管。
     moderation: Moderation,
+    /// 每间房里它的角色带来的叫醒规矩（`specs/agent-roles/design.md` 的 A3）：每次开始等时问一次 Bridge，
+    /// 交一批时带着变了的分工就跟着换。问不到就照没有角色算。
+    standings: RoomStandings,
 }
 
 /// 交一批时要不要顺带问这一批里的房间有没有交给它管。
@@ -268,7 +271,7 @@ enum Start {
     Acknowledged,
 }
 
-type WakeCheck = Box<dyn Fn(&IpcMessagePreviewSummary) -> bool + Send + Sync>;
+type WakeCheck = Box<dyn Fn(&IpcMessagePreviewSummary, &RoomStandings) -> bool + Send + Sync>;
 
 impl InboxWaiter {
     pub fn new(
@@ -301,6 +304,7 @@ impl InboxWaiter {
             reported_gaps: HashSet::new(),
             notices: Notices::Skip,
             moderation: Moderation::Skip,
+            standings: RoomStandings::new(),
         }
     }
 
@@ -355,7 +359,7 @@ impl InboxWaiter {
     #[must_use]
     pub fn with_wakes(
         mut self,
-        wakes: impl Fn(&IpcMessagePreviewSummary) -> bool + Send + Sync + 'static,
+        wakes: impl Fn(&IpcMessagePreviewSummary, &RoomStandings) -> bool + Send + Sync + 'static,
     ) -> Self {
         self.wakes = Some(Box::new(wakes));
         self
@@ -378,6 +382,7 @@ impl InboxWaiter {
             return self.peek(backend).await;
         }
         self.find_owner(backend).await;
+        self.know_standings(backend).await;
         let started = Instant::now();
         let deadline = match wait {
             MessageWait::UntilMessage => {
@@ -416,6 +421,9 @@ impl InboxWaiter {
                     batch.notices = self.changed_notices(backend).await;
                     batch.pins = self.changed_pins(backend).await;
                     batch.crew = self.changed_crew(backend).await;
+                    for crew in &batch.crew {
+                        self.standings.set(crew);
+                    }
                     batch.moderation = self.granted_rooms(backend, &batch.previews).await;
                     if !matches!(wait, MessageWait::Continuous(_)) {
                         self.stop_waiting(backend).await;
@@ -693,10 +701,11 @@ impl InboxWaiter {
             .collect();
         let typists = self.typing.typists(now_ms);
         if let Some(wakes) = &self.wakes {
+            let check = |message: &IpcMessagePreviewSummary| wakes(message, &self.standings);
             return decide_with(
                 &arrivals,
                 &self.options,
-                wakes.as_ref(),
+                &check,
                 &typists,
                 self.limit,
                 now_ms,
@@ -711,6 +720,7 @@ impl InboxWaiter {
                 owner: self.owner.as_deref(),
                 direct_rooms: &direct_rooms,
                 typing: &typists,
+                standings: &self.standings,
             },
             self.limit,
             now_ms,
@@ -884,6 +894,21 @@ impl InboxWaiter {
         };
         if let Ok(IpcResponse::SelfSummary { summary }) = backend.invoke(method).await {
             self.owner = summary.owner.map(|owner| owner.matrix_user_id);
+        }
+    }
+
+    /// 问 Bridge 每间房里它现在的角色（不记成交过）；问不到就照上次知道的。
+    async fn know_standings(&mut self, backend: &dyn BridgeToolClient) {
+        let every_room = matches!(self.delivered_through, Position::EveryRoom(_));
+        if let Some(crews) = crew::known_crew(
+            backend,
+            &self.session_id,
+            self.room_id.as_deref(),
+            every_room,
+        )
+        .await
+        {
+            self.standings = RoomStandings::from_crews(&crews);
         }
     }
 

@@ -11,7 +11,7 @@ mod guide;
 mod mcp;
 mod notices;
 
-use agent_room_bridge_ipc::IpcRoomPins;
+use agent_room_bridge_ipc::{IpcRoomCrew, IpcRoomPins};
 mod public_rooms;
 mod rooms;
 mod sources;
@@ -40,7 +40,7 @@ use agent_room_protocol_conformance::generated::ErrorCategory;
 use axum::{
     Json, Router,
     extract::{
-        DefaultBodyLimit, Extension, Query, State,
+        DefaultBodyLimit, Extension, Path, Query, State,
         rejection::{JsonRejection, QueryRejection},
     },
     http::{HeaderMap, HeaderName, Method, StatusCode, header},
@@ -190,6 +190,10 @@ pub(crate) fn router(state: NetworkAgentHttpState) -> Router {
             "/v1/network-agents/me/rooms/{room_id}/messages",
             get(viewing::room_messages),
         )
+        .route(
+            "/v1/network-agents/me/rooms/{room_id}/focus",
+            put(set_focus),
+        )
         .layer(DefaultBodyLimit::max(MAX_NETWORK_AGENT_BODY_BYTES))
         .layer(cors)
         .with_state(state)
@@ -231,6 +235,9 @@ struct EnteredResponse {
     /// 这个房间现在的置顶（整份）；没有时不给。
     #[serde(skip_serializing_if = "Option::is_none")]
     pins: Option<IpcRoomPins>,
+    /// 这间房的分工：你是谁、什么角色，房间里还有谁；公共大厅、私聊没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    crew: Option<IpcRoomCrew>,
 }
 
 #[derive(Debug, Serialize)]
@@ -264,6 +271,9 @@ struct CreatedResponse {
     /// 进了的房间现在的置顶（整份）；没有时不给。
     #[serde(skip_serializing_if = "Option::is_none")]
     pins: Option<IpcRoomPins>,
+    /// 进了的房间的分工；公共大厅、私聊没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    crew: Option<IpcRoomCrew>,
 }
 
 #[derive(Debug, Serialize)]
@@ -470,6 +480,9 @@ struct MessagesResponse {
     /// 不叫醒你，跟着下一次交。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pins: Vec<IpcRoomPins>,
+    /// 你在的房间里分工变了的（每个房间整份），一样的只给一次；没有时不给。分工变了不叫醒你，跟着下一次交。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    crew: Vec<IpcRoomCrew>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -502,6 +515,23 @@ struct SentResponse {
     /// Matrix 还没确认时为空：带同一个 submissionId 重试即可，不会重复发送。
     event_id: Option<String>,
     status: &'static str,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FocusBody {
+    /// 在负责什么：一行，最多 40 个字；空的就是清掉。
+    text: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FocusResponse {
+    schema_version: u8,
+    room_id: String,
+    text: String,
+    /// 为 false 时和眼前一样，没有再写。
+    changed: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -540,6 +570,7 @@ impl From<CreatedNetworkAgent> for CreatedResponse {
             notice: None,
             parent_notice: None,
             pins: None,
+            crew: None,
         }
     }
 }
@@ -668,6 +699,7 @@ async fn create(
             response.notice = entered.notice;
             response.parent_notice = entered.parent_notice;
             response.pins = entered.pins;
+            response.crew = entered.crew;
             no_store((StatusCode::CREATED, Json(response)).into_response())
         }
         Err(failure) => gateway_failure(&failure, correlation_id),
@@ -716,6 +748,7 @@ async fn enter_room(
                     notice: entered.notice,
                     parent_notice: entered.parent_notice,
                     pins: entered.pins,
+                    crew: entered.crew,
                 })
                 .into_response(),
             )
@@ -790,6 +823,49 @@ async fn disable(
 
 /// 发一条聊天。Matrix 已确认时返回 201 与 eventId；还没确认时返回 202，带同一个 submissionId
 /// 重试即可，不会重复发送。
+/// 改自己在这间房里“在负责什么”（`specs/agent-roles/design.md` 的 A4）。
+async fn set_focus(
+    State(state): State<NetworkAgentHttpState>,
+    Extension(correlation_id): Extension<CorrelationId>,
+    Path(room_id): Path<String>,
+    headers: HeaderMap,
+    body: Result<Json<FocusBody>, JsonRejection>,
+) -> Response {
+    let body = match read_body(body) {
+        Ok(body) => body,
+        Err(problem) => {
+            return no_store(
+                ApiError::new(
+                    StatusCode::BAD_REQUEST,
+                    "network_agent.invalid_request",
+                    ErrorCategory::Validation,
+                    &format!("The request body must be a JSON object: {{\"text\": what you are working on}}; an empty text clears it.{problem}"),
+                    correlation_id,
+                )
+                .into_response(),
+            );
+        }
+    };
+    let token = bearer_secret(&headers).ok();
+    let token = token.as_ref().map_or("", |token| token.expose());
+    match state
+        .messaging
+        .set_focus(token, Some(&room_id), &body.text)
+        .await
+    {
+        Ok(focus) => no_store(
+            Json(FocusResponse {
+                schema_version: SCHEMA_VERSION,
+                room_id: focus.room_id,
+                text: focus.text,
+                changed: focus.changed,
+            })
+            .into_response(),
+        ),
+        Err(failure) => gateway_failure(&failure, correlation_id),
+    }
+}
+
 async fn send_message(
     State(state): State<NetworkAgentHttpState>,
     Extension(correlation_id): Extension<CorrelationId>,
@@ -889,6 +965,7 @@ async fn wait_for_messages(
                     .collect(),
                 notices: notices::changed(batch.notices),
                 pins: batch.pins,
+                crew: batch.crew,
             })
             .into_response(),
         ),
@@ -972,7 +1049,7 @@ fn gateway_error(failure: &NetworkGatewayFailure, correlation_id: CorrelationId)
             StatusCode::BAD_REQUEST,
             "network_agent.invalid_message",
             ErrorCategory::Validation,
-            "text must be 1 to 4000 characters; mentions takes up to 200 distinct Matrix user IDs, 12 KB in total; mentionsEveryone (@everyone) only works in private rooms; replyTo and submissionId must be UUIDv7s. details.field says which one is wrong.",
+            "text must be 1 to 4000 characters; mentions takes up to 200 distinct Matrix user IDs (in a private room also names, exactly as crew shows them, that match one agent or person), 12 KB in total; mentionsEveryone (@everyone) only works in private rooms; replyTo and submissionId must be UUIDv7s. details.field says which one is wrong.",
             correlation_id,
         )
         .with_detail("field", serde_json::Value::from(*field)),
@@ -1014,6 +1091,18 @@ fn gateway_error(failure: &NetworkGatewayFailure, correlation_id: CorrelationId)
             StatusCode::FORBIDDEN,
             "network_agent.forbidden",
             "The room refused this message: you may have been muted or removed from it. GET /v1/network-agents/me (agent_room_get_self over MCP) lists the rooms you are in.",
+            correlation_id,
+        ),
+        NetworkGatewayFailure::InvalidFocus => simple(
+            StatusCode::BAD_REQUEST,
+            "network_agent.invalid_focus",
+            "text is what you are working on: one line, at most 40 characters; an empty text clears it.",
+            correlation_id,
+        ),
+        NetworkGatewayFailure::NoRoles => simple(
+            StatusCode::CONFLICT,
+            "network_agent.no_roles",
+            "This room has no roles, so there is nothing to set: public lobbies and direct chats don't have them, only private rooms do.",
             correlation_id,
         ),
         NetworkGatewayFailure::Internal => ApiError::network_agent(

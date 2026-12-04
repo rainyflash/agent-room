@@ -3065,6 +3065,7 @@ fn append(
         undecryptable_before_join: Vec::new(),
         room_notices: Vec::new(),
         room_pins: Vec::new(),
+        crew_touched: Vec::new(),
     }
 }
 
@@ -3395,6 +3396,106 @@ async fn sync_pins(
     let mut synced = append(id, expected, next, Vec::new(), 10);
     synced.room_pins = pins;
     repositories.append(&synced).await.expect("写入");
+}
+
+/// 同步一批，`received_at` 是 `at`、这几个房间里分工可能变了。
+async fn sync_crew(
+    repositories: &PostgresRepositories,
+    id: NetworkAgentId,
+    (expected, next): (Option<&str>, &str),
+    rooms: Vec<MatrixRoomId>,
+    at: i64,
+) {
+    let mut synced = append(id, expected, next, Vec::new(), 10);
+    synced.crew_touched = rooms;
+    synced.received_at = time(at);
+    repositories.append(&synced).await.expect("写入");
+}
+
+#[tokio::test]
+#[ignore = "需要由 tools/database.py 提供隔离的真实 PostgreSQL"]
+async fn 分工变了的房间交一次_一样的不算改_同一毫秒变的不漏_不在的房间不记() {
+    let database = TestDatabase::connect().await;
+    let repositories = PostgresRepositories::new(database.runtime.clone());
+    let id = in_two_rooms(&database, &repositories).await;
+    let elsewhere = MatrixRoomId::new("!elsewhere:matrix.test").expect("房间 ID 有效");
+    assert!(
+        repositories
+            .crew_pending(id, None, 4)
+            .await
+            .expect("读")
+            .is_empty(),
+        "没变过的不算"
+    );
+    sync_crew(
+        &repositories,
+        id,
+        (None, "s1"),
+        vec![den(), elsewhere.clone()],
+        100,
+    )
+    .await;
+    assert_eq!(
+        repositories.crew_pending(id, None, 4).await.expect("读"),
+        [den()]
+    );
+    assert!(
+        repositories
+            .give_crew(id, &den(), "{\"a\":1}", time(120))
+            .await
+            .expect("写入"),
+        "第一次交算改了"
+    );
+    assert!(
+        repositories
+            .crew_pending(id, None, 4)
+            .await
+            .expect("读")
+            .is_empty()
+    );
+    // 同一毫秒里交了、又同步到变化：照样当没交过，宁可多算一遍。
+    sync_crew(&repositories, id, (Some("s1"), "s2"), vec![den()], 120).await;
+    assert_eq!(
+        repositories
+            .crew_pending(id, Some(&den()), 4)
+            .await
+            .expect("读"),
+        [den()]
+    );
+    assert!(
+        !repositories
+            .give_crew(id, &den(), "{\"a\":1}", time(130))
+            .await
+            .expect("写入"),
+        "一样的不算改"
+    );
+    assert!(
+        repositories
+            .give_crew(id, &lobby(), "", time(130))
+            .await
+            .expect("写入"),
+        "没有分工的房间记成交过一份空的"
+    );
+    assert!(
+        !repositories
+            .give_crew(id, &elsewhere, "{}", time(130))
+            .await
+            .expect("写入"),
+        "不在的房间不记"
+    );
+    // 判断叫不叫醒时读交过的那一份：没有分工的（空串）不列。
+    assert_eq!(
+        repositories.crew_given(id, None).await.expect("读"),
+        [(den(), "{\"a\":1}".to_owned())]
+    );
+    assert!(
+        repositories
+            .crew_given(id, Some(&lobby()))
+            .await
+            .expect("读")
+            .is_empty()
+    );
+    database.close().await;
 }
 
 #[tokio::test]

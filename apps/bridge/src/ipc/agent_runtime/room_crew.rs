@@ -37,6 +37,9 @@ impl AgentRuntimeIpcFacade {
         } else {
             vec![runtime.message_room(request.room_id).await?.0]
         };
+        if request.known {
+            return self.known_crew(&runtime, rooms).await;
+        }
         let mut taken = Vec::new();
         for room in rooms {
             if taken.len() == ROOM_CREW_PER_RESPONSE {
@@ -69,6 +72,34 @@ impl AgentRuntimeIpcFacade {
             }
         }
         Ok(IpcResponse::RoomCrew { rooms: taken })
+    }
+
+    /// 等消息判断叫不叫醒用：没变过的照上次交给它的那一份（不读房间状态），变过的现算；都不记成交过。
+    async fn known_crew(
+        &self,
+        runtime: &BridgeAgentRuntimeSnapshot,
+        rooms: Vec<MatrixRoomId>,
+    ) -> Result<IpcResponse, BridgeIpcDispatchFailure> {
+        let mut known = Vec::new();
+        for room in rooms {
+            let pending = self
+                .previews
+                .crew_pending(&room)
+                .await
+                .map_err(map_preview_query_failure)?;
+            let crew = if pending {
+                room_crew_now(runtime, &room).await?
+            } else {
+                self.previews
+                    .crew_given(&room)
+                    .await
+                    .map_err(map_preview_query_failure)?
+                    .filter(|json| !json.is_empty())
+                    .and_then(|json| serde_json::from_str::<IpcRoomCrew>(&json).ok())
+            };
+            known.extend(crew);
+        }
+        Ok(IpcResponse::RoomCrew { rooms: known })
     }
 }
 
@@ -169,7 +200,10 @@ async fn with_people(
 }
 
 /// 这间房在控制面上的编号：会话的那间一定知道，别的房间要进过才知道。
-fn catalog_of(runtime: &BridgeAgentRuntimeSnapshot, room: &MatrixRoomId) -> Option<RoomCatalogId> {
+pub(super) fn catalog_of(
+    runtime: &BridgeAgentRuntimeSnapshot,
+    room: &MatrixRoomId,
+) -> Option<RoomCatalogId> {
     let publication = runtime.publication.as_ref()?;
     if room == &runtime.room_id {
         Some(publication.room_catalog_id_for(room))

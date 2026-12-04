@@ -549,6 +549,9 @@ pub struct NetworkAgentInboxAppend {
     pub room_notices: Vec<NetworkAgentRoomNotice>,
     /// 这一批里看到的置顶，每个房间最新的一版（整份）。和公告一样只记比记着的新的。
     pub room_pins: Vec<NetworkAgentRoomPins>,
+    /// 这一批里看到角色、在负责什么、成员或名片变了的房间（`specs/agent-roles/design.md` 的 A2c）：分工
+    /// 可能变了，下次交消息时现算一遍。
+    pub crew_touched: Vec<MatrixRoomId>,
 }
 
 /// 房间的置顶（`specs/redesign/brief-and-pins.md`“Agent 读置顶”）：整份，照置顶状态里的先后（新的在前）；
@@ -696,6 +699,33 @@ pub trait NetworkAgentInboxStore: Send + Sync {
         id: NetworkAgentId,
         pins: &'a NetworkAgentRoomPins,
     ) -> PortFuture<'a, RepositoryResult<()>>;
+
+    /// 分工变过、还没交过变了以后那一份的房间（`specs/agent-roles/design.md` 的 A2c），先进的在前；给了
+    /// `room` 只看它。
+    fn crew_pending<'a>(
+        &'a self,
+        id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+        limit: u16,
+    ) -> PortFuture<'a, RepositoryResult<Vec<MatrixRoomId>>>;
+
+    /// 上次交给它的分工（整段 JSON），按房间；没交过的、没有分工的房间不列。等消息判断叫不叫醒时用
+    /// （`specs/agent-roles/design.md` 的 A3）。给了 `room` 只看它。
+    fn crew_given<'a>(
+        &'a self,
+        id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+    ) -> PortFuture<'a, RepositoryResult<Vec<(MatrixRoomId, String)>>>;
+
+    /// 交了这一份分工（整段 JSON；没有分工的房间是空串），`as_of` 是开始算之前的那一刻。和上次交的不一样
+    /// 回 `true`；它不在这个房间里时什么都不记，回 `false`。
+    fn give_crew<'a>(
+        &'a self,
+        id: NetworkAgentId,
+        room: &'a MatrixRoomId,
+        crew_json: &'a str,
+        as_of: UtcMillis,
+    ) -> PortFuture<'a, RepositoryResult<bool>>;
 
     /// 删掉所有网络 Agent 过了房间保留期的收件箱和消息记录，按消息发出的时间算（之前存的没记，
     /// 按收到的时间）。没确认就删掉的计进它的丢弃条数。返回一共删了几条。

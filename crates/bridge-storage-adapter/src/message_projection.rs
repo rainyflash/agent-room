@@ -517,6 +517,22 @@ impl MessageTimelineQueryRepository for SqliteMessageTimelineRepository {
         Box::pin(async move { self.crew_pending_internal(room_id).await })
     }
 
+    fn crew_given<'a>(
+        &'a self,
+        room_id: &'a MatrixRoomId,
+    ) -> PortFuture<'a, Result<Option<String>, MessageTimelineQueryFailure>> {
+        Box::pin(async move {
+            let given = sqlx::query_scalar::<_, Option<String>>(
+                "SELECT crew_given_json FROM message_room_state WHERE room_id = ?",
+            )
+            .bind(room_id.as_str())
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| map_query_sqlx_error(&error))?;
+            Ok(given.flatten())
+        })
+    }
+
     fn record_crew_given<'a>(
         &'a self,
         room_id: &'a MatrixRoomId,
@@ -672,7 +688,8 @@ impl SqliteMessageTimelineRepository {
         .map_err(|error| map_query_sqlx_error(&error))?;
         Ok(matches!(
             row,
-            Some((Some(changed), given)) if given.is_none_or(|given| given < changed)
+            // 同一毫秒里交的也当没交过：宁可多算一遍（一样的不交），不能漏掉那一毫秒里同步到的变化。
+            Some((Some(changed), given)) if given.is_none_or(|given| given <= changed)
         ))
     }
 

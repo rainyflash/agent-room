@@ -17,6 +17,7 @@ mod handoffs;
 mod inbox;
 mod migrations;
 mod moderation;
+mod network_agent_crew;
 mod network_agent_history;
 mod network_agent_inbox;
 mod network_agent_lobby_away;

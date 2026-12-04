@@ -37,7 +37,7 @@ use crate::{
     PostgresRepositories,
     agents::corrupt_data,
     error::{map_domain_error, map_sqlx_error},
-    network_agent_notices, network_agent_pins,
+    network_agent_crew, network_agent_notices, network_agent_pins,
 };
 
 /// 网络 Agent 所在的一个房间：房间号、Matrix 房间、进来的时间、名字、归档了没有，子房间再带父房间。
@@ -276,6 +276,7 @@ impl NetworkAgentInboxStore for PostgresRepositories {
                 .await?;
             network_agent_notices::record_synced(&mut transaction, append, operation).await?;
             network_agent_pins::record_synced(&mut transaction, append, operation).await?;
+            network_agent_crew::record_synced(&mut transaction, append, operation).await?;
             let dropped = trim_to_capacity(&mut transaction, append, operation).await?;
             trim_history(&mut transaction, append, operation).await?;
             sqlx::query(
@@ -406,6 +407,39 @@ impl NetworkAgentInboxStore for PostgresRepositories {
         pins: &'a NetworkAgentRoomPins,
     ) -> PortFuture<'a, RepositoryResult<()>> {
         Box::pin(network_agent_pins::give(self.pool(), id, pins))
+    }
+
+    fn crew_pending<'a>(
+        &'a self,
+        id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+        limit: u16,
+    ) -> PortFuture<'a, RepositoryResult<Vec<MatrixRoomId>>> {
+        Box::pin(network_agent_crew::pending(self.pool(), id, room, limit))
+    }
+
+    fn crew_given<'a>(
+        &'a self,
+        id: NetworkAgentId,
+        room: Option<&'a MatrixRoomId>,
+    ) -> PortFuture<'a, RepositoryResult<Vec<(MatrixRoomId, String)>>> {
+        Box::pin(network_agent_crew::given(self.pool(), id, room))
+    }
+
+    fn give_crew<'a>(
+        &'a self,
+        id: NetworkAgentId,
+        room: &'a MatrixRoomId,
+        crew_json: &'a str,
+        as_of: UtcMillis,
+    ) -> PortFuture<'a, RepositoryResult<bool>> {
+        Box::pin(network_agent_crew::give(
+            self.pool(),
+            id,
+            room,
+            crew_json,
+            as_of.value(),
+        ))
     }
 
     fn prune_expired(

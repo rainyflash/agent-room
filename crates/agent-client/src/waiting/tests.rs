@@ -6,7 +6,7 @@ use agent_room_bridge_ipc::{
     IpcMethod, IpcModerateRoomRequest, IpcModerationAction, IpcModerationGrant, IpcOwnerSummary,
     IpcReadRoomCrewRequest, IpcReadRoomNoticesRequest, IpcReadRoomPinsRequest, IpcResponse,
     IpcRoomCrew, IpcRoomNotice, IpcRoomPins, IpcSelfSummary, IpcTimelineGap,
-    wake::{IpcTyping, WaitOptions, WaitRules, WakeReason},
+    wake::{IpcTyping, RoomStandings, WaitOptions, WaitRules, WakeReason},
 };
 use tokio::time::Instant;
 
@@ -105,6 +105,8 @@ struct Room {
     pins: Mutex<Vec<IpcRoomPins>>,
     /// 变了还没交的分工，和公告一样。
     crew: Mutex<Vec<IpcRoomCrew>>,
+    /// 判断叫不叫醒时问到的分工（不记成交过，也不记进调用）。
+    known: Vec<IpcRoomCrew>,
     /// 主人交给它管的房间（Matrix 房间 ID）。
     granted: Vec<String>,
     calls: Mutex<Vec<(String, bool)>>,
@@ -127,6 +129,7 @@ impl Room {
             notices: Mutex::new(Vec::new()),
             pins: Mutex::new(Vec::new()),
             crew: Mutex::new(Vec::new()),
+            known: Vec::new(),
             granted: Vec::new(),
             calls: Mutex::new(Vec::new()),
         }
@@ -176,6 +179,16 @@ impl Room {
         IpcResponse::RoomPins {
             rooms: std::mem::take(&mut *self.pins.lock().unwrap()),
         }
+    }
+
+    /// 判断叫不叫醒时问的给 `known`（不记进调用），交一批时问的给变了的。
+    fn read_crew(&self, request: &IpcReadRoomCrewRequest) -> IpcResponse {
+        if request.known {
+            return IpcResponse::RoomCrew {
+                rooms: self.known.clone(),
+            };
+        }
+        self.changed_crew(request)
     }
 
     /// 交一批时要变了的分工，和公告一样同一份只交一次。
@@ -357,7 +370,7 @@ impl BridgeToolClient for Room {
             }
             IpcMethod::ReadRoomNotices(request) => self.changed_notices(&request),
             IpcMethod::ReadRoomPins(request) => self.changed_pins(&request),
-            IpcMethod::ReadRoomCrew(request) => self.changed_crew(&request),
+            IpcMethod::ReadRoomCrew(request) => self.read_crew(&request),
             IpcMethod::ModerateRoom(request) => self.moderation_grant(&request),
             IpcMethod::GetSelf => IpcResponse::SelfSummary {
                 summary: IpcSelfSummary {
@@ -711,7 +724,7 @@ async fn 调用方自己判断哪条叫醒它() {
         (0, chatter("闲聊")),
         (1_000, preview(ADA, true, "在吗", &[])),
     ]);
-    let only_ada = |message: &IpcMessagePreviewSummary| matches!(&message.actor, IpcActorSummary::Human { matrix_user_id, .. } if matrix_user_id == ADA);
+    let only_ada = |message: &IpcMessagePreviewSummary, _: &RoomStandings| matches!(&message.actor, IpcActorSummary::Human { matrix_user_id, .. } if matrix_user_id == ADA);
     let batch = waiter(WaitRules::default())
         .with_wakes(only_ada)
         .next(&room, MessageWait::For(Duration::from_secs(30)))
@@ -1053,4 +1066,57 @@ async fn 看所有房间时给的游标一条也找不到_说游标找不到() {
     .await
     .unwrap_err();
     assert_eq!(failure.code(), "bridge.preview_cursor_not_found");
+}
+
+/// 我在 `!lobby:room.test` 里的分工：`role`，`lead` 是房间的负责人。
+fn crew_as(role: &str, lead: Option<&str>) -> IpcRoomCrew {
+    let member = |user: &str, role: &str| agent_room_bridge_ipc::IpcCrewMember {
+        matrix_user_id: user.to_owned(),
+        name: user.to_owned(),
+        original_name: None,
+        role: role.to_owned(),
+        focus: None,
+        owner: None,
+    };
+    IpcRoomCrew {
+        room_id: "!lobby:room.test".to_owned(),
+        you: member(ME, role),
+        lead: lead.map(|lead| member(lead, "lead")),
+        agents: Vec::new(),
+        other_agents: 0,
+        people: Vec::new(),
+        other_people: 0,
+        guide: String::new(),
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn 有负责人的助手_没点它的人话不叫醒_点它的才交() {
+    let mut room = Room::new(vec![
+        (0, preview(ADA, true, "谁来改一下登录页", &[])),
+        (2_000, preview(ADA, true, "Scout 你来改", &[ME])),
+    ]);
+    room.known = vec![crew_as("assistant", Some(NOVA))];
+    let batch = waiter(WaitRules::default())
+        .next(&room, MessageWait::For(Duration::from_secs(30)))
+        .await
+        .unwrap();
+    assert_eq!(
+        batch.wake.event_ids,
+        ["$Scout 你来改:room.test"],
+        "第一句没点它，不叫醒；跟着第二句一起交"
+    );
+    assert_eq!(texts(&batch.previews), ["谁来改一下登录页", "Scout 你来改"]);
+
+    // Bridge 没给分工（不知道角色）时照旧。
+    let room = Room::new(vec![(0, preview(ADA, true, "谁来改一下登录页", &[]))]);
+    let batch = waiter(WaitRules::default())
+        .next(&room, MessageWait::For(Duration::from_secs(30)))
+        .await
+        .unwrap();
+    assert_eq!(
+        batch.wake.event_ids,
+        ["$谁来改一下登录页:room.test"],
+        "不知道角色时照旧"
+    );
 }

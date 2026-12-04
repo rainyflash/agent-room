@@ -193,6 +193,7 @@ struct AgentFeatureHttpStates {
     agent_rooms: AgentRoomHttpState,
     room_people: features::room_people::RoomPeopleHttpState,
     room_crew_people: features::room_people::device::RoomCrewPeopleHttpState,
+    agent_own_focus: features::room_agent_roles::device::AgentOwnFocusHttpState,
     room_role_changes: features::room_role_changes::RoomRoleChangeHttpState,
     room_invites: features::private_room_invites::PrivateRoomInviteHttpState,
     room_listing: features::private_room_listing::PrivateRoomListingHttpState,
@@ -834,6 +835,9 @@ fn compose_identity_routes(
         .merge(features::room_people::device::router(
             agents.room_crew_people,
         ))
+        .merge(features::room_agent_roles::device::router(
+            agents.agent_own_focus,
+        ))
         .merge(features::room_role_changes::router(
             agents.room_role_changes,
         ))
@@ -1295,6 +1299,7 @@ fn build_agent_feature_states(
         agent_rooms: build_agent_room_http_state(config, dependencies, placements),
         room_people: build_room_people_http_state(dependencies),
         room_crew_people: build_room_crew_people_http_state(dependencies),
+        agent_own_focus: build_agent_own_focus_http_state(dependencies),
         room_role_changes: build_room_role_change_http_state(dependencies),
         room_invites: build_room_invite_http_state(config, dependencies)?,
         room_listing: build_room_listing_http_state(config, dependencies),
@@ -1763,6 +1768,34 @@ fn build_room_crew_people_http_state(
     }
 }
 
+/// Agent 自己改在负责什么（`specs/agent-roles/design.md` 的 A4）。本机 Agent 经设备签名、网络 Agent 经网关
+/// 各用一份，次数各记各的：两边的 Agent 不会是同一个，按 Agent 和房间记的次数不会被绕开。
+fn agent_own_focus_service(
+    dependencies: &AgentFeatureDependencies,
+) -> Arc<agent_room_application::room_agent_roles::own_focus::AgentOwnFocusService> {
+    use agent_room_application::room_agent_roles::own_focus::{
+        AgentFocusWriteLimit, AgentOwnFocusDependencies, AgentOwnFocusService,
+    };
+
+    Arc::new(AgentOwnFocusService::new(AgentOwnFocusDependencies {
+        rooms: dependencies.repositories.clone(),
+        access: dependencies.repositories.clone(),
+        matrix: dependencies.matrix_identities.clone(),
+        clock: dependencies.system_runtime.clone(),
+        limit: Arc::new(AgentFocusWriteLimit::new()),
+    }))
+}
+
+fn build_agent_own_focus_http_state(
+    dependencies: &AgentFeatureDependencies,
+) -> features::room_agent_roles::device::AgentOwnFocusHttpState {
+    features::room_agent_roles::device::AgentOwnFocusHttpState {
+        focus: agent_own_focus_service(dependencies),
+        devices: dependencies.devices.clone(),
+        secrets: dependencies.secrets.clone(),
+    }
+}
+
 /// 一间房的身份变动记录（`specs/redesign/room-roles.md` 的“记录”）。
 fn build_room_role_change_http_state(
     dependencies: &AgentFeatureDependencies,
@@ -2007,6 +2040,22 @@ fn network_agent_public_rooms(
     })
 }
 
+/// 网关现算网络 Agent 的分工要的两样（`specs/agent-roles/design.md` 的 A2c）。
+fn network_crew_sources(
+    dependencies: &AgentFeatureDependencies,
+) -> network_gateway::crew::CrewSources {
+    network_gateway::crew::CrewSources {
+        roles: dependencies.matrix_identities.clone(),
+        people: Arc::new(
+            agent_room_application::room_people::crew_people::RoomCrewPeopleService::new(
+                dependencies.repositories.clone(),
+                dependencies.repositories.clone(),
+            ),
+        ),
+        focus: agent_own_focus_service(dependencies),
+    }
+}
+
 fn build_network_agent_routes(
     config: &ControlPlaneConfig,
     request_timeout: Duration,
@@ -2079,6 +2128,7 @@ fn build_network_agent_routes(
             clock: dependencies.system_runtime.clone(),
             encrypted,
             push: dependencies.push.clone(),
+            crew: Some(network_crew_sources(dependencies)),
         },
     ));
     let cleanup = config
