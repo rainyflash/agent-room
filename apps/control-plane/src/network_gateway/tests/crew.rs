@@ -1,5 +1,7 @@
 //! 这间房的分工（A2c）：进房间时给现在的，记成交过了；同步里看到会改分工的状态以后，交消息时现算，一样的
 //! 不交。没有分工的房间（公共大厅）不给，也不去读整份房间状态。
+//!
+//! Agent 自己改在负责什么（A4）：照它进过的房间认房间号，以它的 Matrix 用户 ID 交给用例。
 
 use std::{
     sync::{Arc, Mutex},
@@ -12,6 +14,10 @@ use agent_room_application::{
         MatrixRoomSyncKind, MatrixSyncBatch, MatrixSyncToken, MatrixTimelineEvent, MatrixUserId,
         PortFuture, RoomAgentCrew, RoomAgentFocusChange, RoomAgentKind, RoomAgentOwnerRecord,
         RoomAgentRolesGateway, RoomCrewAgent, RoomPersonName,
+    },
+    room_agent_roles::{
+        RoomAgentRolesFailure, RoomAgentRolesFailureKind, RoomAgentRolesResult,
+        own_focus::{AgentOwnFocusUseCases, FocusAuthor, OwnFocus, SetOwnFocus},
     },
     room_people::{
         RoomPeopleFailure, RoomPeopleResult,
@@ -33,12 +39,39 @@ use uuid::Uuid;
 
 use super::{
     FakeSignatures, Harness, KnownInstances, NetworkAgentMessaging, OTHER_AGENT, OWN_AGENT,
-    PRIVATE_ROOM, TOKEN, TokioClock, agent, everything, harness_in, matrix_user,
+    PRIVATE_ROOM, ROOM, TOKEN, TokioClock, agent, everything, harness_in, matrix_user,
 };
 use crate::network_gateway::{
     EncryptedSessions, NetworkAgentMessages, NetworkGateway, NetworkGatewayDependencies,
-    crew::CrewSources,
+    NetworkGatewayFailure, crew::CrewSources,
 };
+
+/// 假的“Agent 自己改在负责什么”：记下请求；`failure` 有值时照它回答，没有就当写上了。
+#[derive(Default)]
+struct FakeFocus {
+    requests: Mutex<Vec<SetOwnFocus>>,
+    failure: Mutex<Option<RoomAgentRolesFailureKind>>,
+}
+
+impl AgentOwnFocusUseCases for FakeFocus {
+    fn set_own_focus(
+        &self,
+        request: SetOwnFocus,
+    ) -> PortFuture<'_, RoomAgentRolesResult<OwnFocus>> {
+        let text = request.text.trim().to_owned();
+        self.requests.lock().unwrap().push(request);
+        let failure = *self.failure.lock().unwrap();
+        Box::pin(async move {
+            match failure {
+                Some(kind) => Err(RoomAgentRolesFailure::new("test", kind)),
+                None => Ok(OwnFocus {
+                    text,
+                    changed: true,
+                }),
+            }
+        })
+    }
+}
 
 /// 假的应用服务：整份房间状态挑出来的分工照 `crew` 给，记着读了几次。
 #[derive(Default)]
@@ -129,7 +162,23 @@ fn in_private(
     roles: &Arc<FakeRoles>,
     people: &Arc<FakePeople>,
 ) -> Harness {
-    let mut harness = harness_in(&[PRIVATE_ROOM]);
+    in_rooms(
+        &[PRIVATE_ROOM],
+        batches,
+        roles,
+        people,
+        Arc::new(FakeFocus::default()),
+    )
+}
+
+fn in_rooms(
+    rooms: &[&str],
+    batches: Vec<MatrixSyncBatch>,
+    roles: &Arc<FakeRoles>,
+    people: &Arc<FakePeople>,
+    focus: Arc<FakeFocus>,
+) -> Harness {
+    let mut harness = harness_in(rooms);
     *harness.agents.encrypted_since.lock().unwrap() = Some(UtcMillis::new(1).unwrap());
     harness
         .encrypted
@@ -156,6 +205,7 @@ fn in_private(
         crew: Some(CrewSources {
             roles: roles.clone(),
             people: people.clone(),
+            focus,
         }),
     });
     harness
@@ -359,4 +409,84 @@ async fn 等消息时照交过的分工判断角色_变过的现算_不记成交
     );
     assert_eq!(*roles.reads.lock().unwrap(), reads + 1, "变过的现算");
     assert_eq!(take(&harness).await.crew.len(), 1, "判断时算过的不算交过");
+}
+
+#[tokio::test]
+async fn 自己改在负责什么_照进过的房间认_以自己的身份交给用例() {
+    let focus = Arc::new(FakeFocus::default());
+    let harness = in_rooms(
+        &[PRIVATE_ROOM, ROOM],
+        Vec::new(),
+        &Arc::new(FakeRoles::default()),
+        &Arc::new(FakePeople::default()),
+        focus.clone(),
+    );
+
+    let set = harness
+        .gateway
+        .set_focus(TOKEN, Some(PRIVATE_ROOM), "  写登录页的测试 ")
+        .await
+        .expect("在这间房里");
+    assert_eq!(set.room_id, PRIVATE_ROOM);
+    assert_eq!(set.text, "写登录页的测试");
+    assert!(set.changed);
+    {
+        let requests = focus.requests.lock().unwrap();
+        let request = &requests[0];
+        assert_eq!(request.agent_id, agent(OWN_AGENT));
+        assert_eq!(request.catalog_id, harness.agents.rooms[0].catalog_id);
+        assert_eq!(
+            request.author,
+            FocusAuthor::Network {
+                matrix_user_id: MatrixUserId::new(matrix_user(OWN_AGENT)).unwrap(),
+            }
+        );
+    }
+
+    assert_eq!(
+        harness.gateway.set_focus(TOKEN, None, "写测试").await,
+        Err(NetworkGatewayFailure::RoomRequired),
+        "在两个房间里，要说是哪一间"
+    );
+    assert_eq!(
+        harness
+            .gateway
+            .set_focus(TOKEN, Some("!elsewhere:matrix.test"), "写测试")
+            .await,
+        Err(NetworkGatewayFailure::RoomNotJoined)
+    );
+    assert_eq!(focus.requests.lock().unwrap().len(), 1, "认不出房间的不交");
+
+    for (kind, expected) in [
+        (
+            RoomAgentRolesFailureKind::NotFound,
+            NetworkGatewayFailure::NoRoles,
+        ),
+        (
+            RoomAgentRolesFailureKind::InvalidRequest,
+            NetworkGatewayFailure::InvalidFocus,
+        ),
+        (
+            RoomAgentRolesFailureKind::Conflict,
+            NetworkGatewayFailure::RoomArchived,
+        ),
+        (
+            RoomAgentRolesFailureKind::DependencyUnavailable,
+            NetworkGatewayFailure::Unavailable,
+        ),
+    ] {
+        *focus.failure.lock().unwrap() = Some(kind);
+        assert_eq!(
+            harness.gateway.set_focus(TOKEN, Some(ROOM), "写测试").await,
+            Err(expected)
+        );
+    }
+    let retry_at = UtcMillis::new(1_794_816_000_000).unwrap();
+    *focus.failure.lock().unwrap() = Some(RoomAgentRolesFailureKind::RateLimited { retry_at });
+    let Err(NetworkGatewayFailure::Agent(limited)) =
+        harness.gateway.set_focus(TOKEN, Some(ROOM), "写测试").await
+    else {
+        panic!("改得太勤要说等多久");
+    };
+    assert_eq!(limited.retry_at(), Some(retry_at));
 }

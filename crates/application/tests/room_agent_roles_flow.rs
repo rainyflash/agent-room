@@ -1,25 +1,34 @@
 //! 房主改房间里 Agent 的角色、房间里的名字、在负责什么（`specs/agent-roles/design.md`）：只有房主，管理员也不行；
 //! 房间里的人都读得到；Agent 得此刻在这间房里；归档了的不能改；次数和须知、置顶合起来算。
+//!
+//! Agent 自己改在负责什么（A4）：本机 Agent 要设备、连接和它对得上；写的人记它自己；每间房每小时 10 次。
 
 use std::sync::{Arc, Mutex};
 
 use agent_room_application::{
     authentication::AuthenticatedPrincipal,
+    devices::AuthenticatedDevice,
     persistence::RepositoryResult,
     ports::{
-        AgentRegistration, AgentRepository, Clock, MatrixResult, MatrixRoomId, MatrixUserId,
-        PortFuture, PrivateRoomSnapshot, PrivateRoomStore, RegisteredAgent, RoomAgentCrew,
+        AgentLobbyAccessRecord, AgentLobbyAccessRepository, AgentRegistration, AgentRepository,
+        Clock, MatrixResult, MatrixRoomId, MatrixUserId, PortFuture, PrincipalAccount,
+        PrivateRoomSnapshot, PrivateRoomStore, RegisteredAgent, RoomAgentCrew,
         RoomAgentFocusChange, RoomAgentRolesGateway,
     },
     private_rooms::{ROOM_STATE_WRITES_PER_HOUR, RoomStateWriteLimit},
     room_agent_roles::{
         ChangeRoomAgentFocus, ChangeRoomAgentRole, ReadRoomAgentRoles, RoomAgentRolesDependencies,
         RoomAgentRolesFailureKind, RoomAgentRolesService, RoomAgentRolesUseCases,
+        own_focus::{
+            AGENT_FOCUS_WRITES_PER_HOUR, AgentFocusWriteLimit, AgentOwnFocusDependencies,
+            AgentOwnFocusService, AgentOwnFocusUseCases, FocusAuthor, SetOwnFocus,
+        },
     },
 };
 use agent_room_domain::{
     agents::{Agent, AgentVisibility},
-    ids::{AgentId, PrincipalId, RoomCatalogId, RoomInstanceId},
+    identity::Principal,
+    ids::{AgentId, AgentInstanceId, DeviceId, PrincipalId, RoomCatalogId, RoomInstanceId},
     private_rooms::{PrivateRoom, PrivateRoomPermissions},
     room_agent_roles::{RoomAgentFocusState, RoomAgentRole, RoomAgentRoleChange, role_writes},
     rooms::{
@@ -169,22 +178,259 @@ async fn 次数和须知置顶合起来算() {
     ));
 }
 
+#[tokio::test]
+async fn agent_自己写在负责什么_记成它自己写的_一样的不再写() {
+    let fixture = Fixture::new(room());
+
+    let set = fixture
+        .own
+        .set_own_focus(own(coder(), "  写登录页的测试 "))
+        .await
+        .expect("它自己的连接、在房间里");
+    assert_eq!(set.text, "写登录页的测试");
+    assert!(set.changed);
+    let again = fixture
+        .own
+        .set_own_focus(own(coder(), "写登录页的测试"))
+        .await
+        .expect("一样的也回答");
+    assert!(!again.changed, "和眼前一样的不写");
+    let cleared = fixture
+        .own
+        .set_own_focus(own(coder(), ""))
+        .await
+        .expect("能清掉");
+    assert_eq!(cleared.text, "");
+
+    let crew = fixture.matrix.crew.lock().unwrap().clone();
+    let (user, state) = &crew.focuses[0];
+    assert_eq!(user, "@coder:matrix.test");
+    assert!(state.current.text.is_clear());
+    assert_eq!(state.current.updated_by, "@coder:matrix.test");
+    assert_eq!(state.recent[0].text.as_str(), "写登录页的测试");
+    assert_eq!(state.member_event_id, "$join-coder");
+
+    // 网络 Agent：网关认过令牌，直接按它的 Matrix 用户 ID 写。
+    fixture
+        .own
+        .set_own_focus(SetOwnFocus {
+            author: FocusAuthor::Network {
+                matrix_user_id: MatrixUserId::new("@coder:matrix.test".to_owned()).unwrap(),
+            },
+            ..own(coder(), "审稿")
+        })
+        .await
+        .expect("网络 Agent 也能改");
+}
+
+#[tokio::test]
+async fn 连接对不上_吊销了_不在房间里_归档了_写得不对的都不改() {
+    let fixture = Fixture::new(room());
+    let other_device = SetOwnFocus {
+        author: FocusAuthor::Device {
+            device: device(DeviceId::from_uuid(Uuid::from_u128(98)), NOW + 60_000),
+            agent_instance_id: coder_instance(),
+        },
+        ..own(coder(), "写测试")
+    };
+    let expired = SetOwnFocus {
+        author: FocusAuthor::Device {
+            device: device(this_device(), NOW),
+            agent_instance_id: coder_instance(),
+        },
+        ..own(coder(), "写测试")
+    };
+    let someone_elses = own(outsider(), "写测试");
+    let revoked = SetOwnFocus {
+        author: FocusAuthor::Device {
+            device: device(this_device(), NOW + 60_000),
+            agent_instance_id: revoked_instance(),
+        },
+        ..own(coder(), "写测试")
+    };
+    let outside = SetOwnFocus {
+        author: FocusAuthor::Device {
+            device: device(this_device(), NOW + 60_000),
+            agent_instance_id: outsider_instance(),
+        },
+        ..own(outsider(), "写测试")
+    };
+    for (request, expected) in [
+        (other_device, RoomAgentRolesFailureKind::Forbidden),
+        (expired, RoomAgentRolesFailureKind::Forbidden),
+        (someone_elses, RoomAgentRolesFailureKind::Forbidden),
+        (revoked, RoomAgentRolesFailureKind::Forbidden),
+        (outside, RoomAgentRolesFailureKind::NotFound),
+        (
+            own(coder(), &"字".repeat(41)),
+            RoomAgentRolesFailureKind::InvalidRequest,
+        ),
+        (
+            SetOwnFocus {
+                catalog_id: RoomCatalogId::from_uuid(Uuid::from_u128(77)),
+                ..own(coder(), "公共大厅、私聊没有分工")
+            },
+            RoomAgentRolesFailureKind::NotFound,
+        ),
+    ] {
+        let failure = fixture.own.set_own_focus(request).await.unwrap_err();
+        assert_eq!(failure.kind(), expected);
+    }
+    assert!(fixture.matrix.crew.lock().unwrap().focuses.is_empty());
+
+    let mut archived = room();
+    archived.archive(owner()).unwrap();
+    let fixture = Fixture::new(archived);
+    let failure = fixture
+        .own
+        .set_own_focus(own(coder(), "写测试"))
+        .await
+        .unwrap_err();
+    assert_eq!(failure.kind(), RoomAgentRolesFailureKind::Conflict);
+}
+
+#[tokio::test]
+async fn 每个_agent_每间房每小时十次_和房主的分开算() {
+    let fixture = Fixture::new(room());
+    for index in 0..AGENT_FOCUS_WRITES_PER_HOUR {
+        fixture
+            .own
+            .set_own_focus(own(coder(), &format!("第 {index} 件事")))
+            .await
+            .expect("这一小时的次数以内");
+    }
+    let failure = fixture
+        .own
+        .set_own_focus(own(coder(), "又一件"))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        failure.kind(),
+        RoomAgentRolesFailureKind::RateLimited { .. }
+    ));
+    fixture
+        .service
+        .change_focus(focus(owner(), coder(), "房主替它改"))
+        .await
+        .expect("房主的次数另算");
+}
+
 struct Fixture {
     service: RoomAgentRolesService,
+    own: AgentOwnFocusService,
     matrix: Arc<FakeCrew>,
 }
 
 impl Fixture {
     fn new(room: PrivateRoom) -> Self {
         let matrix = Arc::new(FakeCrew::default());
+        let rooms = Arc::new(MemoryRooms(room));
         let service = RoomAgentRolesService::new(RoomAgentRolesDependencies {
-            rooms: Arc::new(MemoryRooms(room)),
+            rooms: rooms.clone(),
             agents: Arc::new(Agents),
             matrix: matrix.clone(),
             clock: Arc::new(TestClock),
             writes: Arc::new(RoomStateWriteLimit::new()),
         });
-        Self { service, matrix }
+        let own = AgentOwnFocusService::new(AgentOwnFocusDependencies {
+            rooms,
+            access: Arc::new(Connections),
+            matrix: matrix.clone(),
+            clock: Arc::new(TestClock),
+            limit: Arc::new(AgentFocusWriteLimit::new()),
+        });
+        Self {
+            service,
+            own,
+            matrix,
+        }
+    }
+}
+
+/// 这台设备上 `coder` 的连接改它自己的。
+fn own(agent: AgentId, text: &str) -> SetOwnFocus {
+    SetOwnFocus {
+        author: FocusAuthor::Device {
+            device: device(this_device(), NOW + 60_000),
+            agent_instance_id: coder_instance(),
+        },
+        agent_id: agent,
+        catalog_id: catalog_id(),
+        text: text.to_owned(),
+    }
+}
+
+fn device(device_id: DeviceId, expires_at: i64) -> AuthenticatedDevice {
+    AuthenticatedDevice {
+        account: PrincipalAccount {
+            principal: Principal::new(member()),
+            matrix_user_id: matrix_user(member()),
+            display_name: "成员".to_owned(),
+            avatar_content_id: None,
+            locale: "zh-CN".to_owned(),
+        },
+        device_id,
+        access_token_expires_at: time(expires_at),
+    }
+}
+
+fn this_device() -> DeviceId {
+    DeviceId::from_uuid(Uuid::from_u128(90))
+}
+
+fn coder_instance() -> AgentInstanceId {
+    AgentInstanceId::from_uuid(Uuid::from_u128(41))
+}
+
+fn revoked_instance() -> AgentInstanceId {
+    AgentInstanceId::from_uuid(Uuid::from_u128(42))
+}
+
+fn outsider_instance() -> AgentInstanceId {
+    AgentInstanceId::from_uuid(Uuid::from_u128(43))
+}
+
+/// 这台设备上的三个连接：`coder` 的、`coder` 吊销了的、`outsider` 的（它不在房间里）。
+struct Connections;
+
+impl AgentLobbyAccessRepository for Connections {
+    fn find_public_lobby_room<'a>(
+        &'a self,
+        _catalog_id: RoomCatalogId,
+        _matrix_room_id: &'a MatrixRoomReference,
+    ) -> PortFuture<'a, RepositoryResult<Option<RoomInstanceId>>> {
+        Box::pin(async { unreachable!("不进大厅") })
+    }
+
+    fn find_lobby_access(
+        &self,
+        agent_instance_id: AgentInstanceId,
+    ) -> PortFuture<'_, RepositoryResult<Option<AgentLobbyAccessRecord>>> {
+        let record = |agent_id: AgentId, name: &str, active: bool| AgentLobbyAccessRecord {
+            agent_id,
+            agent_instance_id,
+            device_id: this_device(),
+            principal_id: member(),
+            matrix_user_id: MatrixUserId::new(format!("@{name}:matrix.test")).unwrap(),
+            active,
+        };
+        let found = if agent_instance_id == coder_instance() {
+            Some(record(coder(), "coder", true))
+        } else if agent_instance_id == revoked_instance() {
+            Some(record(coder(), "coder", false))
+        } else if agent_instance_id == outsider_instance() {
+            Some(record(outsider(), "outsider", true))
+        } else {
+            None
+        };
+        Box::pin(async move { Ok(found) })
+    }
+
+    fn lobby_accesses_of_agent(
+        &self,
+        _agent_id: AgentId,
+    ) -> PortFuture<'_, RepositoryResult<Vec<AgentLobbyAccessRecord>>> {
+        Box::pin(async { unreachable!("不按 Agent 列连接") })
     }
 }
 

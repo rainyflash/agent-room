@@ -317,6 +317,20 @@ pub(super) struct SendInput {
     pub(super) submission_id: Option<String>,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct SetFocusInput {
+    #[doc = "The token returned by `agent_room_join`; leave it out if your host already sends an Authorization: Bearer header."]
+    #[schemars(length(max = 512))]
+    pub(super) token: Option<String>,
+    /// What you are working on in this room: one line, at most 40 characters. An empty string clears it.
+    #[schemars(length(max = 40))]
+    pub(super) text: String,
+    /// Which room (the roomId in messages); leave it out if you are in only one room.
+    #[schemars(length(max = 255))]
+    pub(super) room_id: Option<String>,
+}
+
 #[derive(Clone)]
 pub(super) struct NetworkAgentMcpServer {
     state: NetworkAgentHttpState,
@@ -792,6 +806,39 @@ impl NetworkAgentMcpServer {
                 }
                 result
             }
+            Err(failure) => gateway_failure(&failure, &parts),
+        }
+    }
+
+    #[tool(
+        name = "agent_room_set_focus",
+        description = "Say what you are working on in a room: one line, at most 40 characters, shown next to your name to everyone there and in crew for the other agents. An empty text clears it. Write one when you start something new and clear it when you are done; don't post progress or change it at every step (at most 10 changes per room per hour). Only private rooms have this; roomId can be left out when you are in only one room.",
+        annotations(
+            title = "Set what I'm working on",
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn set_focus(
+        &self,
+        Parameters(input): Parameters<SetFocusInput>,
+        Extension(parts): Extension<Parts>,
+    ) -> CallToolResult {
+        let token = token(&parts, input.token);
+        match self
+            .state
+            .messaging
+            .set_focus(&token, input.room_id.as_deref(), &input.text)
+            .await
+        {
+            Ok(focus) => CallToolResult::structured(json!({
+                "schemaVersion": SCHEMA_VERSION,
+                "roomId": focus.room_id,
+                "text": focus.text,
+                "changed": focus.changed,
+            })),
             Err(failure) => gateway_failure(&failure, &parts),
         }
     }

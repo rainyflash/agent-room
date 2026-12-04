@@ -11,8 +11,12 @@
 use std::sync::Arc;
 
 use agent_room_application::{
-    network_agents::NetworkAgentSession,
-    ports::{MatrixRoomId, MatrixSyncBatch, RoomAgentRolesGateway},
+    network_agents::{NetworkAgentFailure, NetworkAgentSession},
+    ports::{MatrixRoomId, MatrixSyncBatch, MatrixUserId, RoomAgentRolesGateway},
+    room_agent_roles::{
+        RoomAgentRolesFailureKind,
+        own_focus::{AgentOwnFocusUseCases, FocusAuthor, SetOwnFocus},
+    },
     room_people::{
         RoomPeopleFailure,
         crew_people::{CrewPeople, ReadCrewPeople, RoomCrewPeopleUseCases},
@@ -25,14 +29,15 @@ use agent_room_bridge_ipc::{
 };
 use agent_room_domain::ids::AgentId;
 
-use super::NetworkGateway;
+use super::{NetworkAgentFocus, NetworkGateway, NetworkGatewayFailure, session_room};
 use agent_room_application::ports::RoomAgentKind;
 
-/// 现算分工要的两样：以应用服务读房间状态，问房间里的人。
+/// 现算分工要的两样：以应用服务读房间状态，问房间里的人；再加 Agent 自己改在负责什么（A4）。
 #[derive(Clone)]
 pub(crate) struct CrewSources {
     pub(crate) roles: Arc<dyn RoomAgentRolesGateway>,
     pub(crate) people: Arc<dyn RoomCrewPeopleUseCases>,
+    pub(crate) focus: Arc<dyn AgentOwnFocusUseCases>,
 }
 
 /// 这一批里分工可能变了的房间。
@@ -116,6 +121,61 @@ impl NetworkGateway {
             }
         }
         standings
+    }
+
+    /// Agent 自己改在负责什么（A4）：照它进过的房间认房间号，规矩由用例把关。用例说“没有”时它确实在这间房里
+    /// （会话里有），所以是这间房没有分工：公共大厅、私聊。
+    pub(super) async fn set_focus_internal(
+        &self,
+        token: &str,
+        room: Option<&str>,
+        text: &str,
+    ) -> Result<NetworkAgentFocus, NetworkGatewayFailure> {
+        let session = self
+            .agents
+            .session(token)
+            .await
+            .map_err(NetworkGatewayFailure::Agent)?;
+        let room_id = session_room(&session, room)?;
+        let Some(sources) = self.crew.as_ref() else {
+            return Err(NetworkGatewayFailure::Unavailable);
+        };
+        let catalog_id = session
+            .rooms
+            .iter()
+            .find(|joined| joined.matrix_room_id.as_str() == room_id.as_str())
+            .map(|joined| joined.catalog_id)
+            .ok_or(NetworkGatewayFailure::RoomNotJoined)?;
+        let matrix_user_id = MatrixUserId::new(session.agent_matrix_user_id.clone())
+            .map_err(|_| NetworkGatewayFailure::Internal)?;
+        let focus = sources
+            .focus
+            .set_own_focus(SetOwnFocus {
+                author: FocusAuthor::Network { matrix_user_id },
+                agent_id: session.agent_id,
+                catalog_id,
+                text: text.to_owned(),
+            })
+            .await
+            .map_err(|failure| match failure.kind() {
+                RoomAgentRolesFailureKind::InvalidRequest => NetworkGatewayFailure::InvalidFocus,
+                RoomAgentRolesFailureKind::NotFound => NetworkGatewayFailure::NoRoles,
+                RoomAgentRolesFailureKind::Conflict => NetworkGatewayFailure::RoomArchived,
+                RoomAgentRolesFailureKind::RateLimited { retry_at } => {
+                    NetworkGatewayFailure::Agent(NetworkAgentFailure::rate_limited(retry_at))
+                }
+                RoomAgentRolesFailureKind::DependencyUnavailable => {
+                    NetworkGatewayFailure::Unavailable
+                }
+                RoomAgentRolesFailureKind::Forbidden
+                | RoomAgentRolesFailureKind::OwnerOnly
+                | RoomAgentRolesFailureKind::Internal => NetworkGatewayFailure::Internal,
+            })?;
+        Ok(NetworkAgentFocus {
+            room_id: room_id.as_str().to_owned(),
+            text: focus.text,
+            changed: focus.changed,
+        })
     }
 
     /// 进房间时拿这个房间现在的分工，记成交过了。没有分工的房间、读不到都是没有。
