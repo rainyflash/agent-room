@@ -652,18 +652,22 @@ struct BridgeAgentRuntimeState {
     owner: Option<Arc<dyn agent_room_bridge_core::ports::BridgeOwnerRecord>>,
     /// iOS 推送：发完一条报“点了谁”。
     push_hints: Arc<crate::push_hints::PushHints>,
+    /// 分工里的人：房间里别的 Agent 是谁的、房主和管理员。
+    crew_people: Arc<crate::crew_people::CrewPeople>,
 }
 
 impl BridgeAgentRuntimeState {
     fn new(
         owner: Option<Arc<dyn agent_room_bridge_core::ports::BridgeOwnerRecord>>,
         push_hints: Arc<crate::push_hints::PushHints>,
+        crew_people: Arc<crate::crew_people::CrewPeople>,
     ) -> Self {
         let (snapshot, _receiver) = watch::channel(None);
         Self {
             snapshot,
             owner,
             push_hints,
+            crew_people,
         }
     }
 
@@ -693,6 +697,7 @@ impl BridgeAgentRuntimeState {
             .with_typing(online.typing.clone())
             .with_room_entry(online.room_entry.clone())
             .with_push_hints(self.push_hints.clone())
+            .with_crew_people(self.crew_people.clone())
             .with_owner(self.owner.as_ref().and_then(|record| record.owner())),
         ));
     }
@@ -888,6 +893,32 @@ async fn initialize_agent_session(
     Ok(Some(runtime))
 }
 
+/// 发布给 IPC 的快照里那几样经控制面的：主人记录、推送提示、分工里的人。
+fn compose_agent_runtime_state(
+    http: &ControlPlaneHttpConfig,
+    device_session: &Arc<BridgeSessionService>,
+) -> Result<Arc<BridgeAgentRuntimeState>, BridgeRuntimeError> {
+    let push_hints = Arc::new(crate::push_hints::PushHints::new(Arc::new(
+        agent_room_bridge::control_plane::push_hints::ReqwestControlPlanePushHints::new(
+            http,
+            device_session.clone(),
+        )
+        .map_err(|error| BridgeRuntimeError::configuration(error.to_string()))?,
+    )));
+    let crew_people = Arc::new(crate::crew_people::CrewPeople::new(Arc::new(
+        agent_room_bridge::control_plane::crew_people::ReqwestControlPlaneCrewPeople::new(
+            http,
+            device_session.clone(),
+        )
+        .map_err(|error| BridgeRuntimeError::configuration(error.to_string()))?,
+    )));
+    Ok(Arc::new(BridgeAgentRuntimeState::new(
+        device_session.owner_record(),
+        push_hints,
+        crew_people,
+    )))
+}
+
 async fn compose_agent_session_runtime(
     config: &BridgeConfig,
     paths: &BridgeRuntimePaths,
@@ -933,17 +964,9 @@ async fn compose_agent_session_runtime(
         target.agent_id,
     )
     .await?;
-    let owner = device_session.owner_record();
-    let push_hints = Arc::new(crate::push_hints::PushHints::new(Arc::new(
-        agent_room_bridge::control_plane::push_hints::ReqwestControlPlanePushHints::new(
-            &http,
-            device_session.clone(),
-        )
-        .map_err(|error| BridgeRuntimeError::configuration(error.to_string()))?,
-    )));
+    let state = compose_agent_runtime_state(&http, &device_session)?;
     let handoffs =
         compose_agent_handoff_services(&http, device_session, &message_services, handoff_stores)?;
-    let state = Arc::new(BridgeAgentRuntimeState::new(owner, push_hints));
     let lobby_config = AgentLobbySessionConfig::new(
         target.lobby_catalog_id,
         config.lobby_language.clone(),

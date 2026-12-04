@@ -12,8 +12,8 @@ use agent_room_application::{
     ports::{
         Clock, JoinCodeAttemptPolicy, JoinCodeSealer, PortFuture, PrivateRoomInviteLinkRecord,
         PrivateRoomInviteLinkStore, PrivateRoomSnapshot, PrivateRoomStore, RoomAgentOwnerRecord,
-        RoomPeopleDirectory, RoomPersonName, SealedInviteLink, SealedSecret, SecretDigest,
-        SecretFactory, SecretGenerationFailure, SecretSealingFailure, SecretValue,
+        RoomPeopleDirectory, RoomPersonAccount, RoomPersonName, SealedInviteLink, SealedSecret,
+        SecretDigest, SecretFactory, SecretGenerationFailure, SecretSealingFailure, SecretValue,
     },
     private_rooms::{
         CreateInviteLink, InviteByLink, InviteLinkFailureKind, InviteeMembership, ManageInviteLink,
@@ -967,5 +967,12 @@ impl RoomPeopleDirectory for Names {
         _agent_ids: &'a [AgentId],
     ) -> PortFuture<'a, RepositoryResult<Vec<RoomAgentOwnerRecord>>> {
         Box::pin(async { unreachable!("链接不问 Agent 的主人") })
+    }
+
+    fn accounts<'a>(
+        &'a self,
+        _principal_ids: &'a [PrincipalId],
+    ) -> PortFuture<'a, RepositoryResult<Vec<RoomPersonAccount>>> {
+        Box::pin(async { unreachable!("链接不问 Matrix 用户 ID") })
     }
 }

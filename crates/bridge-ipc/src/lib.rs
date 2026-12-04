@@ -35,7 +35,7 @@ pub use project_rooms::{
 };
 pub use room_crew::{
     IpcCrewMember, IpcCrewPerson, IpcReadRoomCrewRequest, IpcRoomCrew, MAX_CREW_AGENTS,
-    ROOM_CREW_PER_RESPONSE, room_crew,
+    NETWORK_OWNER, ROOM_CREW_PER_RESPONSE, fill_people, room_crew,
 };
 pub use room_management::{
     IpcAnswerKnockRequest, IpcCreateRoomRequest, IpcInvitePersonRequest, IpcRemoveAgentRequest,

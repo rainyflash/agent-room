@@ -3,7 +3,7 @@
 //! 整份。替掉的是“每次进房间口头交代一遍”。
 //!
 //! 单独一个方法、回答的格式新定，和置顶一样：IPC 的回答对多出来的字段严格校验，旧版 MCP 进程读不出来。
-//! 主人和房间里的人（房主、管理员）的几个字段先留着，由控制面给（A2b）以后才填。
+//! 主人和房间里的人（房主、管理员）由控制面给（A2b），问到了再用 [`fill_people`] 填进去；问不到时不写。
 
 use agent_room_application::ports::RoomAgentCrew;
 use agent_room_domain::room_agent_roles::{RoomAgentRole, effective_lead, shown_agent_name};
@@ -191,6 +191,35 @@ fn member_of(
     }
 }
 
+/// 网络 Agent 的“是谁的”写这个，和网页上一样。
+pub const NETWORK_OWNER: &str = "network";
+
+/// 把控制面给的人填进分工：`owners` 是（Agent 的 Matrix 用户 ID，主人的名字或 [`NETWORK_OWNER`]），
+/// `people` 是房主和管理员（房主在前），`other_people` 是没列出来的人数。
+pub fn fill_people(
+    crew: &mut IpcRoomCrew,
+    owners: &[(String, String)],
+    people: Vec<IpcCrewPerson>,
+    other_people: u32,
+) {
+    let owner_of = |member: &IpcCrewMember| {
+        owners
+            .iter()
+            .find(|(user, _)| *user == member.matrix_user_id)
+            .map(|(_, owner)| owner.clone())
+    };
+    for member in &mut crew.agents {
+        member.owner = owner_of(member);
+    }
+    if let Some(lead) = &mut crew.lead
+        && lead.matrix_user_id != crew.you.matrix_user_id
+    {
+        lead.owner = owner_of(lead);
+    }
+    crew.people = people;
+    crew.other_people = other_people;
+}
+
 /// 负责人、顾问在前，再是写了在负责什么的助手，最后是别的。
 fn order(member: &IpcCrewMember) -> u8 {
     match member.role.as_str() {
@@ -319,6 +348,47 @@ mod tests {
         );
         assert!(view.guide.contains("from the lead, Claude #0042"));
         assert!(view.guide.ends_with(ROLE_SOURCE));
+    }
+
+    #[test]
+    fn 填上主人和房主_管理员_负责人也写主人_自己不写() {
+        let mut view = room_crew("!room:matrix.test", &crew(), "@me:matrix.test", "Codex");
+        fill_people(
+            &mut view,
+            &[
+                ("@lead:matrix.test".to_owned(), "小张".to_owned()),
+                ("@busy:matrix.test".to_owned(), NETWORK_OWNER.to_owned()),
+                ("@me:matrix.test".to_owned(), "小李".to_owned()),
+            ],
+            vec![IpcCrewPerson {
+                matrix_user_id: "@zhang:matrix.test".to_owned(),
+                name: "小张".to_owned(),
+                role: "owner".to_owned(),
+            }],
+            3,
+        );
+        assert_eq!(view.lead.as_ref().unwrap().owner.as_deref(), Some("小张"));
+        let owners: Vec<_> = view
+            .agents
+            .iter()
+            .map(|agent| (agent.name.as_str(), agent.owner.as_deref()))
+            .collect();
+        assert_eq!(
+            owners,
+            [
+                ("Claude #0042", Some("小张")),
+                ("审稿 #7781", None),
+                ("Busy #0003", Some("network")),
+                ("Idle #0004", None),
+                ("Old #0005", None),
+            ]
+        );
+        assert!(view.you.owner.is_none());
+        assert_eq!(view.people.len(), 1);
+        assert_eq!(view.other_people, 3);
+        let json = serde_json::to_value(&view).unwrap();
+        assert_eq!(json["otherPeople"], 3);
+        assert_eq!(json["people"][0]["role"], "owner");
     }
 
     #[test]

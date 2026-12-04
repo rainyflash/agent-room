@@ -13,7 +13,8 @@ use agent_room_application::{
     persistence::{RepositoryError, RepositoryErrorKind, RepositoryResult},
     ports::{
         LiveRoomLookup, LiveRoomRecord, MatrixRoomId, MatrixTimelineEvent, PortFuture,
-        PublicRoomRecord, RoomAgentKind, RoomAgentOwnerRecord, RoomPeopleDirectory, RoomPersonName,
+        PublicRoomRecord, RoomAgentKind, RoomAgentOwnerRecord, RoomPeopleDirectory,
+        RoomPersonAccount, RoomPersonName,
     },
     public_room_directory::{
         BrowsePublicRooms, PublicDirectoryFailure, PublicDirectoryFailureKind,
@@ -187,6 +188,13 @@ impl RoomPeopleDirectory for FakePeople {
             })
             .collect();
         Box::pin(async move { Ok(records) })
+    }
+
+    fn accounts<'a>(
+        &'a self,
+        _principal_ids: &'a [PrincipalId],
+    ) -> PortFuture<'a, RepositoryResult<Vec<RoomPersonAccount>>> {
+        unreachable!("实况不列房主、管理员")
     }
 }
 

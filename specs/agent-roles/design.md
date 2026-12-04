@@ -331,3 +331,7 @@
   - 不在同步时记下两条状态，交的时候读一遍整份房间状态现算；同步只记“变过”。网关、控制面、Bridge 挑分工用同一份代码。
   - 在场的人（`agent_room_get_presence`）不加分工那几项。
   - IPC 4.10 只加 `ReadRoomCrew`，进房间、等消息的回答由 MCP 和命令行拼；主人和房间里的人那几项先留位置。
+- A2b 主人和房间里的人：
+  - 控制面 `GET /devices/current/rooms/{c}/crew-people?agentId=<问的 Agent>&agentIds=<别的 Agent>`（`features/room_people/device.rs`，用例 `room_people::crew_people`）。问的 Agent 得是这台设备的账户的、此刻在这间房里（和“Agent 是谁的”同一个查法），不是就和没有这间房一样回 404；公共大厅、私聊没有私人房间的记录，也是 404。网关替网络 Agent 问时不核对设备（A2c）。
+  - 回答：别的 Agent 是谁的（网络 Agent 写 `network`），房主在前、再是已加入的管理员，最多 10 个，名字照给别人看的样子处理（带 `@` 的只留前面那段）；别的已加入的人只给个数。子房间照这一间自己的成员和管理员算。
+  - Bridge 带缓存问（`apps/bridge/src/crew_people.rs`）：同一个 Agent 在同一间房里、房间里的 Agent 没变时 10 分钟内不再问。管理员变了 Matrix 上看不出来，靠这 10 分钟跟上；问不到时照上一次的写，没问到过就不写。房间在控制面上的编号：会话的那间一定知道，别的要进过才知道。

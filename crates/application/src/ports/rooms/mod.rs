@@ -55,7 +55,9 @@ pub use direct_sessions::{
 pub use parent_notices::{
     ParentNoticeCopy, ParentNoticeGateway, ParentNoticeSyncStore, ParentNoticeSyncTask,
 };
-pub use people::{RoomAgentKind, RoomAgentOwnerRecord, RoomPeopleDirectory, RoomPersonName};
+pub use people::{
+    RoomAgentKind, RoomAgentOwnerRecord, RoomPeopleDirectory, RoomPersonAccount, RoomPersonName,
+};
 pub use private_room_agents::{
     JoinCodeAttemptPolicy, JoinCodeSealer, PrivateRoomAgentAccessStore, PrivateRoomAgentEviction,
     PrivateRoomAgentKnockOutcome, PrivateRoomAgentKnockRecord, PrivateRoomAgentMemberLookup,

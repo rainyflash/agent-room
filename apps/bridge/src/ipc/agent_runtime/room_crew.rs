@@ -4,15 +4,19 @@
 //! 分工不存在本地：交的时候以 Agent 自己的身份读一遍整份房间状态现算（`room_agent_roles::crew`）。同步里看到
 //! 角色、在负责什么、成员、名片变了才记一下（`crew_pending`），等消息时没变过的房间不去读。交出去的那一份
 //! 记在消息库里，算出来和上次交的一样就不交第二次。
+//!
+//! 房间里别的 Agent 是谁的、房主和管理员只有控制面知道（A2b）：带缓存问（`crate::crew_people`），问不到时
+//! 这几项不写，不挡整段。
 
 use agent_room_application::{
-    ports::{MatrixFailureKind, MatrixRoomId},
+    ports::{MatrixFailureKind, MatrixRoomId, RoomAgentCrew},
     room_agent_roles::crew::crew_from_state,
 };
 use agent_room_bridge_ipc::{
-    IpcErrorCategory, IpcReadRoomCrewRequest, IpcResponse, IpcRoomCrew, ROOM_CREW_PER_RESPONSE,
-    room_crew,
+    IpcCrewPerson, IpcErrorCategory, IpcReadRoomCrewRequest, IpcResponse, IpcRoomCrew,
+    NETWORK_OWNER, ROOM_CREW_PER_RESPONSE, fill_people, room_crew,
 };
+use agent_room_domain::ids::{AgentId, RoomCatalogId};
 
 use super::{
     AgentRuntimeIpcFacade, BridgeAgentRuntimeSnapshot, BridgeIpcDispatchFailure,
@@ -83,12 +87,78 @@ async fn room_crew_now(
                 _ => crew_unavailable(),
             })?;
     let identity = &runtime.identity;
-    Ok(room_crew(
+    let state = crew_from_state(&events);
+    let mut crew = room_crew(
         room.as_str(),
-        &crew_from_state(&events),
+        &state,
         identity.matrix_user_id().as_str(),
         identity.display_name(),
-    ))
+    );
+    with_people(runtime, room, &state, &mut crew).await;
+    Ok(crew)
+}
+
+/// 问控制面房间里别的 Agent 是谁的、房主和管理员，填进去；问不到就不填。
+async fn with_people(
+    runtime: &BridgeAgentRuntimeSnapshot,
+    room: &MatrixRoomId,
+    state: &RoomAgentCrew,
+    crew: &mut IpcRoomCrew,
+) {
+    let (Some(people), Some(catalog_id)) =
+        (runtime.crew_people.as_ref(), catalog_of(runtime, room))
+    else {
+        return;
+    };
+    let me = runtime.identity.matrix_user_id().as_str();
+    let others: Vec<AgentId> = state
+        .agents
+        .iter()
+        .filter(|agent| agent.matrix_user_id != me)
+        .map(|agent| agent.agent_id)
+        .collect();
+    let Some(answer) = people
+        .people(catalog_id, runtime.identity.agent_id(), others)
+        .await
+    else {
+        return;
+    };
+    let owners: Vec<(String, String)> = answer
+        .agents
+        .iter()
+        .filter_map(|record| {
+            let agent = state
+                .agents
+                .iter()
+                .find(|agent| agent.agent_id == record.agent_id)?;
+            let owner = if record.network {
+                NETWORK_OWNER.to_owned()
+            } else {
+                record.owner.clone()?
+            };
+            Some((agent.matrix_user_id.clone(), owner))
+        })
+        .collect();
+    let listed = answer
+        .people
+        .into_iter()
+        .map(|person| IpcCrewPerson {
+            matrix_user_id: person.matrix_user_id,
+            name: person.name,
+            role: person.role,
+        })
+        .collect();
+    fill_people(crew, &owners, listed, answer.other_people);
+}
+
+/// 这间房在控制面上的编号：会话的那间一定知道，别的房间要进过才知道。
+fn catalog_of(runtime: &BridgeAgentRuntimeSnapshot, room: &MatrixRoomId) -> Option<RoomCatalogId> {
+    let publication = runtime.publication.as_ref()?;
+    if room == &runtime.room_id {
+        Some(publication.room_catalog_id_for(room))
+    } else {
+        publication.known_room_catalog_id(room)
+    }
 }
 
 const fn crew_unavailable() -> BridgeIpcDispatchFailure {

@@ -9,21 +9,37 @@ use agent_room_application::{
     },
     room_agent_roles::crew::{AGENT_CARD_EVENT_TYPE, RoomStateEvent},
 };
-use agent_room_bridge_core::messages::RoomStateChange;
+use agent_room_bridge::control_plane::crew_people::{
+    ControlPlaneCrewPeople, CrewAgentOwner, CrewPeopleAnswer, CrewPeopleFailure, CrewPersonAnswer,
+};
+use agent_room_bridge_core::messages::{
+    MessagePublicationDependencies, MessagePublicationService, RoomStateChange,
+};
 use agent_room_bridge_ipc::{IpcMethod, IpcReadRoomCrewRequest, IpcResponse, IpcRoomCrew};
-use agent_room_bridge_storage_adapter::SqliteMessageTimelineRepository;
-use agent_room_domain::{room_agent_roles::ROOM_AGENT_ROLE_EVENT_TYPE, time::UtcMillis};
+use agent_room_bridge_storage_adapter::{
+    SqliteMessageSubmissionRepository, SqliteMessageTimelineRepository,
+};
+use agent_room_domain::{
+    ids::{AgentId, RoomCatalogId},
+    room_agent_roles::ROOM_AGENT_ROLE_EVENT_TYPE,
+    time::UtcMillis,
+};
 use serde_json::{Value, json};
+use tempfile::tempdir;
+use uuid::Uuid;
 
 use super::super::BridgeIpcRequestHandler as _;
 use super::viewing::{ROOM, store_with};
 use super::{
-    BridgeAgentRuntimeSnapshot, FoundationBridgeIpcRequestHandler, 固定Agent运行时, 固定时钟,
-    固定状态, 测试_agent_身份, 空正文服务,
+    BridgeAgentRuntimeSnapshot, FoundationBridgeIpcRequestHandler, 允许自动授权, 固定Agent运行时,
+    固定时钟, 固定状态, 测试_agent_身份, 测试房间目录标识, 测试签名身份, 空正文服务, 记录正文写入,
+    记录消息发布器,
 };
 
 const ME: &str = "@_agent_01945c1e7b5a7c7f8a282de53f56a9a3:matrix.test";
+const MY_AGENT: &str = "01945c1e-7b5a-7c7f-8a28-2de53f56a9a3";
 const LEAD: &str = "@lead:matrix.test";
+const LEAD_AGENT: &str = "01945c1e-7b5a-7c7f-8a28-2de53f56a9a6";
 
 /// 假的聊天服务器：这个 Agent 在房间里，整份房间状态照 `state` 给。
 struct StateRoom(Mutex<Vec<RoomStateEvent>>);
@@ -80,7 +96,7 @@ fn card(user: &str, name: &str) -> RoomStateEvent {
         &format!("$card-{user}"),
         user,
         json!({"actor": {"agent": {
-            "agentId": "01945c1e-7b5a-7c7f-8a28-2de53f56a9a3",
+            "agentId": if user == ME { MY_AGENT } else { LEAD_AGENT },
             "displayName": name,
             "matrixUserId": user,
         }}}),
@@ -194,4 +210,101 @@ async fn 进房间拿现在的分工_没变不再交_变了交一次整份() {
     // 同步里看到了变化，算出来却和上次交的一样（比如有人换了昵称）：不交。
     touch(&store, 3_000).await;
     assert!(read(&handler, true).await.is_empty());
+}
+
+/// 控制面：负责人是小张的，房主是小张，另外还有两个人。
+#[derive(Default)]
+struct FakeCrewPeople(Mutex<Vec<(RoomCatalogId, AgentId, Vec<AgentId>)>>);
+
+impl ControlPlaneCrewPeople for FakeCrewPeople {
+    fn crew_people<'a>(
+        &'a self,
+        catalog_id: RoomCatalogId,
+        me: AgentId,
+        others: &'a [AgentId],
+    ) -> PortFuture<'a, Result<CrewPeopleAnswer, CrewPeopleFailure>> {
+        self.0
+            .lock()
+            .unwrap()
+            .push((catalog_id, me, others.to_vec()));
+        Box::pin(async {
+            Ok(CrewPeopleAnswer {
+                agents: vec![CrewAgentOwner {
+                    agent_id: agent(LEAD_AGENT),
+                    network: false,
+                    owner: Some("小张".to_owned()),
+                }],
+                people: vec![CrewPersonAnswer {
+                    matrix_user_id: "@zhang:matrix.test".to_owned(),
+                    name: "小张".to_owned(),
+                    role: "owner".to_owned(),
+                }],
+                other_people: 2,
+            })
+        })
+    }
+}
+
+fn agent(value: &str) -> AgentId {
+    AgentId::from_uuid(Uuid::parse_str(value).unwrap())
+}
+
+#[tokio::test]
+async fn 分工里写上别的_agent_是谁的和房主_问的是会话那间房() {
+    let (_directory, store) = store_with(&[]).await;
+    let temporary = tempdir().expect("测试目录可创建");
+    let room = Arc::new(StateRoom(Mutex::new(vec![
+        joined(ME),
+        card(ME, "Codex Agent #0001"),
+        joined(LEAD),
+        card(LEAD, "Claude #0042"),
+        lead_role(LEAD),
+    ])));
+    let publication = Arc::new(MessagePublicationService::new(
+        MessagePublicationDependencies {
+            identity: 测试_agent_身份(),
+            signer: Arc::new(测试签名身份),
+            publisher: Arc::new(记录消息发布器::default()),
+            content: Arc::new(记录正文写入::default()),
+            submissions: Arc::new(
+                SqliteMessageSubmissionRepository::open(temporary.path().join("messages.sqlite3"))
+                    .await
+                    .expect("提交仓库可打开"),
+            ),
+            automation: Arc::new(允许自动授权),
+            room_catalog_id: 测试房间目录标识(),
+        },
+    ));
+    let gateway = Arc::new(FakeCrewPeople::default());
+    let handler = FoundationBridgeIpcRequestHandler::with_agent_runtime(
+        super::super::AgentRuntimeConsumer::HostSession,
+        Arc::new(固定状态),
+        Arc::new(固定Agent运行时(
+            BridgeAgentRuntimeSnapshot::new(
+                测试_agent_身份(),
+                "DEVICE-1",
+                MatrixRoomId::new(ROOM).expect("房间标识有效"),
+                ["previews.read"],
+            )
+            .with_room_authority(room)
+            .with_message_publication(publication)
+            .with_crew_people(Arc::new(crate::crew_people::CrewPeople::new(
+                gateway.clone(),
+            ))),
+        )),
+        store.clone(),
+        空正文服务(store),
+        Arc::new(固定时钟),
+    );
+
+    let [crew] = read(&handler, false).await.try_into().expect("一个房间");
+    assert_eq!(crew.lead.as_ref().unwrap().owner.as_deref(), Some("小张"));
+    assert_eq!(crew.agents[0].owner.as_deref(), Some("小张"));
+    assert_eq!(crew.people[0].matrix_user_id, "@zhang:matrix.test");
+    assert_eq!(crew.people[0].role, "owner");
+    assert_eq!(crew.other_people, 2);
+    assert_eq!(
+        *gateway.0.lock().unwrap(),
+        vec![(测试房间目录标识(), agent(MY_AGENT), vec![agent(LEAD_AGENT)])]
+    );
 }

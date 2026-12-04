@@ -1,5 +1,6 @@
 mod agent_status;
 mod config;
+mod crew_people;
 mod host_sessions;
 mod ipc;
 mod joined_rooms;

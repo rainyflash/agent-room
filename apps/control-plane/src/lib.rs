@@ -192,6 +192,7 @@ struct AgentFeatureHttpStates {
     roster: features::agent_roster::AgentRosterHttpState,
     agent_rooms: AgentRoomHttpState,
     room_people: features::room_people::RoomPeopleHttpState,
+    room_crew_people: features::room_people::device::RoomCrewPeopleHttpState,
     room_role_changes: features::room_role_changes::RoomRoleChangeHttpState,
     room_invites: features::private_room_invites::PrivateRoomInviteHttpState,
     room_listing: features::private_room_listing::PrivateRoomListingHttpState,
@@ -830,6 +831,9 @@ fn compose_identity_routes(
         .merge(features::moderation::router(agents.moderation))
         .merge(features::agent_roster::router(agents.roster))
         .merge(features::room_people::router(agents.room_people))
+        .merge(features::room_people::device::router(
+            agents.room_crew_people,
+        ))
         .merge(features::room_role_changes::router(
             agents.room_role_changes,
         ))
@@ -1290,6 +1294,7 @@ fn build_agent_feature_states(
         roster,
         agent_rooms: build_agent_room_http_state(config, dependencies, placements),
         room_people: build_room_people_http_state(dependencies),
+        room_crew_people: build_room_crew_people_http_state(dependencies),
         room_role_changes: build_room_role_change_http_state(dependencies),
         room_invites: build_room_invite_http_state(config, dependencies)?,
         room_listing: build_room_listing_http_state(config, dependencies),
@@ -1739,6 +1744,22 @@ fn build_room_people_http_state(
             },
         )),
         authentication: dependencies.authentication.clone(),
+    }
+}
+
+/// 给本机 Agent 的“分工”里的人（`specs/agent-roles/design.md` 的 A2b）。
+fn build_room_crew_people_http_state(
+    dependencies: &AgentFeatureDependencies,
+) -> features::room_people::device::RoomCrewPeopleHttpState {
+    features::room_people::device::RoomCrewPeopleHttpState {
+        crew: Arc::new(
+            agent_room_application::room_people::crew_people::RoomCrewPeopleService::new(
+                dependencies.repositories.clone(),
+                dependencies.repositories.clone(),
+            ),
+        ),
+        devices: dependencies.devices.clone(),
+        secrets: dependencies.secrets.clone(),
     }
 }
 

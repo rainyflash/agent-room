@@ -20,6 +20,8 @@ use crate::{
     },
 };
 
+pub mod crew_people;
+
 /// 一次最多问这么多个 Agent；网页按这个数分批，和网络 Agent 标记一样。
 pub const MAX_AGENT_OWNER_CANDIDATES: usize = 100;
 
