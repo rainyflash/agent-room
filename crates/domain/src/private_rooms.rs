@@ -1004,6 +1004,23 @@ impl PrivateRoom {
         self.require(actor, PrivateRoomCapability::Manage, "置顶房间里的一句")
     }
 
+    /// 改房间里 Agent 的角色、房间里的名字，替它改“在负责什么”（`specs/agent-roles/design.md`）：只有房主，
+    /// 管理员也不行；不用最近登录过，不是把权力交出去。房间归档以后不能再改。
+    ///
+    /// # Errors
+    ///
+    /// 房间已归档，或操作者不是房主时返回错误。
+    pub fn authorize_agent_roles_change(&self, actor: PrincipalId) -> DomainResult<()> {
+        self.ensure_active("agent_roles_changed")?;
+        if actor == self.owner_principal_id {
+            Ok(())
+        } else {
+            Err(DomainError::OwnerOnly {
+                action: "改房间里 Agent 的角色",
+            })
+        }
+    }
+
     /// 开关分享页上的实况（`specs/redesign/project-rooms.md`“分享页放实况”）：房主和管理员。不看房间
     /// 在不在使用中：关掉的房间开不了是放实况的条件之一，由调用方照实说是哪一样。
     ///

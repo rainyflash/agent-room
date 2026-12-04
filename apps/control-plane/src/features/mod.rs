@@ -37,6 +37,7 @@ pub(crate) mod public_watch;
 pub(crate) mod push;
 pub(crate) mod reception;
 mod resource_ids;
+pub(crate) mod room_agent_roles;
 pub(crate) mod room_excerpts;
 pub(crate) mod room_live_view;
 pub(crate) mod room_moderation_grants;

@@ -213,6 +213,7 @@ pub use rooms::{
     QuietSubRoom, SubRoomActivityStore, SubRoomArchival, SubRoomArchiveOutcome,
     SubRoomArchiveRecord, SubRoomArchiveStore, SubRoomRestoration,
 };
+pub use rooms::{RoomAgentCrew, RoomAgentFocusChange, RoomAgentRolesGateway};
 pub use runtime::{Clock, IdentifierFactory};
 
 pub type PortFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;

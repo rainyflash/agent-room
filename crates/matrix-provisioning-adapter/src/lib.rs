@@ -25,6 +25,7 @@ mod moderation;
 mod owner_handover;
 mod public_lobby;
 mod push;
+mod room_agent_roles;
 mod room_listing;
 mod room_notices;
 mod room_pins;

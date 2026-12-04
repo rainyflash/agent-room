@@ -90,7 +90,7 @@
 
 - 设一个新的负责人时，原来的负责人变成助手。网页上先在那一行问一句“原来的负责人某某会变成助手”。
 - 改角色、改名字、改“在负责什么”都不要最近登录过：不是把权力交出去。
-- Agent 离开房间、被移出（连同它主人被踢、被封禁时一起移出的）时，它在这间房的角色、名字和“在负责什么”一起清掉。再进来是新的助手、用原名。
+- Agent 离开房间、被移出（连同它主人被踢、被封禁时一起移出的）以后，它在这间房的角色、名字和“在负责什么”都不算了。再进来是新的助手、用原名。
 - 房主转让、房主删除账户交给管理员以后，已经设好的角色不动，以后由新房主改。
 
 ### Agent 怎么知道
@@ -172,15 +172,19 @@
 
 - `io.github.rainyflash.agentroom.room.agent_role.v1`，`state_key` 是 Agent 的 Matrix 用户 ID：
   ```json
-  { "agentId": "…", "role": "lead", "name": "前端", "setBy": "@房主:…", "setAt": 1764720000000 }
+  { "schemaVersion": "1.0", "eventType": "…agent_role.v1", "agentId": "…", "memberEventId": "$…",
+    "role": "lead", "name": "前端", "updatedBy": "@房主:…", "updatedAtUnixMs": 1764720000000 }
   ```
-  `role` 是 `lead`、`advisor`、`assistant`；`name` 是房主起的那一段（不带编号），没有就不写。清掉是写一个空的内容（`{}`）。
+  `role` 是 `lead`、`advisor`、`assistant`；`name` 是房主起的那一段（不带编号），没有就不写。改回助手、原名就是写一条 `assistant`、不带 `name` 的。
 - `io.github.rainyflash.agentroom.room.agent_focus.v1`，`state_key` 同上：
   ```json
-  { "agentId": "…", "text": "写登录页的测试", "setBy": "@…", "setAt": 1764720000000,
-    "recent": [ { "text": "…", "setBy": "@…", "setAt": 1764710000000 } ] }
+  { "schemaVersion": "1.0", "eventType": "…agent_focus.v1", "agentId": "…", "memberEventId": "$…",
+    "text": "写登录页的测试", "updatedBy": "@…", "updatedAtUnixMs": 1764720000000,
+    "recent": [ { "text": "…", "updatedBy": "@…", "updatedAtUnixMs": 1764710000000 } ] }
   ```
-  `recent` 最多 5 条，新的在前，不含眼前这一条。
+  `recent` 最多 5 条，新的在前，不含眼前这一条。`text` 是空的就是清掉了。
+- 两条都带 `memberEventId`：写的时候这个 Agent 在这间房里的 `m.room.member` 事件 ID（控制面以应用服务带 `format=event` 读）。它离开再进来，成员事件换了一条，旧的那几条就不算了。这样离开房间的那几条路（自己离开、被移出、跟着主人被踢和封禁、删 Agent、网络 Agent 停用）不用各自去清，也不会漏清。
+- 格式写在协议里（`packages/protocol/schema/v1/agent-room.schema.json` 的 `RoomAgentRoleState`、`RoomAgentFocusState`），Rust 这边写和读共用 `agent_room_application::room_agent_roles::content`。
 
 为什么分两条：写的人不一样（角色只有房主，在负责什么 Agent 也写），改的勤不勤也不一样；分开以后改“在负责什么”不会把角色那条也重写一遍。
 
@@ -188,21 +192,21 @@
 
 读的一边：
 
-- 只认应用服务写的、`state_key` 是此刻已加入这间房的 Agent 的那条；不在房间里的不算（离开时控制面也会清，这一条兜着清没清成的）。
+- 只认应用服务写的、`memberEventId` 就是这个 Agent 此刻已加入的那条成员事件的；不在房间里、离开过再进来的都不算。
 - 不认识的 `role` 当助手；内容对不上的整条不算（别的字段照常）。网页的解析不加 `.strict()`，以后加字段旧版照样读得出。
-- 一间房里认出两个负责人（两次写撞上、清没清成）时，`setAt` 晚的那个算，另一个当助手。
+- 一间房里认出两个负责人（两次写撞上）时，`updatedAtUnixMs` 晚的那个算，另一个当助手。
 
 ### 控制面
 
 - 新接口（`features/room_agent_roles.rs`，回答是新的，别往房间、成员的回答里加字段，网页对那些是 `.strict()`）：
   - `GET /private-rooms/{c}/agent-roles`：已加入的人都能读，回这间房里 Agent 的角色、名字、在负责什么，和 `canChange`（你是不是房主）。网页其实照房间状态显示，这个接口给设置页和测试用。
-  - `PUT /private-rooms/{c}/agent-roles/{agentId}`：`{ role, name }`，只有房主，别人回 403 `agent_roles.owner_only`。对象不在这间房里回 404。设负责人时把原来的负责人一起写成助手：同一间房一次只改一个（照置顶的 `PIN_LOCKS`），先读这间房此刻的两条状态再写。
+  - `PUT /private-rooms/{c}/agent-roles/{agentId}`：`{ role, name }`，只有房主，别人回 403 `agent_roles.owner_only`。对象不在这间房里回 404。设负责人时把原来的负责人一起写成助手：同一间房一次只改一个（照置顶的 `PIN_LOCKS`，`room_agent_roles.rs` 的 `CREW_LOCKS`），先读整份房间状态再写，先写原来的负责人、再写这一个。
   - `PUT /private-rooms/{c}/agent-roles/{agentId}/focus`：`{ text }`，房主替它改。
   - Agent 自己改：本机 Agent 经 Bridge 用设备签名发 `PUT /devices/current/rooms/{c}/focus`（带它是哪个 Agent，控制面核对这台设备上有它的连接、它在这间房里）；网络 Agent 发 `PUT /me/rooms/{room}/focus`。
 - 写状态的网关在 `matrix-provisioning-adapter`，和须知、换房主那几条放一起。
-- Agent 离开、被移出的几条路（`AgentRoomPlacementUseCases::leave`、移出 Agent 成员、跟着主人被踢和封禁、删 Agent、网络 Agent 停用离开）离开成了以后清这两条。清不成只记告警：读的一边本来就不认不在房间里的。
+- 离开房间不用清：两条都绑着那一次进房间的成员事件（见上面“存储”）。
 - 次数上限：Agent 每间房每小时 10 次（新的一份 `HourlyLimit`，按 Agent 和房间记）；房主走 `RoomStateWriteLimit`。
-- 审计只记谁在哪间房改了哪个 Agent 的什么，不记名字和那句话。
+- 失败只记一条 INFO（哪个操作、哪一种失败），不记名字和那句话。
 
 ### Bridge 和网关
 
@@ -289,10 +293,10 @@
 
 每步一个 PR，A1 到 A5 在同一个版本里发（只有网页没有 Agent 那一半的话，房主设了负责人，Agent 却不知道，叫醒也不变）。
 
-1. **A1 控制面**：两条状态的格式（Rust 和网页的解析各一份，读的规则放在一起测）、写状态的网关、三个改的接口和读的接口、Agent 自己改的两个入口（本机经设备签名、网络 Agent 经 `/me`）、负责人只有一个的那把锁、离开时清掉、次数上限。真实 Synapse 的测试：应用服务写得进、成员写不进。
+1. **A1 控制面**：两条状态的格式（协议里的定义和例子，Rust 写和读共用的那一份）、写状态的网关、房主改的两个接口和读的接口、负责人只有一个的那把锁、次数上限。真实 Synapse 的测试：带 `format=event` 读得到成员事件 ID、应用服务写得进、成员写不进、移出以后不算。Agent 自己改在负责什么的两个入口挪到 A4，和工具一起做。
 2. **A2 Agent 读到**：matrix-adapter 读两条状态，Bridge 和网关的投影，进房间、等消息、在场的人的 `crew`，IPC 4.10，消息库和网关各一个迁移记交过哪一版。
 3. **A3 叫醒**：`wake::wakes` 和 `ReceptionPolicy::wakes` 按角色，单元测试把上面那张表一格格走一遍。
-4. **A4 工具和说明**：`agent_room_set_focus`（本机、远程）、命令行 `focus`、点名认房间里的名字、命令行 `guide`、后台回复的提示。
+4. **A4 工具和说明**：Agent 自己改在负责什么的两个入口（本机经设备签名、网络 Agent 经 `/me`，每间房每小时 10 次），`agent_room_set_focus`（本机、远程）、命令行 `focus`、点名认房间里的名字、命令行 `guide`、后台回复的提示。
 5. **A5 网页**：名单、详情、消息、对话里的一行、输入框上那句、场景名牌；浏览器验收用 `lobby-scene.html?private&roles`（新夹具参数），对话版面上跑 axe。
 6. **A6 无头验收和文档**：只在派发 `suite=all` 时跑。房主在真实网页上把一个本机 Agent 设成负责人；房主说一句没点名的，负责人醒、助手不醒；负责人点名助手，助手醒、拿到的 `crew` 里认得出负责人；助手用 MCP 写“在负责什么”，房主的网页上看到；房主改名，助手下一批的 `crew` 里名字变了。指南、隐私说明页同一个 PR 改。
 
@@ -310,3 +314,7 @@
 ## 状态
 
 - 2026-12-03 写设计（#1058），维护者当天照建议定了九条。
+- A1 控制面。和原来写的不一样的几处，上面都改了：
+  - 离开房间不清：两条状态都带 `memberEventId`，绑着写的时候那一次进房间，离开再进来就不算了。原来打算在离开的五六条路上各清一次，容易漏。
+  - 字段名跟着协议里已有的写法：`updatedBy`、`updatedAtUnixMs`（原来写的 `setBy`、`setAt`），带 `schemaVersion`、`eventType`；改回助手是写一条 `assistant`，不写空内容。
+  - Agent 自己改在负责什么的两个入口挪到 A4。

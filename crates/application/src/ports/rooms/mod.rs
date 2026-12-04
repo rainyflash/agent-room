@@ -30,6 +30,7 @@ mod project_rooms;
 mod provisioning;
 mod public_room_directory;
 mod role_changes;
+mod room_agent_roles;
 mod room_excerpts;
 mod room_live;
 mod room_moderation_grants;
@@ -99,6 +100,7 @@ pub use public_room_directory::{
 pub use role_changes::{
     RoomRoleChange, RoomRoleChangeLog, RoomRoleChangeRecord, RoomRoleChangeSubRoom,
 };
+pub use room_agent_roles::{RoomAgentCrew, RoomAgentFocusChange, RoomAgentRolesGateway};
 pub use room_excerpts::{
     ExcerptMessageRef, ExcerptPageRecord, ExcerptRoomRecord, ExcerptTimelineRead,
     ExcerptTimelineUnavailable, InsertRoomExcerptOutcome, RoomExcerptListing,

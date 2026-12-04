@@ -92,6 +92,7 @@ use agent_room_application::{
     public_room_activity::{PublicRoomActivityDependencies, PublicRoomActivityService},
     public_room_directory::{PublicRoomDirectoryDependencies, PublicRoomDirectoryService},
     push::{PushDependencies, PushService, PushSettings, PushUseCases},
+    room_agent_roles::{RoomAgentRolesDependencies, RoomAgentRolesService},
     room_excerpts::{RoomExcerptCleanupService, RoomExcerptDependencies, RoomExcerptService},
     room_live::{RoomLiveViewDependencies, RoomLiveViewService},
     rooms::{
@@ -843,6 +844,9 @@ fn compose_identity_routes(
             agents.room_state.notices,
         ))
         .merge(features::private_room_pins::router(agents.room_state.pins))
+        .merge(features::room_agent_roles::router(
+            agents.room_state.agent_roles,
+        ))
         .merge(features::room_moderation_grants::router(
             agents.room_moderation_grants,
         ))
@@ -1464,13 +1468,15 @@ fn build_room_description_http_state(
     )
 }
 
-/// 应用服务替房主和管理员写的两样房间状态：须知和置顶（`specs/redesign/brief-and-pins.md`）。
+/// 应用服务替房主和管理员写的几样房间状态：须知和置顶（`specs/redesign/brief-and-pins.md`），房间里 Agent 的
+/// 分工（`specs/agent-roles/design.md`）。
 struct RoomStateHttpStates {
     notices: features::private_room_notice::PrivateRoomNoticeHttpState,
     pins: features::private_room_pins::PrivateRoomPinsHttpState,
+    agent_roles: features::room_agent_roles::RoomAgentRolesHttpState,
 }
 
-/// 须知和置顶的次数合起来算，所以两个用例拿同一份上限。
+/// 须知、置顶和房主改 Agent 的分工，次数合起来算，所以几个用例拿同一份上限。
 fn build_room_state_http_states(
     config: &ControlPlaneConfig,
     dependencies: &AgentFeatureDependencies,
@@ -1478,8 +1484,30 @@ fn build_room_state_http_states(
     let writes = Arc::new(RoomStateWriteLimit::new());
     RoomStateHttpStates {
         notices: build_room_notice_http_state(config, dependencies, writes.clone()),
-        pins: build_room_pins_http_state(config, dependencies, writes),
+        pins: build_room_pins_http_state(config, dependencies, writes.clone()),
+        agent_roles: build_room_agent_roles_http_state(config, dependencies, writes),
     }
+}
+
+/// 房主改房间里 Agent 的角色、房间里的名字、在负责什么（`specs/agent-roles/design.md`）：以应用服务写房间状态。
+fn build_room_agent_roles_http_state(
+    config: &ControlPlaneConfig,
+    dependencies: &AgentFeatureDependencies,
+    writes: Arc<RoomStateWriteLimit>,
+) -> features::room_agent_roles::RoomAgentRolesHttpState {
+    let roles = Arc::new(RoomAgentRolesService::new(RoomAgentRolesDependencies {
+        rooms: dependencies.repositories.clone(),
+        agents: dependencies.repositories.clone(),
+        matrix: dependencies.matrix_identities.clone(),
+        clock: dependencies.system_runtime.clone(),
+        writes,
+    }));
+    features::room_agent_roles::RoomAgentRolesHttpState::new(
+        roles,
+        dependencies.authentication.clone(),
+        &config.authentication.frontend_origin,
+        &config.authentication.desktop_origins,
+    )
 }
 
 /// 房主和管理员改常驻公告（`specs/public-rooms/design.md`“常驻公告”）：以应用服务写房间状态。
