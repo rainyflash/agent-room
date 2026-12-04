@@ -9,9 +9,10 @@ use agent_room_bridge_ipc::{
     IpcActorSummary, IpcAgentSummary, IpcBridgeState, IpcCloseHostSessionRequest,
     IpcContentReference, IpcErrorCategory, IpcHostRoomTarget, IpcHostSessionState,
     IpcHostSessionSummary, IpcMessagePreviewSummary, IpcMessageSensitivity, IpcMethod,
-    IpcOpenHostSessionRequest, IpcReadRoomNoticesRequest, IpcReadRoomPinsRequest, IpcReplyExcerpt,
-    IpcResponse, IpcRoomCursor, IpcRoomKind, IpcRoomMembership, IpcRoomNotice, IpcRoomPin,
-    IpcRoomPins, IpcRoomSummary, IpcSelfSummary, IpcSessionRoom,
+    IpcOpenHostSessionRequest, IpcReadRoomCrewRequest, IpcReadRoomNoticesRequest,
+    IpcReadRoomPinsRequest, IpcReplyExcerpt, IpcResponse, IpcRoomCursor, IpcRoomKind,
+    IpcRoomMembership, IpcRoomNotice, IpcRoomPin, IpcRoomPins, IpcRoomSummary, IpcSelfSummary,
+    IpcSessionRoom,
 };
 use rmcp::ServiceExt;
 use serde_json::{Value, json};
@@ -138,6 +139,10 @@ async fn 确认工具只转发_ack_inbox_不带位置的等消息从确认位置
                 rooms: vec![pins("!room:matrix.test")],
             }),
         },
+        ExpectedCall {
+            method: changed_crew(),
+            response: Ok(IpcResponse::RoomCrew { rooms: vec![] }),
+        },
     ]));
     let mut harness = McpHarness::start(bridge.clone()).await;
 
@@ -240,6 +245,17 @@ fn changed_pins() -> IpcMethod {
     IpcMethod::WithSession {
         session_id: SESSION_A.into(),
         method: Box::new(IpcMethod::ReadRoomPins(IpcReadRoomPinsRequest {
+            room_id: None,
+            every_room: true,
+            changed_only: true,
+        })),
+    }
+}
+
+fn changed_crew() -> IpcMethod {
+    IpcMethod::WithSession {
+        session_id: SESSION_A.into(),
+        method: Box::new(IpcMethod::ReadRoomCrew(IpcReadRoomCrewRequest {
             room_id: None,
             every_room: true,
             changed_only: true,
@@ -370,6 +386,10 @@ async fn 等待工具通过真实_mcp_协议保持身份和正向游标且拒绝
         ExpectedCall {
             method: changed_pins(),
             response: Ok(IpcResponse::RoomPins { rooms: vec![] }),
+        },
+        ExpectedCall {
+            method: changed_crew(),
+            response: Ok(IpcResponse::RoomCrew { rooms: vec![] }),
         },
     ]));
     let mut harness = McpHarness::start(bridge.clone()).await;

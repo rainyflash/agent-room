@@ -24,6 +24,7 @@ pub use moderation::{
     IpcModerateRoomRequest, IpcModerationAction, IpcModerationGrant, IpcModerationOutcome,
 };
 mod project_rooms;
+mod room_crew;
 mod room_management;
 mod room_notices;
 mod room_pins;
@@ -31,6 +32,10 @@ mod session_rooms;
 pub use project_rooms::{
     IpcCheckRepositoryClaimRequest, IpcClaimRepositoryRequest, IpcRepositoryCheck,
     IpcRepositoryClaim, IpcRepositoryClaimStatus,
+};
+pub use room_crew::{
+    IpcCrewMember, IpcCrewPerson, IpcReadRoomCrewRequest, IpcRoomCrew, MAX_CREW_AGENTS,
+    ROOM_CREW_PER_RESPONSE, room_crew,
 };
 pub use room_management::{
     IpcAnswerKnockRequest, IpcCreateRoomRequest, IpcInvitePersonRequest, IpcRemoveAgentRequest,

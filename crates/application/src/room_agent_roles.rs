@@ -5,6 +5,7 @@
 //! 房主改的次数和须知、置顶合起来算（[`RoomStateWriteLimit`]）。
 
 pub mod content;
+pub mod crew;
 
 use std::sync::Arc;
 

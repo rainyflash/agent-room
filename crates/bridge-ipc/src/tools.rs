@@ -87,6 +87,8 @@ pub enum IpcMethod {
     ReadRoomNotices(crate::IpcReadRoomNoticesRequest),
     /// 房间的置顶：进房间时要现在的，交一批消息时要改了的（4.8 起）。包在 `WithSession` 里用。
     ReadRoomPins(crate::IpcReadRoomPinsRequest),
+    /// 这间房的分工：进房间时要现在的，交一批消息时要变了的（4.10 起）。包在 `WithSession` 里用。
+    ReadRoomCrew(crate::IpcReadRoomCrewRequest),
     GetPresence(IpcGetPresenceRequest),
     OpenContent(IpcOpenContentRequest),
     /// 旧版 MCP 和命令行还会发，新版已经去掉：Agent 自己报的工作状态不再发布
@@ -141,6 +143,7 @@ impl IpcMethod {
             Self::AckInbox(_) => "ack_inbox",
             Self::ReadRoomNotices(_) => "read_room_notices",
             Self::ReadRoomPins(_) => "read_room_pins",
+            Self::ReadRoomCrew(_) => "read_room_crew",
             Self::GetPresence(_) => "get_presence",
             Self::OpenContent(_) => "open_content",
             Self::PublishStatus(_) => "publish_status",
@@ -192,6 +195,7 @@ impl IpcMethod {
             | Self::AckInbox(_)
             | Self::ReadRoomNotices(_)
             | Self::ReadRoomPins(_)
+            | Self::ReadRoomCrew(_)
             | Self::ListRooms
             | Self::ListPublicRooms(_) => IpcScope::PreviewsRead,
             Self::GetPresence(_) => IpcScope::PresenceRead,
@@ -295,6 +299,7 @@ impl IpcMethod {
             Self::AckInbox(request) => validate_message_reference(&request.id),
             Self::ReadRoomNotices(request) => request.validate(),
             Self::ReadRoomPins(request) => request.validate(),
+            Self::ReadRoomCrew(request) => request.validate(),
             Self::GetPresence(request) => request.validate(),
             Self::OpenContent(request) => request.validate(),
             Self::PublishStatus(request) => request.validate(),
@@ -948,6 +953,10 @@ pub enum IpcResponse {
     /// 房间的置顶，一个房间一份；没有就是空的（4.8 起）。
     RoomPins {
         rooms: Vec<crate::IpcRoomPins>,
+    },
+    /// 这间房的分工，一个房间一份；没有要交的就是空的（4.10 起）。
+    RoomCrew {
+        rooms: Vec<crate::IpcRoomCrew>,
     },
     /// 主人在这个房间给 Agent 的管理授权；没有授权（或已经撤了、到期了）时没有 `grant`。
     RoomModerationRules {

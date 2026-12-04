@@ -210,6 +210,21 @@ pub trait MatrixRoomAuthorityGateway: Send + Sync {
                 .map(MatrixRoomAccess::from)
         })
     }
+
+    /// 读一间房的整份房间状态（`GET /rooms/{房间}/state`），以这个会话自己的身份。拿来算这间房的分工
+    /// （`specs/agent-roles/design.md`）：哪些 Agent 在、各是什么角色、在负责什么。默认不支持。
+    fn room_state_events<'a>(
+        &'a self,
+        room_id: &'a MatrixRoomId,
+    ) -> PortFuture<'a, MatrixResult<Vec<crate::room_agent_roles::crew::RoomStateEvent>>> {
+        let _ = room_id;
+        Box::pin(async {
+            Err(MatrixFailure::new(
+                MatrixOperation::ReadRoomState,
+                MatrixFailureKind::NotFound,
+            ))
+        })
+    }
 }
 
 /// 已认证 Matrix 会话的协议无关能力端口。

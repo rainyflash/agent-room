@@ -745,6 +745,26 @@ pub trait MessageTimelineQueryRepository: Send + Sync {
         Box::pin(async { Ok(None) })
     }
 
+    /// 这间房的分工在同步里变过、还没交给这个 Agent（`specs/agent-roles/design.md`）：变过的那一刻晚于
+    /// 上次交的时候。没变过就不用去读房间状态。
+    fn crew_pending<'a>(
+        &'a self,
+        _room_id: &'a MatrixRoomId,
+    ) -> PortFuture<'a, Result<bool, MessageTimelineQueryFailure>> {
+        Box::pin(async { Ok(false) })
+    }
+
+    /// 记下交给这个 Agent 的一份分工（整段 JSON），`as_of` 是读房间状态之前的那一刻：读的当口同步又看到
+    /// 变化的，下次照样当没交过。回这一份和上次交的是不是不一样。
+    fn record_crew_given<'a>(
+        &'a self,
+        _room_id: &'a MatrixRoomId,
+        _crew_json: &'a str,
+        _as_of: UtcMillis,
+    ) -> PortFuture<'a, Result<bool, MessageTimelineQueryFailure>> {
+        Box::pin(async { Ok(true) })
+    }
+
     /// 按 ID 找仍然有效的消息，不限房间；找不到的跳过，不保证顺序。能不能看那个房间由调用方查。
     fn lookup_messages<'a>(
         &'a self,

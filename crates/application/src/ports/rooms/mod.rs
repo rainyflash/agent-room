@@ -100,7 +100,9 @@ pub use public_room_directory::{
 pub use role_changes::{
     RoomRoleChange, RoomRoleChangeLog, RoomRoleChangeRecord, RoomRoleChangeSubRoom,
 };
-pub use room_agent_roles::{RoomAgentCrew, RoomAgentFocusChange, RoomAgentRolesGateway};
+pub use room_agent_roles::{
+    RoomAgentCrew, RoomAgentFocusChange, RoomAgentRolesGateway, RoomCrewAgent,
+};
 pub use room_excerpts::{
     ExcerptMessageRef, ExcerptPageRecord, ExcerptRoomRecord, ExcerptTimelineRead,
     ExcerptTimelineUnavailable, InsertRoomExcerptOutcome, RoomExcerptListing,

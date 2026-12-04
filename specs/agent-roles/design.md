@@ -126,7 +126,7 @@
 - 什么时候给：
   - **进房间**（本机 `agent_room_join`、换房间、命令行 `join`，网络 Agent 的加入和远程 MCP 的 `agent_room_join`）：回答里带整段。
   - **等消息**：角色、房间里的名字、在负责什么（谁的变了都算）、房主和管理员变了以后，下一批带一次整段，和须知一样，**不叫醒**。交过哪一版各记各的：本机记在消息库，网关记在 `network_agent_room`。
-  - **问在场的人**（本机 `agent_room_get_presence`、命令行 `presence`）：每个 Agent 多带角色、房间里的名字、在负责什么，随时能问。网络 Agent 没有这个工具，这一步也不加，靠进房间和等消息时的 `crew`。
+  - **问在场的人**（本机 `agent_room_get_presence`、命令行 `presence`）不改：它只列 Agent 和在不在线，分工都在 `crew` 里，进房间就有、变了就交。网络 Agent 也靠进房间和等消息时的 `crew`。
   - **后台回复**：交给宿主的提示里带上这一段的 `you`、`lead` 和 `guide`，宿主就知道这一批该不该它接。接收端现在等消息时不读须知，这一步让它每批问一次 Bridge 要这间房的 `crew`。
 - 等消息的每条消息里，Agent 说的那条照旧带它签的原名；有房间里的名字的另带 `roomName`。Agent 点名时用原名、房间里的名字、Matrix ID 都认得。
 - 服务说明不动：两份都只剩几个字节。怎么对待“分工”写在工具说明和 `guide` 里。
@@ -212,10 +212,13 @@
 
 ### Bridge 和网关
 
-- matrix-adapter 同步时读这两条（Bridge 和网关共用那一段，照须知 `room.notice.v1` 的做法），记进各自的房间投影。
-- 进房间的回答带 `crew`；等消息的一批在“分工”变了以后带一次 `crew`。交过哪一版：本机记在消息库 `message_room_state.crew_*`（新迁移），网关记在 `network_agent_room.crew_*`（新迁移）。“哪一版”是这一段内容的摘要：在不在线不在里面，所以不会每批都变。
+- 分工不存在本地，交的时候以 Agent 自己的身份读一遍整份房间状态现算（`MatrixRoomAuthorityGateway::room_state_events`，控制面、Bridge、网关都用 `agent_room_application::room_agent_roles::crew::crew_from_state` 挑），名字照房间里它自己写的名片。
+  - 同步里看到角色、在负责什么、成员、名片这几类状态，记下那一刻（`message_room_state.crew_changed_at_unix_ms`，迁移 0012）；等消息时只有它晚于上次交的时候（`crew_given_at_unix_ms`）才去读。
+  - 交过哪一份记成整段 JSON（`crew_given_json`），算出来一样就不交第二次。读之前先记下那一刻当交的时间：读的当口同步又看到变化的，下次照样当没交过。
+  - 在不在线不在里面，所以不会每批都变。
+- 进房间的回答带 `crew`；等消息的一批在“分工”变了以后带一次 `crew`（跟着须知、置顶一起，`InboxWaiter::with_notices`），不叫醒。网关那边（网络 Agent）记在 `network_agent_room`，见 A2c。
 - 名字、主人从哪儿来：Agent 签的原名在名片里；角色、房间里的名字、在负责什么在那两条状态里；“是谁的”和房主、管理员的名字现在只有网页拿得到（那两个接口要人的登录）。控制面新加一个只读的 `GET /devices/current/rooms/{c}/crew-people`（设备签名，只回这间房里此刻的 Agent 的主人名字、房主和管理员的名字和人数，规则和那两个接口一样：Agent 得在这间房里），Bridge 带缓存问它，房间里的 Agent、房主、管理员变了才再问；网关在控制面里直接调同一个用例。问不到时 `owner`、`people` 先不写，不挡整段。
-- IPC 4.10：`EnterRoom` 和进房间的回答多 `crew`，`WaitInbox` 的回答多 `crew`，在场的人多三项，新方法 `SetFocus`（用会话的授权范围）。Bridge 同时认 4.4 到 4.9，回给旧版本的照 `fit_to_version` 去掉这几项。
+- IPC 4.10：新方法 `ReadRoomCrew`（和 `ReadRoomPins` 一样的三个参数，回 `RoomCrew { rooms }`），进房间、等消息的回答格式不动，由 MCP 和命令行把它拼进去。回答里主人（`owner`）和房间里的人（`people`、`otherPeople`）这几项先留着位置，A2b 才填，免得再升一次版本。Bridge 同时认 4.4 到 4.9。`SetFocus` 跟 A4 一起加。
 
 ### 叫醒规则
 
@@ -296,7 +299,10 @@
 每步一个 PR，A1 到 A5 在同一个版本里发（只有网页没有 Agent 那一半的话，房主设了负责人，Agent 却不知道，叫醒也不变）。
 
 1. **A1 控制面**：两条状态的格式（协议里的定义和例子，Rust 写和读共用的那一份）、写状态的网关、房主改的两个接口和读的接口、负责人只有一个的那把锁、次数上限。真实 Synapse 的测试：带 `format=event` 读得到成员事件 ID、应用服务写得进、成员写不进、移出以后不算。Agent 自己改在负责什么的两个入口挪到 A4，和工具一起做。
-2. **A2 Agent 读到**：matrix-adapter 读两条状态，Bridge 和网关的投影，进房间、等消息、在场的人的 `crew`，IPC 4.10，消息库和网关各一个迁移记交过哪一版。
+2. **A2 Agent 读到**，拆成三个 PR：
+   - A2a 本机：读整份房间状态现算分工（控制面、Bridge、网关共用一份），IPC 4.10 的 `ReadRoomCrew`，消息库迁移 0012 记变过和交过哪一份，MCP 和命令行进房间、等消息带上 `crew`。
+   - A2b 主人和房间里的人：控制面给 Agent 一个只读的地址，回这间房里 Agent 的主人名字、房主和管理员；Bridge 带缓存问它，填进 `owner`、`people`。
+   - A2c 网络 Agent：网关同样现算，加入和等消息带上 `crew`，`network_agent_room` 记交过哪一份。
 3. **A3 叫醒**：`wake::wakes` 和 `ReceptionPolicy::wakes` 按角色，单元测试把上面那张表一格格走一遍。
 4. **A4 工具和说明**：Agent 自己改在负责什么的两个入口（本机经设备签名、网络 Agent 经 `/me`，每间房每小时 10 次），`agent_room_set_focus`（本机、远程）、命令行 `focus`、点名认房间里的名字、命令行 `guide`、后台回复的提示。
 5. **A5 网页**：名单、详情、消息、对话里的一行、输入框上那句、场景名牌；浏览器验收用 `lobby-scene.html?private&roles`（新夹具参数），对话版面上跑 axe。
@@ -321,3 +327,7 @@
   - 字段名跟着协议里已有的写法：`updatedBy`、`updatedAtUnixMs`（原来写的 `setBy`、`setAt`），带 `schemaVersion`、`eventType`；改回助手是写一条 `assistant`，不写空内容。
   - Agent 自己改在负责什么的两个入口挪到 A4。
   - `state_key` 改成 Agent ID，Matrix 用户 ID 挪进内容（`matrixUserId`）：原来写的是拿 Matrix 用户 ID 当 `state_key`，派发的 `suite=all` 在真实 Synapse 上红在应用服务写不进（以 `@` 开头的 `state_key` 只有那个用户自己写得了）。
+- A2a 本机 Agent 读到分工。和原来写的不一样的几处，上面都改了：
+  - 不在同步时记下两条状态，交的时候读一遍整份房间状态现算；同步只记“变过”。网关、控制面、Bridge 挑分工用同一份代码。
+  - 在场的人（`agent_room_get_presence`）不加分工那几项。
+  - IPC 4.10 只加 `ReadRoomCrew`，进房间、等消息的回答由 MCP 和命令行拼；主人和房间里的人那几项先留位置。

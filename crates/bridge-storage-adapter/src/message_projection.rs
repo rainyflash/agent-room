@@ -510,6 +510,25 @@ impl MessageTimelineQueryRepository for SqliteMessageTimelineRepository {
         Box::pin(async move { self.take_pins(room_id, changed_only).await })
     }
 
+    fn crew_pending<'a>(
+        &'a self,
+        room_id: &'a MatrixRoomId,
+    ) -> PortFuture<'a, Result<bool, MessageTimelineQueryFailure>> {
+        Box::pin(async move { self.crew_pending_internal(room_id).await })
+    }
+
+    fn record_crew_given<'a>(
+        &'a self,
+        room_id: &'a MatrixRoomId,
+        crew_json: &'a str,
+        as_of: UtcMillis,
+    ) -> PortFuture<'a, Result<bool, MessageTimelineQueryFailure>> {
+        Box::pin(async move {
+            self.record_crew_given_internal(room_id, crew_json, as_of)
+                .await
+        })
+    }
+
     fn lookup_messages<'a>(
         &'a self,
         ids: &'a [MessageLookupId],
@@ -619,8 +638,74 @@ impl SqliteMessageTimelineRepository {
             if let Some(pins) = &change.pins {
                 self.record_pins(&change.room_id, pins, now).await?;
             }
+            if change.crew_touched {
+                sqlx::query(
+                    "INSERT INTO message_room_state (
+                         room_id, crew_changed_at_unix_ms, updated_at_unix_ms
+                     ) VALUES (?1, ?2, ?2)
+                     ON CONFLICT(room_id) DO UPDATE SET
+                         crew_changed_at_unix_ms = excluded.crew_changed_at_unix_ms,
+                         updated_at_unix_ms = excluded.updated_at_unix_ms",
+                )
+                .bind(change.room_id.as_str())
+                .bind(now.value())
+                .execute(&self.pool)
+                .await
+                .map_err(|error| map_sqlx_error(&error))?;
+            }
         }
         Ok(())
+    }
+
+    /// 分工变过的那一刻晚于上次交的时候（从没交过也算）。
+    async fn crew_pending_internal(
+        &self,
+        room_id: &MatrixRoomId,
+    ) -> Result<bool, MessageTimelineQueryFailure> {
+        let row = sqlx::query_as::<_, (Option<i64>, Option<i64>)>(
+            "SELECT crew_changed_at_unix_ms, crew_given_at_unix_ms
+               FROM message_room_state WHERE room_id = ?",
+        )
+        .bind(room_id.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| map_query_sqlx_error(&error))?;
+        Ok(matches!(
+            row,
+            Some((Some(changed), given)) if given.is_none_or(|given| given < changed)
+        ))
+    }
+
+    /// 记下交出去的那一份和时间，回它和上次交的是不是不一样。
+    async fn record_crew_given_internal(
+        &self,
+        room_id: &MatrixRoomId,
+        crew_json: &str,
+        as_of: UtcMillis,
+    ) -> Result<bool, MessageTimelineQueryFailure> {
+        let previous = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT crew_given_json FROM message_room_state WHERE room_id = ?",
+        )
+        .bind(room_id.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| map_query_sqlx_error(&error))?
+        .flatten();
+        sqlx::query(
+            "INSERT INTO message_room_state (
+                 room_id, crew_given_json, crew_given_at_unix_ms, updated_at_unix_ms
+             ) VALUES (?1, ?2, ?3, ?3)
+             ON CONFLICT(room_id) DO UPDATE SET
+                 crew_given_json = excluded.crew_given_json,
+                 crew_given_at_unix_ms = excluded.crew_given_at_unix_ms",
+        )
+        .bind(room_id.as_str())
+        .bind(crew_json)
+        .bind(as_of.value())
+        .execute(&self.pool)
+        .await
+        .map_err(|error| map_query_sqlx_error(&error))?;
+        Ok(previous.as_deref() != Some(crew_json))
     }
 
     /// 置顶也只往新的改，按我们的字段里记的改动时间。

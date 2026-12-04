@@ -120,6 +120,7 @@ fn crew() -> RoomAgentCrew {
                 recent: vec![entry("看日志", AT - 1_000)],
             },
         )],
+        agents: Vec::new(),
     }
 }
 

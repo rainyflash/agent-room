@@ -73,6 +73,7 @@ use crate::agent_status::AgentStatusPublicationHandle;
 
 mod every_room;
 mod inbox_ack;
+mod room_crew;
 mod room_membership;
 mod room_notices;
 mod room_pins;

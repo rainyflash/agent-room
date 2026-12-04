@@ -16,6 +16,7 @@ use agent_room_application::ports::{
     MatrixSyncRequest, MatrixTimelineEvent, MatrixUserId, MatrixUserPresence, PortFuture,
     SecretValue,
 };
+use agent_room_application::room_agent_roles::crew::RoomStateEvent;
 use agent_room_bridge_core::handoffs::{
     EncryptedHandoffToDeviceEventSource, EncryptedHandoffToDeviceGateway,
 };
@@ -40,8 +41,9 @@ use matrix_sdk::{
                 create_room::v3::{CreationContent, Request as CreateRoomRequest, RoomPreset},
             },
             session::login::v3::{LoginInfo, Password, Request as LoginRequest},
-            state::get_state_event_for_key::v3::{
-                Request as GetStateEventRequest, StateEventFormat,
+            state::{
+                get_state_event_for_key::v3::{Request as GetStateEventRequest, StateEventFormat},
+                get_state_events::v3::Request as GetRoomStateRequest,
             },
             sync::sync_events::v3::Filter as SyncFilter,
             to_device::send_event_to_device::v3::Request as SendToDeviceRequest,
@@ -968,6 +970,27 @@ impl MatrixRoomAuthorityGateway for MatrixSdkGateway {
             ))
         })
     }
+
+    fn room_state_events<'a>(
+        &'a self,
+        room_id: &'a MatrixRoomId,
+    ) -> PortFuture<'a, MatrixResult<Vec<RoomStateEvent>>> {
+        Box::pin(async move {
+            let operation = MatrixOperation::ReadRoomState;
+            let request = GetRoomStateRequest::new(parse_room_id(room_id, operation)?);
+            let response = self
+                .client
+                .send(request)
+                .await
+                .map_err(|error| map_http_error(operation, &error))?;
+            Ok(response
+                .room_state
+                .iter()
+                .filter_map(|raw| serde_json::from_str::<RawStateEvent>(raw.json().get()).ok())
+                .map(RawStateEvent::into_record)
+                .collect())
+        })
+    }
 }
 
 impl MatrixSdkGateway {
@@ -1116,6 +1139,30 @@ struct RoomCreateEventContent {
     creator: Option<String>,
     #[serde(default = "default_room_version")]
     room_version: String,
+}
+
+/// 整份房间状态里的一条：只取算分工要的几样，别的字段不管。
+#[derive(serde::Deserialize)]
+struct RawStateEvent {
+    #[serde(rename = "type")]
+    event_type: String,
+    state_key: Option<String>,
+    event_id: Option<String>,
+    sender: Option<String>,
+    #[serde(default)]
+    content: serde_json::Value,
+}
+
+impl RawStateEvent {
+    fn into_record(self) -> RoomStateEvent {
+        RoomStateEvent {
+            event_type: self.event_type,
+            state_key: self.state_key,
+            event_id: self.event_id,
+            sender: self.sender,
+            content: self.content,
+        }
+    }
 }
 
 pub(crate) async fn get_state_content<T>(

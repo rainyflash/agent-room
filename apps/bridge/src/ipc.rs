@@ -284,6 +284,9 @@ impl BridgeIpcRequestHandler for FoundationBridgeIpcRequestHandler {
                 IpcMethod::ReadRoomPins(request) => {
                     self.agent_runtime()?.read_room_pins(request).await
                 }
+                IpcMethod::ReadRoomCrew(request) => {
+                    self.agent_runtime()?.read_room_crew(request).await
+                }
                 view @ (IpcMethod::GetMessages(_)
                 | IpcMethod::MessagesAround(_)
                 | IpcMethod::RoomHistory(_)) => self.agent_runtime()?.view(view).await,
@@ -797,15 +800,16 @@ fn log_request_failure(
     }
 }
 
-/// 4.4 到 4.8 留着：升级以后宿主里还开着的旧版 MCP 进程照样连得上，它们不发后来才有的方法。
+/// 4.4 到 4.9 留着：升级以后宿主里还开着的旧版 MCP 进程照样连得上，它们不发后来才有的方法。
 /// 回给它们的房间摘要由 [`fit_to_version`] 去掉它们不认识的几项。
-const SUPPORTED_IPC_VERSIONS: [IpcProtocolVersion; 6] = [
+const SUPPORTED_IPC_VERSIONS: [IpcProtocolVersion; 7] = [
     IpcProtocolVersion::V4_4,
     IpcProtocolVersion::V4_5,
     IpcProtocolVersion::V4_6,
     IpcProtocolVersion::V4_7,
     IpcProtocolVersion::V4_8,
     IpcProtocolVersion::V4_9,
+    IpcProtocolVersion::V4_10,
 ];
 
 /// 4.7 以前的客户端不收房间摘要里不认识的字段：回给它们的房间列表里不放子房间（它们按名字找房间时
@@ -1088,6 +1092,7 @@ pub(crate) type BridgeIpcResult<T> = Result<T, BridgeIpcFailure>;
 mod tests {
     mod every_room;
     mod inbox_ack;
+    mod room_crew;
     mod room_membership;
     mod room_notices;
     mod room_pins;
@@ -2930,7 +2935,7 @@ mod tests {
     }
 
     #[test]
-    fn 旧版客户端报的四点四到四点八照样谈得拢_新版报四点九用新版() {
+    fn 旧版客户端报的四点四到四点九照样谈得拢_新版报四点十用新版() {
         let negotiator =
             IpcHandshakeNegotiator::new(super::SUPPORTED_IPC_VERSIONS, FoundationIpcScopePolicy)
                 .expect("Bridge 的协商器有效");
@@ -2941,6 +2946,7 @@ mod tests {
             (IpcProtocolVersion::V4_7, IpcProtocolVersion::V4_7),
             (IpcProtocolVersion::V4_8, IpcProtocolVersion::V4_8),
             (IpcProtocolVersion::V4_9, IpcProtocolVersion::V4_9),
+            (IpcProtocolVersion::V4_10, IpcProtocolVersion::V4_10),
         ] {
             let offer = IpcHandshakeOffer::new(
                 IpcCallerKind::McpServer,
@@ -3351,8 +3357,8 @@ mod tests {
         );
         let agreement = |caller, scope| {
             let offer =
-                IpcHandshakeOffer::new(caller, [IpcProtocolVersion::V4_9], [scope]).unwrap();
-            IpcHandshakeNegotiator::new([IpcProtocolVersion::V4_9], FoundationIpcScopePolicy)
+                IpcHandshakeOffer::new(caller, [IpcProtocolVersion::V4_10], [scope]).unwrap();
+            IpcHandshakeNegotiator::new([IpcProtocolVersion::V4_10], FoundationIpcScopePolicy)
                 .unwrap()
                 .negotiate(&offer)
         };
