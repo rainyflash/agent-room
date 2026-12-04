@@ -132,10 +132,10 @@ describe('agentroom.chat 的静态网站', () => {
     ] as const) {
       const header = /<header class="site-header">[\s\S]*?<\/header>/u.exec(page(files, path))?.[0];
       expect(header, path).toContain(
-        `<a class="site-button site-button--quiet" href="${start('sign-in')}">${signIn}</a>`,
+        `<a class="site-button site-button--quiet" rel="nofollow" href="${start('sign-in')}">${signIn}</a>`,
       );
       expect(header, path).toContain(
-        `<a class="site-button" href="${start('register')}">${register}</a>`,
+        `<a class="site-button" rel="nofollow" href="${start('register')}">${register}</a>`,
       );
       expect(header, path).not.toContain('site-button--primary');
     }
@@ -146,6 +146,17 @@ describe('agentroom.chat 的静态网站', () => {
     });
     expect(page(closed, 'index.html')).toContain(start('sign-in'));
     expect(page(closed, 'index.html')).not.toContain('intent=register');
+  });
+
+  it('爬虫不顺着顶栏走进登录：链接带 nofollow，应用子域的 robots.txt 也挡着接口路径', () => {
+    // 顶栏的两个链接都开始一次登录。爬虫跟进去以后再点身份服务页上的链接、又不带 Cookie，
+    // 身份服务就记一串 cookie_not_found（agent-room-ops#49、#159）。
+    const robots = readFileSync(
+      fileURLToPath(new URL('../../public/robots.txt', import.meta.url)),
+      'utf8',
+    );
+    expect(robots.split('\n')).toContain('Disallow: /_agent-room/');
+    expect(baseBuild.account.signIn).toContain('/_agent-room/api/');
   });
 
   it('首页说明公开房间：不加密的写清楚，能点去发现页；中文页说的是同一件事', async () => {
