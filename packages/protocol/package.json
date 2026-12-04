@@ -1,6 +1,6 @@
 {
   "name": "@agent-room/protocol",
-  "version": "0.1.0-alpha.109",
+  "version": "0.1.0-alpha.110",
   "private": true,
   "type": "module",
   "sideEffects": false,
