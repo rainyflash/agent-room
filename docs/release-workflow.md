@@ -16,6 +16,8 @@ agent-room --data-root <Bridge 数据目录> --connection <凭据命名空间>  
 
 返回 `receiver.attachment_unreadable` 是宿主交回的不是那个文件的内容，它说了什么在 `details.hostReply` 里（最多 400 个字，交回空正文时是空的）。说读不了，是沙箱没给附件目录，后台回复里的附件也会一样读不了；说不肯读，先再跑一次，还是不肯再换一个干净的任务。读不了和不肯读从回复里分不可靠，所以没另起错误码，靠人看这一项。
 
+经 SSH 在 Windows 发布机上手动跑时（2026-12-04 记的）：绑定文件里的 ID 都要是 UUID v7（用 `agent-room id` 拿，不然报 `bridge.ipc.session_id_invalid`）；Windows PowerShell 5.1 的 `Set-Content -Encoding utf8` 会写 BOM，命令行不收（`receiver.config_invalid`），用 `[IO.File]::WriteAllText` 写；Codex 只在受信任的目录里跑，接待不带 `--skip-git-repo-check`，宿主任务的目录要是 git 仓库；Codex 的沙箱在 SSH 的会话里起不来（宿主回“shell runner timed out”），要像发布链那样用一次性计划任务放进维护者登录的会话里跑。
+
 检查让宿主读的那个文件和真实附件在同一个目录、名字一个样，提示里照实说它是接收端为这次检查写的已校验下载、用不着 `agent_room_open_content`：后台回复的提示只认那个工具给的 `attachment.localPath`，以前只说“读这个文件”，做过带附件的后台回复的任务就照那条规矩不读（Alpha 101 实机验收）。
 
 ## 安装器钩子的 PR 检查

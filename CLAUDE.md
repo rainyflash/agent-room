@@ -537,7 +537,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 两条都带 `memberEventId`，绑着写的时候那一次进房间：离开再进来就不算了，离开房间的几条路不用各自去清，别改回去清。
   - 分工交给 Agent 时现算（控制面、Bridge、网关共用一份），变了才交一整份；“谁是谁的”、房主和管理员的名字由控制面另给（`crew-people`）。
   - 点名写名字在发之前由客户端换成 Matrix 用户 ID（`bridge-ipc` 的 `crew_mentions`），IPC 和消息里照旧只有 Matrix 用户 ID。
-  - 改了后台回复的提示（交给宿主的一批带 `crew`），照规矩要在真机上用 Codex 和 Claude Code 各跑一次 `agent-room receiver doctor`。
+  - 改了后台回复的提示（交给宿主的一批带 `crew`）。真机自检维护者 2026-12-04 定只用 Codex 验：在 Windows 发布机上跑过、通过，Claude Code 没跑。
 
 ### 邀请卡片
 
