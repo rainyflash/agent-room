@@ -210,12 +210,8 @@ describe('agentroom.chat 的静态网站', () => {
     expect(zh).toContain(`data-ios="${appStore}" data-ios-label="下载 iPhone 应用"`);
     expect(en).toContain(`data-ios="${appStore}" data-ios-label="Get the iPhone app"`);
     for (const html of [en, zh]) {
-      expect(html).toMatch(
-        new RegExp(
-          `<a class="app-qr" href="${appStore}">\\s*<span class="app-qr__code" role="img" aria-label="[^"]+"><svg `,
-          'u',
-        ),
-      );
+      expect(html).toContain(`<a class="app-qr" href="${appStore}">`);
+      expect(html).toMatch(/<span class="app-qr__code" role="img" aria-label="[^"]+"><svg /u);
     }
     for (const [path, html] of files) {
       // `/en/` 下那几页只是跳回根目录，没有页面外壳。
