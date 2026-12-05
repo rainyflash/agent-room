@@ -403,6 +403,11 @@ reason = "Synapse 每次启动都用 WARNING 级别写一行自己的程序路�
 
 [[ignore]]
 service = "synapse"
+summary = '^DELETE /_matrix/client/v3/pushrules/global/(override|room)/\{id\} → 404$'
+reason = "改某个房间的手机推送档时，控制面先写新档的规则、再删另一种规则（不推送是 override，另两档是 room），那一种本来就可能没有，Synapse 回 404 `M_NOT_FOUND`；控制面把这个 404 当成已经没有（`push.rs` 的 `already_gone`），设置照常生效（2026-12-04 生产上只出现一次，agent-room-ops#162）。只认 DELETE 这两种规则的 404：PUT 失败、5xx、别的路径的 404 照常会报"
+
+[[ignore]]
+service = "synapse"
 summary = '^WARNING synapse\.handlers\.pagination \[purge\] purging events not possible: No event found'
 reason = "按保留期清理时这一段没有要删的事件"
 
