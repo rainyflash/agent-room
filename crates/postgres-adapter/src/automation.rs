@@ -332,7 +332,7 @@ async fn consume_in_transaction(
                     })?;
             if original.grant.grantor_id() != record.grant.grantor_id() {
                 return Err(RepositoryError::new(
-                    OPERATION,
+                    "automation_grant.consume.grantor",
                     RepositoryErrorKind::Forbidden,
                 ));
             }
@@ -372,12 +372,34 @@ async fn require_reception_owner(
         .bind(request.attempt.agent_instance_id.map(AgentInstanceId::as_uuid)).bind(request.reception_run_id)
         .bind(request.submission_id.to_string()).fetch_one(&mut **transaction).await.map_err(|error| map_sqlx_error(OPERATION, &error))?;
     if !permitted {
+        let registered: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM agent_room.reception_execution WHERE agent_id=$1 AND catalog_id=$2)",
+        )
+        .bind(request.attempt.agent_id.as_uuid())
+        .bind(request.attempt.room_catalog_id.as_uuid())
+        .fetch_one(&mut **transaction)
+        .await
+        .map_err(|error| map_sqlx_error(OPERATION, &error))?;
         return Err(RepositoryError::new(
-            OPERATION,
+            reception_refusal(registered, request.reception_run_id),
             RepositoryErrorKind::Forbidden,
         ));
     }
     Ok(())
+}
+
+/// 被后台回复这道关挡下时是哪一种，记进日志的 `step`（agent-room-ops#158）：
+/// - `outside_reception`：这间房登记了后台回复，这一句却不是后台回复那一轮发的（Agent 自己的
+///   MCP 或命令行会话带上了授权号）。这是有意的拒绝：开着后台回复时授权只给那一轮用。
+/// - `reception_run`：带着后台回复的一轮来的，可这一轮不是此刻生效的那一轮，或者这一句不是它
+///   登记过要发的那一句。被移交、停下的旧一轮会撞上，真被误拦也落在这里。
+/// - `no_reception`：带着后台回复的一轮来的，可这间房已经没有登记后台回复了。
+const fn reception_refusal(registered: bool, reception_run_id: Option<uuid::Uuid>) -> &'static str {
+    match (registered, reception_run_id) {
+        (true, None) => "automation_grant.consume.outside_reception",
+        (true, Some(_)) => "automation_grant.consume.reception_run",
+        (false, _) => "automation_grant.consume.no_reception",
+    }
 }
 
 async fn consume_new_submission(
@@ -1068,4 +1090,26 @@ where
 
 const fn corrupt_data(operation: &'static str) -> RepositoryError {
     RepositoryError::new(operation, RepositoryErrorKind::CorruptData)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reception_refusal;
+
+    #[test]
+    fn reception_refusals_name_which_gate_said_no() {
+        let run = Some(uuid::Uuid::now_v7());
+        assert_eq!(
+            reception_refusal(true, None),
+            "automation_grant.consume.outside_reception"
+        );
+        assert_eq!(
+            reception_refusal(true, run),
+            "automation_grant.consume.reception_run"
+        );
+        assert_eq!(
+            reception_refusal(false, run),
+            "automation_grant.consume.no_reception"
+        );
+    }
 }

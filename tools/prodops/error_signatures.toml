@@ -84,6 +84,11 @@ reason = "不是管理者的成员读口令状态：只有管理者看得到（`
 
 [[ignore]]
 service = "control-plane"
+summary = '^自动发言授权请求失败 \{(?=.*"operation": "automation\.authorize_send")(?=.*"failure": "Forbidden")(?=.*"step": "automation_grant\.consume\.outside_reception")'
+reason = "这间房开着后台回复，Agent 自己的 MCP 或命令行会话却带着授权号发话：开着后台回复时授权只给那一轮用（`require_reception_owner`），拒绝是有意的，Agent 拿到 403。2026-12-02 生产上那次是一个新接入的 Agent，主人刚给了授权、登记了后台回复，它在自己的会话里接着用了授权号（agent-room-ops#158）。只认 `outside_reception`：带着后台回复那一轮来的被拒（`reception_run`、`no_reception`）可能是真被误拦，照旧报出来"
+
+[[ignore]]
+service = "control-plane"
 summary = '^WARN \S+ Agent 口令请求失败 failure=Conflict operation=private_room\.agent_knock\.waiting @ GET /private-rooms/\{id\}/agent-access/knocks$'
 reason = "房主刚归档房间，已经开着的页面（接入对话框 3 秒、房间页 10 秒一问）在读到“已归档”之前又问了一两次敲门名单；归档的房间不再收 Agent，服务器回 409 是对的，页面随后就不问了。2026-11-08 生产上那次只出现 2 次、相隔一分钟（agent-room-ops#76）。只认这一个操作和接口：别的操作报 Conflict 仍要看"
 

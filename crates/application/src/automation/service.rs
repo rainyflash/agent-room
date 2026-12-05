@@ -84,7 +84,8 @@ impl AutomationService {
         let now = self.clock.now();
         require_active_actor(&request.actor, now, OPERATION)?;
         if !request.impact_acknowledged {
-            return Err(failure(OPERATION, AutomationFailureKind::Forbidden));
+            return Err(failure(OPERATION, AutomationFailureKind::Forbidden)
+                .at_step("impact_not_acknowledged"));
         }
         let authority = AutomationScopeAuthorityRequest {
             principal_id: request.actor.principal_id,
@@ -98,7 +99,9 @@ impl AutomationService {
             .await
             .map_err(|error| repository_failure(OPERATION, &error))?;
         if !allowed {
-            return Err(failure(OPERATION, AutomationFailureKind::Forbidden));
+            return Err(
+                failure(OPERATION, AutomationFailureKind::Forbidden).at_step("scope_not_allowed")
+            );
         }
         let expires_at = now
             .checked_add(request.lifetime)
@@ -535,7 +538,7 @@ fn require_active_actor(
     operation: &'static str,
 ) -> AutomationResult<()> {
     if now >= actor.expires_at {
-        return Err(failure(operation, AutomationFailureKind::Forbidden));
+        return Err(failure(operation, AutomationFailureKind::Forbidden).at_step("actor_expired"));
     }
     Ok(())
 }
@@ -550,7 +553,7 @@ fn repository_failure(operation: &'static str, error: &RepositoryError) -> Autom
         }
         RepositoryErrorKind::Unavailable => AutomationFailureKind::DependencyUnavailable,
     };
-    failure(operation, kind)
+    failure(operation, kind).at_step(error.operation())
 }
 
 const fn failure(operation: &'static str, kind: AutomationFailureKind) -> AutomationFailure {
