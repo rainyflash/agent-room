@@ -10,7 +10,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 - npm packages: 709
 - Total locked package versions: 1625
 - `Cargo.lock` SHA-256: `7ff71fa3408db2bb2e02a0d2152af334efdde49abafea6d179d9e80bcc5e295a`
-- `pnpm-lock.yaml` SHA-256: `0b2894befd6548314682aaf7b4c16d83ced5d7f83772eae90cde2654d1c49150`
+- `pnpm-lock.yaml` SHA-256: `5b0db01ec45b3caf8b509ff42a6be7c91df28178983010181c3406af607c4b83`
 
 ## License expressions
 
@@ -1264,7 +1264,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [convert-source-map](https://www.npmjs.com/package/convert-source-map/v/2.0.0) | 2.0.0 | `MIT` |
 | npm | [cookie-es](https://www.npmjs.com/package/cookie-es/v/3.1.1) | 3.1.1 | `MIT` |
 | npm | [core-js-compat](https://www.npmjs.com/package/core-js-compat/v/3.50.0) | 3.50.0 | `MIT` |
-| npm | [cross-spawn](https://www.npmjs.com/package/cross-spawn/v/7.1.0) | 7.1.0 | `MIT` |
+| npm | [cross-spawn](https://www.npmjs.com/package/cross-spawn/v/7.1.2) | 7.1.2 | `MIT` |
 | npm | [crypto-random-string](https://www.npmjs.com/package/crypto-random-string/v/2.0.0) | 2.0.0 | `MIT` |
 | npm | [css-select](https://www.npmjs.com/package/css-select/v/5.2.2) | 5.2.2 | `BSD-2-Clause` |
 | npm | [css-tree](https://www.npmjs.com/package/css-tree/v/3.2.1) | 3.2.1 | `MIT` |
