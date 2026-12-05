@@ -788,6 +788,42 @@ main.landing {
   gap: 24px;
 }
 
+/* 最后一节右边：扫了去 App Store 的二维码。二维码在夜间也是白底黑块，扫码器才认得稳。 */
+.app-qr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  /* 一行放不下时换到下一行，靠右，跟在按钮下面。 */
+  margin-left: auto;
+  color: var(--ar-muted);
+  font-size: 0.84375rem;
+  text-decoration: none;
+}
+
+.app-qr__caption {
+  max-width: 13em;
+}
+
+.app-qr:hover .app-qr__caption {
+  text-decoration: underline;
+}
+
+.app-qr__code {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  padding: 4px;
+  border: 1px solid var(--ar-border);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.app-qr__code svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* 指南目录、指南、404 */
 .page-intro {
   padding-block: clamp(36px, 6vw, 72px) 20px;
@@ -1001,6 +1037,11 @@ main.landing {
 
   .actions .site-button {
     flex: 1 1 auto;
+  }
+
+  /* 在手机上扫不了自己屏幕上的码：首屏那行链接、Safari 顶上的横幅和改过的下载按钮就够了。 */
+  .app-qr {
+    display: none;
   }
 }
 

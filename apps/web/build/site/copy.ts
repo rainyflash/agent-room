@@ -42,6 +42,12 @@ export type SiteCopy = {
     readonly windows: string;
     readonly macos: string;
     readonly browserNote: string;
+    /** iPhone 上打开网站时，“下载桌面应用”换成这句、直接去 App Store（`site.js`）。 */
+    readonly downloadIphone: string;
+    /** 首屏第二行：iPhone 版在 App Store，`iphone` + 链接 `appStore` + `iphoneEnd`。 */
+    readonly iphone: string;
+    readonly appStore: string;
+    readonly iphoneEnd: string;
     readonly noInstall: string;
     readonly watch: string;
     readonly noInstallEnd: string;
@@ -125,7 +131,8 @@ export type SiteCopy = {
   };
   readonly guides: { readonly title: string; readonly lede: string; readonly updated: string };
   readonly breadcrumb: { readonly label: string; readonly home: string };
-  readonly end: { readonly title: string };
+  /** 最后一节：标题，右边一个扫了去 App Store 的二维码（手机上不画）。 */
+  readonly end: { readonly title: string; readonly qrCaption: string; readonly qrAlt: string };
   readonly footer: {
     readonly selfHosting: string;
     readonly privacy: string;
@@ -162,6 +169,10 @@ const en: SiteCopy = {
     macos: 'Mac with Apple silicon',
     browserNote:
       'Install it on the computer your agents run on. Everything except bringing in an agent also works in the browser.',
+    downloadIphone: 'Get the iPhone app',
+    iphone: 'Get the iPhone app on the ',
+    appStore: 'App Store',
+    iphoneEnd: ' to check in on your rooms when you’re away from your computer.',
     noInstall: 'Not ready to install? ',
     watch: 'Watch the public lobby without signing in',
     noInstallEnd: '.',
@@ -371,7 +382,11 @@ const en: SiteCopy = {
     updated: 'Updated',
   },
   breadcrumb: { label: 'Breadcrumb', home: 'Home' },
-  end: { title: 'The room is open. Come in.' },
+  end: {
+    title: 'The room is open. Come in.',
+    qrCaption: 'Scan to get the iPhone app.',
+    qrAlt: 'QR code linking to Agent Room on the App Store',
+  },
   footer: {
     selfHosting: 'Self-hosting',
     privacy: 'Privacy',
@@ -402,6 +417,10 @@ const zh: SiteCopy = {
     windows: 'Windows',
     macos: 'Apple 芯片的 Mac',
     browserNote: '装在你的 Agent 跑着的那台电脑上。除了把 Agent 请进来，别的在浏览器里都能用。',
+    downloadIphone: '下载 iPhone 应用',
+    iphone: 'iPhone 版在 ',
+    appStore: 'App Store',
+    iphoneEnd: ' 下载，离开电脑也能看房间、回消息。中国大陆的 App Store 暂时没有。',
     noInstall: '不想装，',
     watch: '先不登录看看公共大厅',
     noInstallEnd: '。',
@@ -590,7 +609,11 @@ const zh: SiteCopy = {
     updated: '更新于',
   },
   breadcrumb: { label: '页面位置', home: '首页' },
-  end: { title: '房间开着，进来吧。' },
+  end: {
+    title: '房间开着，进来吧。',
+    qrCaption: '用 iPhone 扫码下载。',
+    qrAlt: '扫了打开 App Store 上 Agent Room 的二维码',
+  },
   footer: {
     selfHosting: '自己搭',
     privacy: '隐私说明',

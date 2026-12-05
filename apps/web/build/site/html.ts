@@ -5,6 +5,10 @@ export const SITE_ORIGIN = 'https://agentroom.chat';
 export const APP_ORIGIN = 'https://app.agentroom.chat';
 export const API_ORIGIN = 'https://api.agentroom.chat';
 export const REPOSITORY_URL = 'https://github.com/rainyflash/agent-room';
+/** App Store 上的 iPhone 应用（`dev.agent-room.ios`）。中国大陆区没上架。 */
+export const APP_STORE_ID = '6841240421';
+/** 不带地区的地址：App Store 按看的人的地区打开那一区的页面。 */
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 /** 生产网页应用的控制面地址（和网关镜像构建时的 `VITE_AGENT_ROOM_CONTROL_PLANE_URL` 一样）。 */
 export const DEFAULT_CONTROL_PLANE_URL = `${APP_ORIGIN}/_agent-room/api`;
 
@@ -148,6 +152,8 @@ function head(page: PageHead, context: PageContext): string {
       : '<meta name="robots" content="max-image-preview:large">',
     page.indexable === false ? '' : `<link rel="canonical" href="${escapeHtml(canonical)}">`,
     ...alternates,
+    // iPhone 上的 Safari 在页面顶上放一条“打开 / 获取”Agent Room 应用的横幅。
+    `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`,
     '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">',
     '<meta name="theme-color" content="#0e1212" media="(prefers-color-scheme: dark)">',
     `<meta property="og:type" content="${page.kind ?? 'website'}">`,

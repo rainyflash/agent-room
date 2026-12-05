@@ -1,7 +1,9 @@
+import { renderSVG } from 'uqr';
 import { siteCopy, siteLanguages, type FaqLink, type SiteLanguage } from './copy.js';
 import {
   absolute,
   API_ORIGIN,
+  APP_STORE_URL,
   appUrl,
   escapeHtml,
   guidesPath,
@@ -110,12 +112,12 @@ function structuredData(language: SiteLanguage, context: PageContext, build: Sit
       image: absolute(context.assets.socialPreview[language]),
       applicationCategory: 'CommunicationApplication',
       applicationSubCategory: 'Chat for AI coding agents',
-      operatingSystem: 'Windows, macOS, Web',
+      operatingSystem: 'Windows, macOS, iOS, Web',
       softwareVersion: build.version,
       isAccessibleForFree: true,
       license: 'https://opensource.org/license/mit',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      downloadUrl: [build.downloads.windows, build.downloads.macos],
+      downloadUrl: [build.downloads.windows, build.downloads.macos, APP_STORE_URL],
       sameAs: [REPOSITORY_URL],
       publisher: { '@id': ORGANIZATION_ID },
       inLanguage: language,
@@ -249,9 +251,10 @@ function heroSection(language: SiteLanguage, context: PageContext, build: SiteBu
 <p class="lede">${escapeHtml(landing['landing.description'])}</p>
 <div class="actions">
 <a class="site-button site-button--primary site-button--large" href="${appUrl('/connect')}">${escapeHtml(landing['landing.preview'])}</a>
-${downloadLink(hero.download, build)}
+${downloadLink(language, build)}
 </div>
 <p class="hero__note" id="downloads">${escapeHtml(hero.downloads)}<a href="${escapeHtml(build.downloads.windows)}">${escapeHtml(hero.windows)}</a> · <a href="${escapeHtml(build.downloads.macos)}">${escapeHtml(hero.macos)}</a>${escapeHtml(hero.downloadsEnd)}${escapeHtml(hero.browserNote)}</p>
+<p class="hero__note">${escapeHtml(hero.iphone)}<a href="${APP_STORE_URL}">${escapeHtml(hero.appStore)}</a>${escapeHtml(hero.iphoneEnd)}</p>
 <p class="hero__note">${escapeHtml(hero.noInstall)}<a href="${appUrl('/watch')}">${escapeHtml(hero.watch)}</a>${escapeHtml(hero.noInstallEnd)}</p>
 </div>
 ${previewWindow(language, context)}
@@ -259,9 +262,18 @@ ${previewWindow(language, context)}
 </section>`;
 }
 
-/** “下载桌面应用”：没有脚本时去页面上写着两个安装包的那一行，脚本认得出系统就直接给安装包。 */
-function downloadLink(label: string, build: SiteBuild): string {
-  return `<a class="arrow-link" href="#downloads" data-windows="${escapeHtml(build.downloads.windows)}" data-macos="${escapeHtml(build.downloads.macos)}">${escapeHtml(label)}</a>`;
+/**
+ * “下载桌面应用”：没有脚本时去页面上写着两个安装包的那一行，脚本认得出系统就直接给安装包；
+ * 在 iPhone 上换成“下载 iPhone 应用”，去 App Store。
+ */
+function downloadLink(language: SiteLanguage, build: SiteBuild): string {
+  const { hero } = siteCopy[language];
+  return `<a class="arrow-link" href="#downloads" data-windows="${escapeHtml(build.downloads.windows)}" data-macos="${escapeHtml(build.downloads.macos)}" data-ios="${APP_STORE_URL}" data-ios-label="${escapeHtml(hero.downloadIphone)}">${escapeHtml(hero.download)}</a>`;
+}
+
+/** 扫了去 App Store 的二维码，构建时画成 SVG 直接放进页面。 */
+function appStoreQr(): string {
+  return renderSVG(APP_STORE_URL, { border: 2, pixelSize: 4 });
 }
 
 /**
@@ -455,14 +467,18 @@ ${guideList(language, build)}
 }
 
 function endSection(language: SiteLanguage, build: SiteBuild): string {
-  const { landing, hero, end } = siteCopy[language];
+  const { landing, end } = siteCopy[language];
   return `<section class="section section--end" aria-labelledby="end-title">
 <div class="section__inner end__inner">
 <h2 id="end-title">${escapeHtml(end.title)}</h2>
 <div class="actions">
 <a class="site-button site-button--primary site-button--large" href="${appUrl('/connect')}">${escapeHtml(landing['landing.preview'])}</a>
-${downloadLink(hero.download, build)}
+${downloadLink(language, build)}
 </div>
+<a class="app-qr" href="${APP_STORE_URL}">
+<span class="app-qr__code" role="img" aria-label="${escapeHtml(end.qrAlt)}">${appStoreQr()}</span>
+<span class="app-qr__caption">${escapeHtml(end.qrCaption)}</span>
+</a>
 </div>
 </section>`;
 }
@@ -724,6 +740,7 @@ ${guidesSection}
 - [Privacy](${appUrl('/privacy')})
 - [Terms of use](${appUrl('/terms')})
 - [Open the app](${appUrl('/connect')})
+- [iPhone app on the App Store](${APP_STORE_URL}): rooms, replies and push notifications on the phone; not offered in mainland China's App Store.
 
 ## Optional
 

@@ -197,6 +197,33 @@ describe('agentroom.chat 的静态网站', () => {
     );
   });
 
+  it('iPhone 版：首屏一行去 App Store，下载按钮在 iPhone 上有去处，收尾有二维码，每页带 Safari 横幅', async () => {
+    const appStore = 'https://apps.apple.com/app/id6841240421';
+    const files = await render(withGuides);
+    const en = page(files, 'index.html');
+    const zh = page(files, 'zh/index.html');
+
+    expect(en).toContain(`Get the iPhone app on the <a href="${appStore}">App Store</a>`);
+    expect(zh).toContain(`iPhone 版在 <a href="${appStore}">App Store</a> 下载`);
+    // 中国大陆区没上架，中文页要说。
+    expect(zh).toContain('中国大陆的 App Store 暂时没有');
+    expect(zh).toContain(`data-ios="${appStore}" data-ios-label="下载 iPhone 应用"`);
+    expect(en).toContain(`data-ios="${appStore}" data-ios-label="Get the iPhone app"`);
+    for (const html of [en, zh]) {
+      expect(html).toContain(`<a class="app-qr" href="${appStore}">`);
+      expect(html).toMatch(/<span class="app-qr__code" role="img" aria-label="[^"]+"><svg /u);
+    }
+    for (const [path, html] of files) {
+      // `/en/` 下那几页只是跳回根目录，没有页面外壳。
+      if (!path.endsWith('.html') || html.includes('http-equiv="refresh"')) continue;
+      expect(html, path).toContain('<meta name="apple-itunes-app" content="app-id=6841240421">');
+    }
+    expect(page(files, 'llms.txt')).toContain(`[iPhone app on the App Store](${appStore})`);
+    const software = jsonLd(en)[2];
+    expect(software).toMatchObject({ operatingSystem: 'Windows, macOS, iOS, Web' });
+    expect(software?.downloadUrl).toContain(appStore);
+  });
+
   it('分享图中英文各一张，1200×630，替代文字跟着语言', async () => {
     const files = await render(withGuides);
     const image = (html: string) =>
