@@ -130,17 +130,14 @@ impl HmacContentReadTicketCodec {
         let mut header = Header::new(Algorithm::HS256);
         header.typ = Some(TOKEN_TYPE.to_owned());
         header.kid = Some(self.active_key_id.clone());
-        let encoded = encode(
-            &header,
-            &wire,
-            &EncodingKey::from_secret(active_secret.expose().as_bytes()),
-        )
-        .map_err(|_| {
-            ContentTicketFailure::new(
-                "content.ticket.issue",
-                ContentTicketFailureKind::Unavailable,
-            )
-        })?;
+        let encoded = EncodingKey::from_secret(active_secret.expose().as_bytes())
+            .and_then(|key| encode(&header, &wire, &key))
+            .map_err(|_| {
+                ContentTicketFailure::new(
+                    "content.ticket.issue",
+                    ContentTicketFailureKind::Unavailable,
+                )
+            })?;
         ContentReadTicket::new(encoded).map_err(|_| invalid_ticket("content.ticket.issue"))
     }
 
@@ -168,12 +165,9 @@ impl HmacContentReadTicketCodec {
         validation.set_audience(&[TOKEN_AUDIENCE]);
         validation.set_issuer(&[TOKEN_ISSUER]);
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
-        let decoded = decode::<WireTicketClaims>(
-            ticket.expose(),
-            &DecodingKey::from_secret(secret.expose().as_bytes()),
-            &validation,
-        )
-        .map_err(|_| invalid_ticket("content.ticket.verify.signature"))?;
+        let decoded = DecodingKey::from_secret(secret.expose().as_bytes())
+            .and_then(|key| decode::<WireTicketClaims>(ticket.expose(), &key, &validation))
+            .map_err(|_| invalid_ticket("content.ticket.verify.signature"))?;
         decoded.claims.into_domain(expected_principal_id, now)
     }
 }
