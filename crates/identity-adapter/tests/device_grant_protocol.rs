@@ -2,7 +2,7 @@ use std::{
     collections::HashMap,
     net::{Ipv4Addr, SocketAddr},
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
@@ -30,9 +30,8 @@ use openidconnect::{
         CoreJwsSigningAlgorithm, CoreRsaPrivateSigningKey, CoreTokenResponse, CoreTokenType,
     },
 };
-use rand::rngs::OsRng;
 use rsa::{
-    RsaPrivateKey,
+    Generate as _, PrivateKey,
     pkcs1::{EncodeRsaPrivateKey, LineEnding},
 };
 use serde_json::json;
@@ -365,12 +364,16 @@ fn 创建令牌响应(state: &提供者状态) -> CoreTokenResponse {
     )
 }
 
+/// 每个假提供者用同一把临时密钥：只在本测试进程里生成、签名，调试构建下生成一次就要几秒。
 fn 生成测试签名密钥() -> String {
-    RsaPrivateKey::new(&mut OsRng, 2_048)
-        .expect("测试 RSA 密钥可生成")
-        .to_pkcs1_pem(LineEnding::LF)
-        .expect("测试 RSA 密钥可编码")
-        .to_string()
+    static PEM: OnceLock<String> = OnceLock::new();
+    PEM.get_or_init(|| {
+        PrivateKey::generate()
+            .to_pkcs1_pem(LineEnding::LF)
+            .expect("测试 RSA 密钥可编码")
+            .to_string()
+    })
+    .clone()
 }
 
 fn 测试签名密钥(pem: &str) -> CoreRsaPrivateSigningKey {

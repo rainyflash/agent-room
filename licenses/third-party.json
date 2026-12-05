@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "inputs": {
-    "Cargo.lock": "9154f6018f0e64dcfdecfbb7f358d37b9084c99603d15b33ecbb64d9b4030784",
+    "Cargo.lock": "f050a66a6395a777efb3ecc383ee38694080faf6fe3b2a6bdea1b6dc3ef33e62",
     "pnpm-lock.yaml": "5b0db01ec45b3caf8b509ff42a6be7c91df28178983010181c3406af607c4b83"
   },
   "dependencies": [
@@ -498,9 +498,9 @@
     {
       "ecosystem": "cargo",
       "name": "base16ct",
-      "version": "0.2.0",
+      "version": "1.0.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://github.com/RustCrypto/formats/tree/master/base16ct"
+      "source": "https://github.com/RustCrypto/formats"
     },
     {
       "ecosystem": "cargo",
@@ -980,6 +980,13 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "cpubits",
+      "version": "0.1.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/utils"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "cpufeatures",
       "version": "0.2.17",
       "license": "MIT OR Apache-2.0",
@@ -1051,7 +1058,7 @@
     {
       "ecosystem": "cargo",
       "name": "crypto-bigint",
-      "version": "0.5.5",
+      "version": "0.7.11",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/crypto-bigint"
     },
@@ -1068,6 +1075,13 @@
       "version": "0.2.2",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/RustCrypto/traits"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "crypto-primes",
+      "version": "0.7.2",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/entropyxyz/crypto-primes"
     },
     {
       "ecosystem": "cargo",
@@ -1107,7 +1121,7 @@
     {
       "ecosystem": "cargo",
       "name": "ctutils",
-      "version": "0.4.5",
+      "version": "0.4.8",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/utils"
     },
@@ -1115,6 +1129,13 @@
       "ecosystem": "cargo",
       "name": "curve25519-dalek",
       "version": "4.1.3",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "curve25519-dalek",
+      "version": "5.1.0",
       "license": "BSD-3-Clause",
       "source": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek"
     },
@@ -1264,6 +1285,13 @@
       "version": "0.7.10",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/formats/tree/master/der"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "der",
+      "version": "0.8.3",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/formats"
     },
     {
       "ecosystem": "cargo",
@@ -1457,9 +1485,9 @@
     {
       "ecosystem": "cargo",
       "name": "ecdsa",
-      "version": "0.16.9",
+      "version": "0.17.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://github.com/RustCrypto/signatures/tree/master/ecdsa"
+      "source": "https://github.com/RustCrypto/signatures"
     },
     {
       "ecosystem": "cargo",
@@ -1470,8 +1498,22 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "ed25519",
+      "version": "3.0.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/signatures"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "ed25519-dalek",
       "version": "2.2.0",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ed25519-dalek",
+      "version": "3.0.0",
       "license": "BSD-3-Clause",
       "source": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek"
     },
@@ -1485,9 +1527,9 @@
     {
       "ecosystem": "cargo",
       "name": "elliptic-curve",
-      "version": "0.13.8",
+      "version": "0.14.3",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://github.com/RustCrypto/traits/tree/master/elliptic-curve"
+      "source": "https://github.com/RustCrypto/traits"
     },
     {
       "ecosystem": "cargo",
@@ -1646,7 +1688,7 @@
     {
       "ecosystem": "cargo",
       "name": "ff",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT/Apache-2.0",
       "source": "https://github.com/zkcrypto/ff"
     },
@@ -1654,6 +1696,13 @@
       "ecosystem": "cargo",
       "name": "fiat-crypto",
       "version": "0.2.9",
+      "license": "MIT OR Apache-2.0 OR BSD-1-Clause",
+      "source": "https://github.com/mit-plv/fiat-crypto"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "fiat-crypto",
+      "version": "0.3.0",
       "license": "MIT OR Apache-2.0 OR BSD-1-Clause",
       "source": "https://github.com/mit-plv/fiat-crypto"
     },
@@ -2010,7 +2059,7 @@
     {
       "ecosystem": "cargo",
       "name": "group",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "license": "MIT/Apache-2.0",
       "source": "https://github.com/zkcrypto/group"
     },
@@ -2633,7 +2682,7 @@
     {
       "ecosystem": "cargo",
       "name": "jsonwebtoken",
-      "version": "11.0.0",
+      "version": "12.0.0",
       "license": "MIT",
       "source": "https://github.com/Keats/jsonwebtoken"
     },
@@ -3333,7 +3382,7 @@
     {
       "ecosystem": "cargo",
       "name": "openidconnect",
-      "version": "4.0.1",
+      "version": "4.1.0",
       "license": "MIT",
       "source": "https://github.com/ramosbugs/openidconnect-rs"
     },
@@ -3431,16 +3480,16 @@
     {
       "ecosystem": "cargo",
       "name": "p256",
-      "version": "0.13.2",
+      "version": "0.14.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://github.com/RustCrypto/elliptic-curves/tree/master/p256"
+      "source": "https://github.com/RustCrypto/elliptic-curves"
     },
     {
       "ecosystem": "cargo",
       "name": "p384",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://github.com/RustCrypto/elliptic-curves/tree/master/p384"
+      "source": "https://github.com/RustCrypto/elliptic-curves"
     },
     {
       "ecosystem": "cargo",
@@ -3497,6 +3546,13 @@
       "version": "0.7.0",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/formats/tree/master/pem-rfc7468"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "pem-rfc7468",
+      "version": "1.0.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/formats"
     },
     {
       "ecosystem": "cargo",
@@ -3577,10 +3633,24 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "pkcs1",
+      "version": "0.8.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/formats"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "pkcs8",
       "version": "0.10.2",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/formats/tree/master/pkcs8"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "pkcs8",
+      "version": "0.11.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/formats"
     },
     {
       "ecosystem": "cargo",
@@ -3682,10 +3752,17 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "primeorder",
-      "version": "0.13.6",
+      "name": "primefield",
+      "version": "0.14.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://github.com/RustCrypto/elliptic-curves/tree/master/primeorder"
+      "source": "https://github.com/RustCrypto/elliptic-curves"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "primeorder",
+      "version": "0.14.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/elliptic-curves"
     },
     {
       "ecosystem": "cargo",
@@ -4026,9 +4103,9 @@
     {
       "ecosystem": "cargo",
       "name": "rfc6979",
-      "version": "0.4.0",
+      "version": "0.6.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://github.com/RustCrypto/signatures/tree/master/rfc6979"
+      "source": "https://github.com/RustCrypto/signatures"
     },
     {
       "ecosystem": "cargo",
@@ -4078,6 +4155,13 @@
       "version": "0.21.2",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/RazrFalcon/roxmltree"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "rsa",
+      "version": "0.10.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/RSA"
     },
     {
       "ecosystem": "cargo",
@@ -4313,9 +4397,9 @@
     {
       "ecosystem": "cargo",
       "name": "sec1",
-      "version": "0.7.3",
+      "version": "0.8.1",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://github.com/RustCrypto/formats/tree/master/sec1"
+      "source": "https://github.com/RustCrypto/formats"
     },
     {
       "ecosystem": "cargo",
@@ -4494,6 +4578,13 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "serdect",
+      "version": "0.4.3",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/formats"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "serialize-to-javascript",
       "version": "0.1.2",
       "license": "MIT OR Apache-2.0",
@@ -4582,6 +4673,13 @@
       "version": "2.2.0",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/traits/tree/master/signature"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "signature",
+      "version": "3.0.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/traits"
     },
     {
       "ecosystem": "cargo",
@@ -4694,6 +4792,13 @@
       "version": "0.7.3",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/formats/tree/master/spki"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "spki",
+      "version": "0.8.1",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/formats"
     },
     {
       "ecosystem": "cargo",
@@ -6213,6 +6318,13 @@
       "version": "0.57.1",
       "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
       "source": "https://github.com/bytecodealliance/wit-bindgen"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "wnaf",
+      "version": "0.14.1",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/elliptic-curves"
     },
     {
       "ecosystem": "cargo",

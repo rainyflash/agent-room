@@ -7,7 +7,9 @@ use axum::{Json, Router, routing::get};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use reqwest::{Client, StatusCode};
-use rsa::{RsaPrivateKey, pkcs1::EncodeRsaPrivateKey as _, traits::PublicKeyParts as _};
+use rsa::{
+    Generate as _, PrivateKey, pkcs1::EncodeRsaPrivateKey as _, traits::PublicKeyParts as _,
+};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -33,9 +35,9 @@ impl BridgeToolClient for Bridge {
         })
     }
 }
-fn key() -> &'static RsaPrivateKey {
-    static KEY: OnceLock<RsaPrivateKey> = OnceLock::new();
-    KEY.get_or_init(|| RsaPrivateKey::new(&mut rand::thread_rng(), 2048).unwrap())
+fn key() -> &'static PrivateKey {
+    static KEY: OnceLock<PrivateKey> = OnceLock::new();
+    KEY.get_or_init(PrivateKey::generate)
 }
 struct Server {
     url: String,
@@ -53,7 +55,7 @@ impl Server {
             "authorization_endpoint": format!("{issuer}/authorize"), "token_endpoint": format!("{issuer}/token"),
             "code_challenge_methods_supported":["S256"]});
         let jwks = json!({"keys":[{"kty":"RSA", "kid":"test-key", "alg":"RS256", "use":"sig",
-            "n":URL_SAFE_NO_PAD.encode(key().n().to_bytes_be()), "e":URL_SAFE_NO_PAD.encode(key().e().to_bytes_be())}]});
+            "n":URL_SAFE_NO_PAD.encode(key().n_bytes()), "e":URL_SAFE_NO_PAD.encode(key().e_bytes())}]});
         let app = Router::new()
             .route(
                 "/.well-known/openid-configuration",

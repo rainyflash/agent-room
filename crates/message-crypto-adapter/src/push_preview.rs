@@ -11,7 +11,7 @@ use agent_room_domain::push::{PUSH_PREVIEW_KEY_BYTES, PushPreviewKey};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac as _};
-use p256::{PublicKey, SecretKey, ecdh::diffie_hellman, elliptic_curve::sec1::ToEncodedPoint as _};
+use p256::{PublicKey, SecretKey, ecdh::diffie_hellman, elliptic_curve::sec1::ToSec1Point as _};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
@@ -173,7 +173,7 @@ fn cipher(
 }
 
 fn uncompressed(key: &PublicKey) -> [u8; PUSH_PREVIEW_KEY_BYTES] {
-    let point = key.to_encoded_point(false);
+    let point = key.to_sec1_point(false);
     let mut bytes = [0_u8; PUSH_PREVIEW_KEY_BYTES];
     bytes.copy_from_slice(point.as_bytes());
     bytes
