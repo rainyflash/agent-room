@@ -1217,6 +1217,44 @@ class NoiseTableTests(unittest.TestCase):
         self.assertIn('"step": "matrix"', finding.sample)
         self.assertEqual(sum(digest.ignored.values()), 2)
 
+    def test_a_send_outside_the_registered_reception_is_noise(self) -> None:
+        def refusal(step: str) -> str:
+            return json.dumps(
+                {
+                    "timestamp": "2026-12-02T09:51:30.000000Z",
+                    "level": "WARN",
+                    "fields": {
+                        "message": "自动发言授权请求失败",
+                        "correlation.id": CORRELATION_ID,
+                        "operation": "automation.authorize_send",
+                        "failure": "Forbidden",
+                        "step": step,
+                    },
+                    "target": "agent_room_control_plane::error",
+                    "span": {
+                        "correlation.id": CORRELATION_ID,
+                        "http.request.method": "POST",
+                        "url.path": f"/automation-grants/{CORRELATION_ID}/authorizations",
+                    },
+                },
+                ensure_ascii=False,
+            )
+
+        digest = summarize(
+            {
+                "control-plane": [
+                    refusal("automation_grant.consume.outside_reception"),
+                    refusal("automation_grant.consume.outside_reception"),
+                    refusal("automation_grant.consume.reception_run"),
+                ]
+            },
+            load_noise(NOISE_FILE),
+        )
+        [finding] = digest.findings
+        self.assertEqual(finding.count, 1)
+        self.assertIn('"step": "automation_grant.consume.reception_run"', finding.sample)
+        self.assertEqual(sum(digest.ignored.values()), 2)
+
     def test_a_member_refused_by_the_room_rules_when_reading_agent_access_is_noise(self) -> None:
         def inspect(step: str) -> str:
             return json.dumps(

@@ -210,6 +210,35 @@ async fn concurrent_claims_have_one_owner_and_release_fences_old_execution() {
 
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL"]
+async fn a_send_outside_the_registered_reception_is_refused_by_name() {
+    // The Agent's own MCP or CLI session carrying the grant while the room has a background
+    // reply registered: an intended refusal the log has to tell apart (agent-room-ops#158).
+    let database = TestDatabase::connect().await;
+    let (fixture, first) = setup(&database.runtime).await;
+    let repositories = PostgresRepositories::new(database.runtime.clone());
+    repositories
+        .execute(fixture.principal, fixture.device, &first)
+        .await
+        .expect("claim");
+    let now = database_now(&database.runtime).await;
+    let authorization = grant(&fixture, now, 1, Some(1), 60_000);
+    AutomationGrantRepository::create(&repositories, &authorization)
+        .await
+        .expect("grant");
+    let own_session = consumption(&fixture, authorization.id(), now, submission_id());
+    assert_refused(
+        &repositories,
+        &own_session,
+        "outside_reception",
+        "a send outside the registered reception is refused",
+    )
+    .await;
+    assert_unused(&repositories, authorization.id(), now).await;
+    database.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL"]
 async fn transferred_pending_reply_keeps_submission_and_consumption() {
     let database = TestDatabase::connect().await;
     let (fixture, first) = setup(&database.runtime).await;
@@ -245,13 +274,13 @@ async fn transferred_pending_reply_keeps_submission_and_consumption() {
         )
         .await
         .expect("drain");
-    assert_eq!(
-        AutomationGrantRepository::consume(&repositories, &send)
-            .await
-            .expect_err("draining owner cannot send again")
-            .kind(),
-        RepositoryErrorKind::Forbidden
-    );
+    assert_refused(
+        &repositories,
+        &send,
+        "reception_run",
+        "draining owner cannot send again",
+    )
+    .await;
     repositories
         .execute(
             fixture.principal,
@@ -299,13 +328,13 @@ async fn transferred_pending_reply_keeps_submission_and_consumption() {
     .expect("count");
     assert_eq!(count, 1);
     retried.submission_id = submission_id();
-    assert_eq!(
-        AutomationGrantRepository::consume(&repositories, &retried)
-            .await
-            .expect_err("undeclared submission rejected")
-            .kind(),
-        RepositoryErrorKind::Forbidden
-    );
+    assert_refused(
+        &repositories,
+        &retried,
+        "reception_run",
+        "undeclared submission rejected",
+    )
+    .await;
     assert_unused(&repositories, next_grant.id(), now).await;
     database.close().await;
 }
@@ -452,4 +481,22 @@ async fn stopped_reception_on_a_revoked_device_is_not_listed() {
         "nobody can resume a stopped reception on a revoked device"
     );
     database.close().await;
+}
+
+/// The send is refused at the reception gate, and the log names which part of it said no.
+async fn assert_refused(
+    repositories: &PostgresRepositories,
+    request: &AutomationConsumptionRequest,
+    step: &str,
+    why: &str,
+) {
+    let refused = AutomationGrantRepository::consume(repositories, request)
+        .await
+        .expect_err(why);
+    assert_eq!(refused.kind(), RepositoryErrorKind::Forbidden, "{why}");
+    assert_eq!(
+        refused.operation(),
+        format!("automation_grant.consume.{step}"),
+        "{why}"
+    );
 }
