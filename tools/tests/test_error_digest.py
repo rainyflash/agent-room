@@ -719,6 +719,37 @@ class NoiseTableTests(unittest.TestCase):
         )
         self.assertEqual(sum(digest.ignored.values()), 1)
 
+    def test_revoked_device_refreshing_is_noise(self) -> None:
+        def failure(path: str, kind: str = "DeviceRevoked") -> str:
+            return (
+                CONTROL_JOIN_CODE.replace("Agent 口令请求失败", "设备认证请求失败")
+                .replace("private_room.join_code.reveal", "device.refresh")
+                .replace('"failure": "NotFound"', f'"failure": "{kind}"')
+                .replace('"GET"', '"POST"')
+                .replace(f"/devices/current/private-rooms/{CATALOG_ID}/code", path)
+            )
+
+        digest = summarize(
+            {
+                "control-plane": [
+                    failure("/auth/devices/refresh"),
+                    failure("/auth/devices/refresh", "InvalidToken"),
+                    failure(f"/agent-instances/{CATALOG_ID}/verification"),
+                ]
+            },
+            load_noise(NOISE_FILE),
+        )
+        self.assertEqual(
+            sorted(finding.signature.summary for finding in digest.findings),
+            [
+                "WARN agent_room_control_plane::error 设备认证请求失败 failure=DeviceRevoked "
+                "operation=device.refresh @ POST /agent-instances/{id}/verification",
+                "WARN agent_room_control_plane::error 设备认证请求失败 failure=InvalidToken "
+                "operation=device.refresh @ POST /auth/devices/refresh",
+            ],
+        )
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
     def test_rejected_new_password_is_noise(self) -> None:
         line = (
             KEYCLOAK_LOGIN_ERROR.replace("LOGIN_ERROR", "UPDATE_PASSWORD_ERROR")

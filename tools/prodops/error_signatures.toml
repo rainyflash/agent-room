@@ -19,6 +19,11 @@ reason = "刷新令牌带的证明是发请求前才签的，到服务器时已�
 
 [[ignore]]
 service = "control-plane"
+summary = '^WARN \S+ 设备认证请求失败 failure=DeviceRevoked operation=device\.refresh @ POST /auth/devices/refresh$'
+reason = "这台电脑在别处（设置里撤销电脑、换账号、30 天没用的一键撤销）被撤销以后，它的 Bridge 还拿旧令牌来刷新一次，控制面回 403 `device.revoked`，Bridge 照这个回答停下、不再重启，等人重新授权，撤销本来就是这样设计的（2026-12-06 生产上只出现 1 次，agent-room-ops#163）。只认刷新这个接口的 DeviceRevoked：令牌对不上（InvalidToken）、账户被暂停（PrincipalSuspended）、别的接口上的 DeviceRevoked 报的是别的指纹，照常会报"
+
+[[ignore]]
+service = "control-plane"
 summary = '^WARN \S+ 网络 Agent 请求失败 failure=(Unauthorized|RateLimited) @ '
 reason = "没带或带错网络 Agent 令牌（MCP 目录和扫描器来探 /mcp）、被限速，回答里已经说清楚了"
 
