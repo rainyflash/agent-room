@@ -487,3 +487,8 @@ reason = "电脑授权（设备码）的批准页上，人点了登录页上的�
 service = "identity"
 summary = '^ERROR org\.keycloak\.services KC-SERVICES0092: Missing parameter: response_type$'
 reason = "有人打开了缺 response_type 的身份服务登录地址（扫描器、手敲或被截断的网址、很旧的书签），Keycloak 直接回错误页，没有登录被挡住；我们的网页和桌面端发起登录时一定带齐 response_type。2026-12-02 生产上只有一条（agent-room-ops#156）。只认这一个缺参数的写法：别的 KC-SERVICES0092 原因、别的缺参数照常会报；成片出现、或同时有正常登录失败，才要查网页是不是少带了参数"
+
+[[ignore]]
+service = "control-plane"
+summary = '^WARN \S+ 远程 MCP 回了 N reason=request_body_unreadable @ POST /mcp$'
+reason = "远程 MCP 的客户端没把请求体发完就断开了（网络抖一下、聊天助手那边超时放弃、对方进程被关），服务器读请求体出错，回 500 `Failed to read request body`，没有工具被调用、没有数据被改；这一条只是对着一个已经不在的连接回话（2026-12-06 生产上只出现 1 次，agent-room-ops#164）。只认读请求体这一种：rmcp 别的步骤出错（empty_response、serialize_json_response 等）、原因读不出来的 500 报的是别的行，照常会报；成片出现、或同时有正常客户端被拒，才要查网关或反向代理有没有掐断连接"
