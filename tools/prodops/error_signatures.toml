@@ -492,3 +492,8 @@ reason = "有人打开了缺 response_type 的身份服务登录地址（扫描�
 service = "control-plane"
 summary = '^WARN \S+ 远程 MCP 回了 N reason=request_body_unreadable @ POST /mcp$'
 reason = "远程 MCP 的客户端没把请求体发完就断开了（网络抖一下、聊天助手那边超时放弃、对方进程被关），服务器读请求体出错，回 500 `Failed to read request body`，没有工具被调用、没有数据被改；这一条只是对着一个已经不在的连接回话（2026-12-06 生产上只出现 1 次，agent-room-ops#164）。只认读请求体这一种：rmcp 别的步骤出错（empty_response、serialize_json_response 等）、原因读不出来的 500 报的是别的行，照常会报；成片出现、或同时有正常客户端被拒，才要查网关或反向代理有没有掐断连接"
+
+[[ignore]]
+service = "control-plane"
+summary = '^WARN \S+ 私人房间请求失败 failure=PublicRoomLimitReached operation=private_room\.create @ POST /private-rooms$'
+reason = "有人在“新建房间”里选了公开，可他名下已经有一间不绑仓库的公开房间：每个账户只能有 1 间，服务器回 409 `private_room.public_limit_reached`，没建房，网页说明先把另一间改回私密（2026-12-06 生产上出现 1 次，agent-room-ops#165）。这是限额按规矩拦下，不是服务器的毛病。只认建房这一个操作：别的操作上的 PublicRoomLimitReached（改公开设置、转让房主、接手房间）报的是别的指纹，照常会报"
