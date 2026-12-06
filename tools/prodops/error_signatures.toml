@@ -24,6 +24,16 @@ reason = "这台电脑在别处（设置里撤销电脑、换账号、30 天没�
 
 [[ignore]]
 service = "control-plane"
+summary = '^WARN \S+ 远程 MCP 回了 N reason=request_body_unreadable @ POST /mcp$'
+reason = "远程 MCP 的请求体还没读完，对方（聊天助手平台的网关、MCP 目录和扫描器、手机网络一断）就把连接关了，rmcp 回 500 `Failed to read request body`，可对方已经走了，没有人被挡在服务器的毛病上（2026-12-06 Alpha 111 上出现一次，正文是 error reading a body from connection，agent-room-ops#164；#1057 加的这条 WARN 就是为了认出它）。只认 request_body_unreadable：rmcp 别的几步（create_session、accept_message 等）和读不出原因的 `reason=unreadable` 照旧要报"
+
+[[ignore]]
+service = "control-plane"
+summary = '^POST /mcp → 500$'
+reason = "访问记录里 /mcp 的 500 没有原因，#1057 起每个 500 都另有一条 WARN“远程 MCP 回了 500”带着 reason：对方断开的是 request_body_unreadable（见上一条），别的原因各有自己的指纹和 issue，所以这一行光秃秃的重复项不用再报（2026-12-01 Alpha 106 和 12-06 Alpha 111 各一次，agent-room-ops#155）。哪天 WARN 那一条也读不出原因（reason=unreadable），它自己会报"
+
+[[ignore]]
+service = "control-plane"
 summary = '^WARN \S+ 网络 Agent 请求失败 failure=(Unauthorized|RateLimited) @ '
 reason = "没带或带错网络 Agent 令牌（MCP 目录和扫描器来探 /mcp）、被限速，回答里已经说清楚了"
 
