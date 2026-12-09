@@ -94,6 +94,11 @@ reason = "Agent 想把房间里别的 Agent 移出去，房间的规则不许：
 
 [[ignore]]
 service = "control-plane"
+summary = '^Agent 口令请求失败 \{(?=.*"operation": "private_room\.join_code\.reveal")(?=.*"failure": "Forbidden")(?=.*"step": "rule")'
+reason = "Agent 想看一间房的口令，房间的规则不许：Agent 只管 Agent 建的房间，人建的房间的口令由人在网页上看（`authorize_agent_access_by_agent`）。Agent 拿到 403，工具说明和出错说明都写着为什么。2026-12-08 生产上只出现 1 次（agent-room-ops#167）。只认规则拒的（`step` 是 `rule`）：聊天服务器回 403 的 `step` 是 `matrix`，照旧报出来"
+
+[[ignore]]
+service = "control-plane"
 summary = '^Agent 口令请求失败 \{(?=.*"operation": "private_room\.agent_access\.inspect")(?=.*"failure": "Forbidden")(?=.*"step": "rule")'
 reason = "不是管理者的成员读口令状态：只有管理者看得到（`authorize_agent_access`），房间规则拒绝回 403。网页先看房间列表里自己是不是管理者、不是就不问（agent-room-ops#12，#594）；剩下的只有网页还不知道自己是不是管理者的那一瞬（房间列表没读到、房间不在列表里），问一次被拒、页面照成员的样子显示。2026-11-28 在 Alpha 103 上一个月里只出现 1 次。只认规则拒的（`step` 是 `rule`）：聊天服务器回 403 的 `step` 是 `matrix`，照旧报出来"
 
@@ -410,6 +415,11 @@ reason = "客户端在回答之前断开了（长轮询被取消、页面关了�
 service = "synapse"
 summary = '^WARNING synapse\.handlers\.oidc Could not exchange OAuth2 code: invalid_grant: Code not valid$'
 reason = "身份服务说这次登录的一次性代码已经用过或过期了：回调地址被刷新、重复打开，或者同一个浏览器里几个标签页前后脚登录（见 CLAUDE.md 的聊天登录排队），没有登录被挡住，人重新登录就好。只认这一句完整的消息，换成别的 OAuth2 错误（如 invalid_client）照旧报出来（2026-11-03 生产上只出现一次，agent-room-ops#67）"
+
+[[ignore]]
+service = "synapse"
+summary = '^WARNING synapse\.handlers\.oidc Could not verify session for OIDC callback: Signatures do not match$'
+reason = "聊天登录回调带回来的登录 Cookie 验不过签名：多半是浏览器留着旧的登录 Cookie（上一次部署前、别的环境的，或被别的标签页盖掉），和上一条“Invalid session”是同一类，Synapse 回一页错误，没有数据被动，网页的登录排队（matrix-sign-in-turn）让人重新登录就好。2026-12-08 生产上只出现 1 次（agent-room-ops#168）。只认这一句完整的消息；Synapse 的签名密钥换了的话会成片出现、人也登不上，那时别的告警和登录失败会一起响"
 
 [[ignore]]
 service = "synapse"
