@@ -9,7 +9,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 - Cargo packages: 932
 - npm packages: 709
 - Total locked package versions: 1641
-- `Cargo.lock` SHA-256: `f050a66a6395a777efb3ecc383ee38694080faf6fe3b2a6bdea1b6dc3ef33e62`
+- `Cargo.lock` SHA-256: `8ea593ba2ddcdc88640a477cc51a658e5dec9137c52a80a0e1b963a5034b15ac`
 - `pnpm-lock.yaml` SHA-256: `5b0db01ec45b3caf8b509ff42a6be7c91df28178983010181c3406af607c4b83`
 
 ## License expressions
@@ -285,7 +285,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [dtor-proc-macro](https://github.com/mmastrac/rust-ctor) | 0.0.6 | `Apache-2.0 OR MIT` |
 | cargo | [dunce](https://gitlab.com/kornelski/dunce) | 1.0.5 | `CC0-1.0 OR MIT-0 OR Apache-2.0` |
 | cargo | [dyn-clone](https://github.com/dtolnay/dyn-clone) | 1.0.20 | `MIT OR Apache-2.0` |
-| cargo | [ecdsa](https://github.com/RustCrypto/signatures) | 0.17.0 | `Apache-2.0 OR MIT` |
+| cargo | [ecdsa](https://github.com/RustCrypto/signatures) | 0.17.1 | `Apache-2.0 OR MIT` |
 | cargo | [ed25519](https://github.com/RustCrypto/signatures/tree/master/ed25519) | 2.2.3 | `Apache-2.0 OR MIT` |
 | cargo | [ed25519](https://github.com/RustCrypto/signatures) | 3.0.0 | `Apache-2.0 OR MIT` |
 | cargo | [ed25519-dalek](https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek) | 2.2.0 | `BSD-3-Clause` |
@@ -588,7 +588,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [phf_macros](https://github.com/rust-phf/rust-phf) | 0.13.1 | `MIT` |
 | cargo | [phf_shared](https://github.com/rust-phf/rust-phf) | 0.13.1 | `MIT` |
 | cargo | [pico-args](https://github.com/RazrFalcon/pico-args) | 0.5.0 | `MIT` |
-| cargo | [pin-project-lite](https://github.com/taiki-e/pin-project-lite) | 0.2.17 | `Apache-2.0 OR MIT` |
+| cargo | [pin-project-lite](https://github.com/taiki-e/pin-project-lite) | 0.2.19 | `Apache-2.0 OR MIT` |
 | cargo | [pin-utils](https://github.com/rust-lang-nursery/pin-utils) | 0.1.0 | `MIT OR Apache-2.0` |
 | cargo | [piper](https://github.com/smol-rs/piper) | 0.2.5 | `MIT OR Apache-2.0` |
 | cargo | [pkcs1](https://github.com/RustCrypto/formats/tree/master/pkcs1) | 0.7.5 | `Apache-2.0 OR MIT` |
@@ -707,18 +707,18 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [security-framework-sys](https://github.com/kornelski/rust-security-framework) | 2.17.0 | `MIT OR Apache-2.0` |
 | cargo | [selectors](https://github.com/servo/stylo) | 0.36.1 | `MPL-2.0` |
 | cargo | [semver](https://github.com/dtolnay/semver) | 1.0.28 | `MIT OR Apache-2.0` |
-| cargo | [serde](https://github.com/serde-rs/serde) | 1.0.229 | `MIT OR Apache-2.0` |
+| cargo | [serde](https://github.com/serde-rs/serde) | 1.0.230 | `MIT OR Apache-2.0` |
 | cargo | [serde-untagged](https://github.com/dtolnay/serde-untagged) | 0.1.9 | `MIT OR Apache-2.0` |
 | cargo | [serde-value](https://github.com/arcnmx/serde-value) | 0.7.0 | `MIT` |
 | cargo | [serde-wasm-bindgen](https://github.com/RReverser/serde-wasm-bindgen) | 0.6.5 | `MIT` |
 | cargo | [serde_bytes](https://github.com/serde-rs/bytes) | 0.11.19 | `MIT OR Apache-2.0` |
-| cargo | [serde_core](https://github.com/serde-rs/serde) | 1.0.229 | `MIT OR Apache-2.0` |
-| cargo | [serde_derive](https://github.com/serde-rs/serde) | 1.0.229 | `MIT OR Apache-2.0` |
+| cargo | [serde_core](https://github.com/serde-rs/serde) | 1.0.230 | `MIT OR Apache-2.0` |
+| cargo | [serde_derive](https://github.com/serde-rs/serde) | 1.0.230 | `MIT OR Apache-2.0` |
 | cargo | [serde_derive_internals](https://github.com/serde-rs/serde) | 0.29.1 | `MIT OR Apache-2.0` |
 | cargo | [serde_derive_internals](https://github.com/serde-rs/serde) | 0.30.0 | `MIT OR Apache-2.0` |
 | cargo | [serde_html_form](https://codeberg.org/jplatte/serde_html_form) | 0.4.1 | `MIT` |
 | cargo | [serde_jcs](https://github.com/l1h3r/serde_jcs) | 0.2.0 | `MIT OR Apache-2.0` |
-| cargo | [serde_json](https://github.com/serde-rs/json) | 1.0.151 | `MIT OR Apache-2.0` |
+| cargo | [serde_json](https://github.com/serde-rs/json) | 1.0.157 | `MIT OR Apache-2.0` |
 | cargo | [serde_path_to_error](https://github.com/dtolnay/path-to-error) | 0.1.20 | `MIT OR Apache-2.0` |
 | cargo | [serde_plain](https://github.com/mitsuhiko/serde-plain) | 1.0.2 | `MIT/Apache-2.0` |
 | cargo | [serde_repr](https://github.com/dtolnay/serde-repr) | 0.1.21 | `MIT OR Apache-2.0` |
