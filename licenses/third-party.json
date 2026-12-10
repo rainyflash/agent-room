@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "inputs": {
-    "Cargo.lock": "f050a66a6395a777efb3ecc383ee38694080faf6fe3b2a6bdea1b6dc3ef33e62",
+    "Cargo.lock": "8ea593ba2ddcdc88640a477cc51a658e5dec9137c52a80a0e1b963a5034b15ac",
     "pnpm-lock.yaml": "5b0db01ec45b3caf8b509ff42a6be7c91df28178983010181c3406af607c4b83"
   },
   "dependencies": [
@@ -1485,7 +1485,7 @@
     {
       "ecosystem": "cargo",
       "name": "ecdsa",
-      "version": "0.17.0",
+      "version": "0.17.1",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/signatures"
     },
@@ -3606,7 +3606,7 @@
     {
       "ecosystem": "cargo",
       "name": "pin-project-lite",
-      "version": "0.2.17",
+      "version": "0.2.19",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/taiki-e/pin-project-lite"
     },
@@ -4439,7 +4439,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/serde-rs/serde"
     },
@@ -4474,14 +4474,14 @@
     {
       "ecosystem": "cargo",
       "name": "serde_core",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/serde-rs/serde"
     },
     {
       "ecosystem": "cargo",
       "name": "serde_derive",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/serde-rs/serde"
     },
@@ -4516,7 +4516,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde_json",
-      "version": "1.0.151",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/serde-rs/json"
     },
