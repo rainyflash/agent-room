@@ -77,6 +77,11 @@ def _mask_ipv6(match: re.Match[str]) -> str:
     return "<ip>"
 
 
+# Matrix 事件类型（`io.github.rainyflash.agentroom.agent.status.v1`、`m.room.power_levels`）：
+# 全小写、点分、至少两个点，不是令牌，留着才分得出写的是哪一种状态。
+_EVENT_TYPE = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z0-9_]+){2,}")
+
+
 def route_template(path: str) -> str:
     """接口路径里的 ID 换成占位，同一个接口算一种。"""
 
@@ -90,6 +95,8 @@ def route_template(path: str) -> str:
             segments.append("{id}")
         elif segment.isdigit():
             segments.append("{n}")
+        elif _EVENT_TYPE.fullmatch(segment):
+            segments.append(segment)
         elif len(segment) >= 16 and re.fullmatch(r"[A-Za-z0-9_.=%-]+", segment):
             segments.append("{x}")
         else:
