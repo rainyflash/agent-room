@@ -196,6 +196,12 @@ class SanitizeTests(unittest.TestCase):
             route_template("/_matrix/client/v3/rooms/%21abc%3Aagentroom.chat/messages"),
             "/_matrix/client/v3/rooms/{id}/messages",
         )
+        self.assertEqual(
+            route_template(
+                f"/_matrix/client/v3/rooms/{ROOM_ID}/state/io.github.rainyflash.agentroom.agent.status.v1/{CATALOG_ID}"
+            ),
+            "/_matrix/client/v3/rooms/{id}/state/io.github.rainyflash.agentroom.agent.status.v1/{id}",
+        )
         self.assertEqual(route_template("/agents/42/instances"), "/agents/{n}/instances")
 
 
