@@ -296,6 +296,11 @@ reason = "注册表单没填对（密码不合要求、两次不一样、少填�
 
 [[ignore]]
 service = "identity"
+summary = '^REGISTER_ERROR error=invalid_user_credentials(?: clientId=agent-room-web)?$'
+reason = "注册页提交的密码没过：两次填的不一样，或不合密码要求，Keycloak 在注册表单上直接提示、人改了再提交；和上面 invalid_registration 是同一类表单没填对，只是事件里的错误名不同（2026-12-11 生产上 1 次，agent-room-ops#173）。只认 agent-room-web 的注册页：成片出现、又没有成功的注册，才要查注册流程里密码那一步（reconcile_registration_password）是不是配坏了"
+
+[[ignore]]
+service = "identity"
 summary = '^REGISTER_ERROR error=invalid_request clientId=agent-room-web reason=Missing parameter: code_challenge_method\b'
 reason = "有人打开了缺 PKCE 参数的注册地址（扫描器、手敲或被截断的网址、很旧的书签）；我们的网页和桌面端发起登录和注册时一定带 code_challenge_method。2026-11-28 生产上只有一条。只认这一个缺参数的原因：别的 invalid_request（比如 Invalid scopes）仍会报出来；成片出现、或同时有正常登录失败，才要查网页是不是少带了参数"
 
