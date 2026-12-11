@@ -104,6 +104,22 @@ impl ApiError {
         )
     }
 
+    /// 上传正文时请求体没读完连接就断了（对方走了，或者中间的代理掐断了）。不是服务器的毛病，
+    /// 只记一条 INFO、回 400：真正的存储失败照旧回 503、记 WARN，生产错误汇总靠它把两者分开。
+    pub(crate) fn content_upload_interrupted(correlation_id: CorrelationId) -> Self {
+        tracing::info!(
+            correlation.id = %correlation_id.as_uuid(),
+            "上传正文时连接中途断开，这次没有存下"
+        );
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "content.upload.interrupted",
+            ErrorCategory::Validation,
+            "上传途中连接断开，正文没有存下，请重新上传。",
+            correlation_id,
+        )
+    }
+
     pub(crate) fn account(failure: AccountLifecycleFailure, correlation_id: CorrelationId) -> Self {
         let (status, code, category, message) = match failure.kind() {
             AccountLifecycleFailureKind::InvalidRequest => (

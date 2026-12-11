@@ -1,12 +1,15 @@
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use agent_room_application::{
     authentication::{AuthenticationRequirement, AuthenticationUseCases},
     content::{
         BeginContentUploadOutcome, BeginContentUploadRequest, BindContentEventOutcome,
-        BindContentEventRequest, CompleteContentUploadOutcome, CompleteContentUploadRequest,
-        ContentUseCases, IssueContentReadTicketRequest, OpenContentRequest, RedactContentOutcome,
-        RedactContentRequest,
+        BindContentEventRequest, CompleteContentUploadFailure, CompleteContentUploadOutcome,
+        CompleteContentUploadRequest, ContentUseCases, IssueContentReadTicketRequest,
+        OpenContentRequest, RedactContentOutcome, RedactContentRequest,
     },
     devices::DeviceAuthorizationUseCases,
     ports::{
@@ -279,8 +282,13 @@ async fn complete_upload(
         Ok(principal_id) => principal_id,
         Err(response) => return response,
     };
-    let body: ContentByteStream = Box::pin(body.into_data_stream().map(|chunk| {
+    // 读请求体出错就是连接中途断了：记下来，好和服务器自己暂存失败分开（两者在存储那一层都是
+    // ObjectStore 的 Unavailable）。
+    let interrupted = Arc::new(AtomicBool::new(false));
+    let body_failed = Arc::clone(&interrupted);
+    let body: ContentByteStream = Box::pin(body.into_data_stream().map(move |chunk| {
         chunk.map(|bytes| bytes.to_vec()).map_err(|_| {
+            body_failed.store(true, Ordering::Relaxed);
             ContentStreamFailure::new(
                 "content.http.request_body",
                 ContentStreamFailureKind::Source,
@@ -298,6 +306,11 @@ async fn complete_upload(
         .await
     {
         Ok(outcome) => no_store(axum::Json(complete_upload_response(outcome)).into_response()),
+        Err(CompleteContentUploadFailure::ObjectStore { .. })
+            if interrupted.load(Ordering::Relaxed) =>
+        {
+            no_store(ApiError::content_upload_interrupted(correlation_id).into_response())
+        }
         Err(failure) => {
             no_store(ApiError::complete_content_upload(&failure, correlation_id).into_response())
         }
@@ -788,11 +801,11 @@ mod tests {
         content::{
             BeginContentUploadOutcome, BeginContentUploadRequest, BeginContentUploadResult,
             BindContentEventOutcome, BindContentEventRequest, BindContentEventResult,
-            CompleteContentUploadOutcome, CompleteContentUploadRequest,
-            CompleteContentUploadResult, ContentUseCases, IssueContentReadTicketRequest,
-            IssueContentReadTicketResult, IssuedContentReadTicket, OpenContentRequest,
-            OpenContentResult, OpenedVerifiedContent, RedactContentOutcome, RedactContentRequest,
-            RedactContentResult,
+            CompleteContentUploadFailure, CompleteContentUploadOutcome,
+            CompleteContentUploadRequest, CompleteContentUploadResult, ContentUploadFailureStage,
+            ContentUseCases, IssueContentReadTicketRequest, IssueContentReadTicketResult,
+            IssuedContentReadTicket, OpenContentRequest, OpenContentResult, OpenedVerifiedContent,
+            RedactContentOutcome, RedactContentRequest, RedactContentResult,
         },
         devices::{
             AuthenticateDeviceRequest, AuthenticatedDevice, DeviceAuthorizationResult,
@@ -800,8 +813,9 @@ mod tests {
             RevokedDevice,
         },
         ports::{
-            ContentAccessMode, ContentAccessPolicy, ContentReadTicket, MatrixRoomId, PortFuture,
-            PrincipalAccount, SecretFactory, SecretValue,
+            ContentAccessMode, ContentAccessPolicy, ContentReadTicket, MatrixRoomId,
+            ObjectStoreFailure, ObjectStoreFailureKind, PortFuture, PrincipalAccount,
+            SecretFactory, SecretValue,
         },
     };
     use agent_room_domain::{
@@ -899,7 +913,17 @@ mod tests {
             Box::pin(async move {
                 let mut bytes = Vec::new();
                 while let Some(chunk) = request.body.next().await {
-                    bytes.extend(chunk.expect("测试上传流必须可读"));
+                    // 和真的暂存一样：读请求体出错报成对象存储暂存不可用。
+                    let Ok(chunk) = chunk else {
+                        return Err(CompleteContentUploadFailure::ObjectStore {
+                            stage: ContentUploadFailureStage::StoreObject,
+                            error: ObjectStoreFailure::new(
+                                "暂存上传",
+                                ObjectStoreFailureKind::Unavailable,
+                            ),
+                        });
+                    };
+                    bytes.extend(chunk);
                 }
                 *self.uploaded_body.lock().expect("上传正文记录锁可用") = bytes;
                 Ok(CompleteContentUploadOutcome::Activated(
@@ -1201,6 +1225,40 @@ mod tests {
         assert_eq!(
             *content.uploaded_body.lock().expect("上传正文记录锁可用"),
             b"payload"
+        );
+    }
+
+    #[tokio::test]
+    async fn 上传途中连接断开回400而不是存储不可用() {
+        let content = Arc::new(FakeContent::new());
+        let devices = Arc::new(FakeDevices::default());
+        devices.expect(
+            "PUT",
+            format!("/content/{CONTENT_UUID}/bytes"),
+            format!("sha256={DIGEST_HEX}\nbyte-length=7"),
+        );
+        let cut_off = Body::from_stream(stream::iter([
+            Ok(axum::body::Bytes::from_static(b"pay")),
+            Err(std::io::Error::new(
+                std::io::ErrorKind::ConnectionReset,
+                "客户端断开",
+            )),
+        ]));
+
+        let response = test_router(content, Arc::new(FakeAuthentication::default()), devices)
+            .oneshot(device_request(
+                "PUT",
+                format!("/content/{CONTENT_UUID}/bytes"),
+                cut_off,
+                Some((DIGEST_HEX, 7)),
+            ))
+            .await
+            .expect("上传正文路由可调用");
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response_json(response).await["code"],
+            "content.upload.interrupted"
         );
     }
 
