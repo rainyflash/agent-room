@@ -241,6 +241,11 @@ reason = "邮箱的链接安全扫描一两秒里从二十多个地址去点验�
 
 [[ignore]]
 service = "identity"
+summary = '^WARN org\.keycloak\.services\.resources\.LoginActionsService State checker cookie is empty$'
+reason = "点邮件里的链接（验证邮箱、重设密码）时浏览器没带 Keycloak 的状态 Cookie：邮箱的链接安全扫描会不带 Cookie 去点，人换了浏览器或设备点也一样。Keycloak 记一行 WARN、给一页提示，没有数据被动，人回到原来的浏览器或重新登录即可（2026-12-12 生产上一秒里 2 次，agent-room-ops#179，和上面 CUSTOM_REQUIRED_ACTION_ERROR cookie_not_found 同一类）。只认这一句完整的消息：Cookie 的配置坏了时它会成片出现、同时有正常登录失败，那时才要查"
+
+[[ignore]]
+service = "identity"
 summary = '^EXECUTE_ACTION_TOKEN_ERROR error=expired_code$'
 reason = "点了过期的邮件链接（验证链接以前 1 小时有效，2026-11-08 起一天；重设密码的照旧 1 小时）。#574 起错误页说清楚设过密码就登录、没设就点“忘记密码？”，并给回到 Agent Room 的按钮"
 
