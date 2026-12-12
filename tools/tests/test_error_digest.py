@@ -469,6 +469,18 @@ class NoiseTableTests(unittest.TestCase):
         self.assertEqual(summaries, ["LOGIN_ERROR error=invalid_request"])
         self.assertEqual(sum(digest.ignored.values()), 20)
 
+    def test_state_checker_cookie_warning_is_noise(self) -> None:
+        warn = (
+            "2026-12-12 22:30:13,100 WARN  [org.keycloak.services.resources.LoginActionsService] "
+            "(executor-thread-9) State checker cookie is empty"
+        )
+        digest = summarize({"identity": [warn, warn, KEYCLOAK_LOGIN_ERROR]}, load_noise(NOISE_FILE))
+        self.assertEqual(
+            [finding.signature.summary for finding in digest.findings],
+            ["LOGIN_ERROR error=invalid_request"],
+        )
+        self.assertEqual(sum(digest.ignored.values()), 2)
+
     def test_opening_the_sign_in_address_without_parameters_is_noise(self) -> None:
         bare = KEYCLOAK_LOGIN_ERROR.replace('clientId="agent-room-web"', 'clientId="null"').replace(
             "Invalid scopes: openidprofile",
