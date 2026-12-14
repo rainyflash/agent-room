@@ -481,6 +481,20 @@ class NoiseTableTests(unittest.TestCase):
         )
         self.assertEqual(sum(digest.ignored.values()), 2)
 
+    def test_expired_reset_password_page_is_noise(self) -> None:
+        expired = (
+            '2026-12-14 11:26:50,100 WARN  [org.keycloak.events] (executor-thread-9) type="RESET_PASSWORD_ERROR", '
+            'realmId="eb721f30", realmName="agent-room", clientId="agent-room-web", userId="null", '
+            f'ipAddress="{IP}", error="expired_code", auth_method="openid-connect", '
+            'response_type="code", response_mode="query"'
+        )
+        digest = summarize({"identity": [expired, expired, KEYCLOAK_LOGIN_ERROR]}, load_noise(NOISE_FILE))
+        self.assertEqual(
+            [finding.signature.summary for finding in digest.findings],
+            ["LOGIN_ERROR error=invalid_request"],
+        )
+        self.assertEqual(sum(digest.ignored.values()), 2)
+
     def test_opening_the_sign_in_address_without_parameters_is_noise(self) -> None:
         bare = KEYCLOAK_LOGIN_ERROR.replace('clientId="agent-room-web"', 'clientId="null"').replace(
             "Invalid scopes: openidprofile",
