@@ -18,8 +18,8 @@ use crate::{
         DeviceRevocationOutcome, DeviceRevocationTransaction, DeviceSessionRegistration,
         DeviceSessionStore, DeviceSignature, DeviceTokenReplacement, IdentifierFactory,
         MatrixAgentDeviceSessionRevoker, PendingAgentMatrixDeviceRevocation, PortFuture,
-        PrincipalAccount, ProfileImportConsent, SecretDigest, SecretFactory, SecretValue,
-        StoredDeviceSession, VerifiedOidcDeviceAssertion, VerifiedOidcIdentity,
+        PrincipalAccount, ProfileImportConsent, RefreshReuseEvidence, SecretDigest, SecretFactory,
+        SecretValue, StoredDeviceSession, VerifiedOidcDeviceAssertion, VerifiedOidcIdentity,
     },
 };
 
@@ -313,6 +313,7 @@ pub struct DeviceAuthorizationFailure {
     operation: &'static str,
     kind: DeviceAuthorizationFailureKind,
     step: Option<&'static str>,
+    reuse: Option<RefreshReuseEvidence>,
 }
 
 impl DeviceAuthorizationFailure {
@@ -321,6 +322,7 @@ impl DeviceAuthorizationFailure {
             operation,
             kind,
             step: None,
+            reuse: None,
         }
     }
 
@@ -340,6 +342,11 @@ impl DeviceAuthorizationFailure {
     /// 前两种是那台电脑的钟或网络的事，签名对不上才可能是钥匙换了（agent-room-ops#115）。
     pub const fn step(self) -> Option<&'static str> {
         self.step
+    }
+
+    /// 判成刷新令牌重用时那一组令牌的样子（`RefreshTokenReuse` 才有）。只给日志用，不带 ID（agent-room-ops#180）。
+    pub const fn reuse(self) -> Option<RefreshReuseEvidence> {
+        self.reuse
     }
 
     pub const fn kind(self) -> DeviceAuthorizationFailureKind {
@@ -633,10 +640,12 @@ impl DeviceAuthorizationService {
                     refresh_token_expires_at,
                 ))
             }
-            DeviceRefreshOutcome::ReuseDetected { .. } => Err(failure(
-                operation,
-                DeviceAuthorizationFailureKind::RefreshTokenReuse,
-            )),
+            DeviceRefreshOutcome::ReuseDetected { evidence, .. } => {
+                Err(DeviceAuthorizationFailure {
+                    reuse: evidence,
+                    ..failure(operation, DeviceAuthorizationFailureKind::RefreshTokenReuse)
+                })
+            }
             DeviceRefreshOutcome::Rejected => Err(failure(
                 operation,
                 DeviceAuthorizationFailureKind::InvalidToken,

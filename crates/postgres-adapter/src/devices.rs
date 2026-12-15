@@ -5,7 +5,8 @@ use agent_room_application::{
         DeviceRefreshReplaySalt, DeviceRegistrationTransaction, DeviceRepository,
         DeviceRevocationOutcome, DeviceRevocationTransaction, DeviceSessionRegistration,
         DeviceSessionStore, DeviceTokenReplacement, PendingAgentMatrixDeviceRevocation, PortFuture,
-        PrincipalAccount, PrincipalRegistration, SecretDigest, StoredDeviceSession,
+        PrincipalAccount, PrincipalRegistration, RefreshReuseAttempt, RefreshReuseEvidence,
+        SecretDigest, StoredDeviceSession, refresh_attempt_age_millis,
     },
 };
 use agent_room_domain::{
@@ -13,10 +14,10 @@ use agent_room_domain::{
         Device, DevicePlatform, DevicePublicSigningKey, DeviceTokenFamily, DeviceTokenFamilyState,
         DeviceTrustState,
     },
-    ids::{AgentInstanceId, DeviceId, DeviceTokenFamilyId, PrincipalId},
+    ids::{AgentInstanceId, DeviceId, DeviceRefreshAttemptId, DeviceTokenFamilyId, PrincipalId},
     time::UtcMillis,
 };
-use sqlx::{Postgres, Row, Transaction, postgres::PgRow};
+use sqlx::{Acquire as _, Postgres, Row, Transaction, postgres::PgRow};
 use uuid::Uuid;
 
 use crate::{
@@ -462,6 +463,8 @@ async fn rotate_refresh_transaction(
                 .map_err(|error| map_sqlx_error(operation, &error))?;
             return Ok(replayed);
         }
+        // 撤销以前读：撤销会把下一代和访问令牌一起撤掉，之后就看不出当初能不能重放了。
+        let evidence = reuse_evidence(&mut transaction, &locked, replacement, operation).await?;
         compromise_device(
             &mut transaction,
             &locked.device,
@@ -477,6 +480,7 @@ async fn rotate_refresh_transaction(
         return Ok(DeviceRefreshOutcome::ReuseDetected {
             device_id: locked.device.id(),
             principal_id: locked.account.principal.id(),
+            evidence,
         });
     }
 
@@ -551,6 +555,79 @@ async fn replay_refresh_attempt(
         ),
         access_token_digest: decode_digest(&row, "access_digest", operation)?,
         refresh_token_digest: decode_digest(&row, "successor_digest", operation)?,
+    }))
+}
+
+/// 判成重用时交来的令牌和它那一组是什么样子，只给日志用（agent-room-ops#180）。
+/// 读在保存点里：查询出错就退回保存点、整份不给，接着撤销，别让诊断挡住撤销。
+async fn reuse_evidence(
+    transaction: &mut Transaction<'_, Postgres>,
+    locked: &LockedRefreshContext,
+    replacement: &DeviceTokenReplacement,
+    operation: &'static str,
+) -> RepositoryResult<Option<RefreshReuseEvidence>> {
+    let now = replacement.issued_at;
+    let mut savepoint = (&mut *transaction)
+        .begin()
+        .await
+        .map_err(|error| map_sqlx_error(operation, &error))?;
+    // `replayable` 和 `replay_refresh_attempt` 重放的条件一样，只是不看尝试号。
+    let row = sqlx::query(
+        r"SELECT
+            (SELECT max(newer.sequence)
+               FROM agent_room.device_refresh_token AS newer
+               WHERE newer.family_id = refresh.family_id) - refresh.sequence
+                AS generations_behind,
+            floor(extract(epoch FROM refresh.consumed_at) * 1000)::bigint AS consumed_at_ms,
+            attempt.attempt_id,
+            COALESCE(
+                attempt.replay_salt IS NOT NULL
+                    AND successor.consumed_at IS NULL
+                    AND successor.revoked_at IS NULL
+                    AND successor.expires_at > to_timestamp($2::double precision / 1000.0)
+                    AND access.revoked_at IS NULL,
+                false
+            ) AS replayable
+           FROM agent_room.device_refresh_token AS refresh
+           LEFT JOIN agent_room.device_refresh_attempt AS attempt
+             ON attempt.refresh_token_id = refresh.id
+           LEFT JOIN agent_room.device_refresh_token AS successor
+             ON successor.id = attempt.successor_refresh_token_id
+           LEFT JOIN agent_room.device_access_token AS access ON access.id = attempt.access_token_id
+           WHERE refresh.id = $1",
+    )
+    .bind(locked.refresh_id)
+    .bind(now.value())
+    .fetch_optional(&mut *savepoint)
+    .await;
+    let Ok(row) = row else {
+        savepoint
+            .rollback()
+            .await
+            .map_err(|error| map_sqlx_error(operation, &error))?;
+        return Ok(None);
+    };
+    savepoint
+        .commit()
+        .await
+        .map_err(|error| map_sqlx_error(operation, &error))?;
+    Ok(row.and_then(|row| {
+        let generations_behind: i64 = row.try_get("generations_behind").ok()?;
+        let consumed_at: i64 = row.try_get("consumed_at_ms").ok()?;
+        let recorded: Option<Uuid> = row.try_get("attempt_id").ok()?;
+        let replayable: bool = row.try_get("replayable").ok()?;
+        let requested = replacement.replay.as_ref().map(|replay| replay.attempt_id);
+        Some(RefreshReuseEvidence {
+            generations_behind,
+            attempt: RefreshReuseAttempt::compare(
+                requested,
+                recorded.map(DeviceRefreshAttemptId::from_uuid),
+            ),
+            attempt_age_millis: requested
+                .and_then(|attempt_id| refresh_attempt_age_millis(attempt_id, now)),
+            consumed_age_millis: now.value().checked_sub(consumed_at)?,
+            replayable,
+        })
     }))
 }
 

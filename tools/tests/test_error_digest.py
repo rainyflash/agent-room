@@ -783,6 +783,44 @@ class NoiseTableTests(unittest.TestCase):
         )
         self.assertEqual(sum(digest.ignored.values()), 1)
 
+    def test_refresh_token_reuse_evidence_stays_out_of_the_fingerprint(self) -> None:
+        # 判成刷新令牌重用时多记的几项（agent-room-ops#180）只进样例：带不带它们都是同一个 issue，
+        # 样例里要看得到，也不能被截掉。
+        evidence = (
+            '"failure": "RefreshTokenReuse", "reuse.behind": 1, "reuse.attempt": "different", '
+            '"reuse.attempt_age_ms": 2, "reuse.consumed_age_ms": 2125000, "reuse.replayable": true'
+        )
+
+        def failure(fields: str) -> str:
+            return (
+                CONTROL_JOIN_CODE.replace("Agent 口令请求失败", "设备认证请求失败")
+                .replace("private_room.join_code.reveal", "device.refresh")
+                .replace('"failure": "NotFound"', fields)
+                .replace('"GET"', '"POST"')
+                .replace(f"/devices/current/private-rooms/{CATALOG_ID}/code", "/auth/devices/refresh")
+            )
+
+        digest = summarize(
+            {"control-plane": [failure(evidence), failure('"failure": "RefreshTokenReuse"')]},
+            load_noise(NOISE_FILE),
+        )
+        [finding] = digest.findings
+        self.assertEqual(finding.count, 2)
+        self.assertEqual(
+            finding.signature.summary,
+            "WARN agent_room_control_plane::error 设备认证请求失败 failure=RefreshTokenReuse "
+            "operation=device.refresh @ POST /auth/devices/refresh",
+        )
+        for field in (
+            '"reuse.behind": 1',
+            '"reuse.attempt": "different"',
+            '"reuse.attempt_age_ms": 2',
+            '"reuse.consumed_age_ms": 2125000',
+            '"reuse.replayable": true',
+        ):
+            self.assertIn(field, finding.sample)
+        self.assertFalse(finding.sample.endswith("…"))
+
     def test_rejected_new_password_is_noise(self) -> None:
         line = (
             KEYCLOAK_LOGIN_ERROR.replace("LOGIN_ERROR", "UPDATE_PASSWORD_ERROR")

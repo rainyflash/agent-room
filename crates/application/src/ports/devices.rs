@@ -165,8 +165,75 @@ pub enum DeviceRefreshOutcome {
     ReuseDetected {
         device_id: DeviceId,
         principal_id: PrincipalId,
+        /// 读不出来时为空；读不出来也照样判重用、撤销整组令牌。
+        evidence: Option<RefreshReuseEvidence>,
     },
     Rejected,
+}
+
+/// 判成刷新令牌重用的那一刻，交来的令牌和它那一组是什么样子，只给日志用，不带任何 ID。
+/// 用来分清是客户端丢了尝试号、读到了旧令牌，还是真的被别人拿去用了（agent-room-ops#180）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RefreshReuseEvidence {
+    /// 交来的令牌比这一组里最新的那个早几代：1 是刚被换掉的那个，越大越旧。
+    pub generations_behind: i64,
+    pub attempt: RefreshReuseAttempt,
+    /// 交来的尝试号是多久以前生成的（照 `UUIDv7` 里的时间）。没带尝试号时为空；
+    /// 很小说明是刚起的一次，很大说明是存着的一次没做完的尝试。客户端的钟快了会是负数。
+    pub attempt_age_millis: Option<i64>,
+    /// 交来的令牌多久以前已经被换掉。
+    pub consumed_age_millis: i64,
+    /// 尝试号要是对得上，服务器能不能原样重放当初那一次：它换出来的下一代没用过、没撤销、没过期，
+    /// 访问令牌没撤销，派生盐也还留着。为真时客户端只差尝试号。
+    pub replayable: bool,
+}
+
+/// 交来的尝试号和当初换掉这个令牌的那一次比。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefreshReuseAttempt {
+    /// 请求没带尝试号（不带幂等键的旧版 Bridge）。
+    Missing,
+    /// 当初那一次没记尝试号（那时的客户端没带）。
+    Unrecorded,
+    /// 和当初是同一个尝试号：重放的条件不满足才判成重用。
+    Same,
+    /// 和当初不是同一个尝试号：客户端拿着已经换掉的令牌另起了一次。
+    Different,
+}
+
+impl RefreshReuseAttempt {
+    pub fn compare(
+        requested: Option<DeviceRefreshAttemptId>,
+        recorded: Option<DeviceRefreshAttemptId>,
+    ) -> Self {
+        match (requested, recorded) {
+            (None, _) => Self::Missing,
+            (Some(_), None) => Self::Unrecorded,
+            (Some(requested), Some(recorded)) if requested == recorded => Self::Same,
+            (Some(_), Some(_)) => Self::Different,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Missing => "missing",
+            Self::Unrecorded => "unrecorded",
+            Self::Same => "same",
+            Self::Different => "different",
+        }
+    }
+}
+
+/// 尝试号（`UUIDv7`）生成到 `now` 过了多久；不是 v7、时间读不出来时为空。
+pub fn refresh_attempt_age_millis(
+    attempt_id: DeviceRefreshAttemptId,
+    now: UtcMillis,
+) -> Option<i64> {
+    let (seconds, nanoseconds) = attempt_id.as_uuid().get_timestamp()?.to_unix();
+    let generated = seconds
+        .checked_mul(1_000)?
+        .checked_add(u64::from(nanoseconds) / 1_000_000)?;
+    now.value().checked_sub(i64::try_from(generated).ok()?)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -281,4 +348,57 @@ pub trait DeviceRevocationTransaction: Send + Sync {
         device_id: DeviceId,
         revoked_at: UtcMillis,
     ) -> PortFuture<'_, RepositoryResult<DeviceRevocationOutcome>>;
+}
+
+#[cfg(test)]
+mod tests {
+    use agent_room_domain::{ids::DeviceRefreshAttemptId, time::UtcMillis};
+    use uuid::{Timestamp, Uuid};
+
+    use super::{RefreshReuseAttempt, refresh_attempt_age_millis};
+
+    fn attempt_at(millis: u64) -> DeviceRefreshAttemptId {
+        let nanoseconds = u32::try_from(millis % 1_000).expect("不到一千毫秒") * 1_000_000;
+        let timestamp = Timestamp::from_unix_time(millis / 1_000, nanoseconds, 0, 0);
+        DeviceRefreshAttemptId::from_uuid(Uuid::new_v7(timestamp))
+    }
+
+    #[test]
+    fn 尝试号的年龄照_uuidv7_里的时间算() {
+        let now = UtcMillis::new(1_765_584_800_415).expect("合法时间");
+        assert_eq!(
+            refresh_attempt_age_millis(attempt_at(1_765_584_799_522), now),
+            Some(893)
+        );
+        // 客户端的钟快了，尝试号比服务器的现在还晚。
+        assert_eq!(
+            refresh_attempt_age_millis(attempt_at(1_765_584_801_000), now),
+            Some(-585)
+        );
+        let not_v7 = DeviceRefreshAttemptId::from_uuid(Uuid::nil());
+        assert_eq!(refresh_attempt_age_millis(not_v7, now), None);
+    }
+
+    #[test]
+    fn 交来的尝试号和当初那一次比() {
+        let first = attempt_at(1_000);
+        let second = attempt_at(2_000);
+        assert_eq!(
+            RefreshReuseAttempt::compare(None, Some(first)),
+            RefreshReuseAttempt::Missing
+        );
+        assert_eq!(
+            RefreshReuseAttempt::compare(Some(first), None),
+            RefreshReuseAttempt::Unrecorded
+        );
+        assert_eq!(
+            RefreshReuseAttempt::compare(Some(first), Some(first)),
+            RefreshReuseAttempt::Same
+        );
+        assert_eq!(
+            RefreshReuseAttempt::compare(Some(second), Some(first)),
+            RefreshReuseAttempt::Different
+        );
+        assert_eq!(RefreshReuseAttempt::Different.as_str(), "different");
+    }
 }

@@ -446,11 +446,19 @@ impl ApiError {
                 "设备认证服务发生内部错误。",
             ),
         };
+        // 判成刷新令牌重用时多记几项那一组令牌的样子（agent-room-ops#180），不带 ID；
+        // 错误汇总只拿 `failure`、`operation` 算指纹，这几项只进样例。
+        let reuse = failure.reuse();
         tracing::warn!(
             correlation.id = %correlation_id.as_uuid(),
             operation = failure.operation(),
             failure = ?failure.kind(),
             step = failure.step(),
+            reuse.behind = reuse.map(|reuse| reuse.generations_behind),
+            reuse.attempt = reuse.map(|reuse| reuse.attempt.as_str()),
+            reuse.attempt_age_ms = reuse.and_then(|reuse| reuse.attempt_age_millis),
+            reuse.consumed_age_ms = reuse.map(|reuse| reuse.consumed_age_millis),
+            reuse.replayable = reuse.map(|reuse| reuse.replayable),
             "设备认证请求失败"
         );
         Self::new(status, code, category, message, correlation_id)

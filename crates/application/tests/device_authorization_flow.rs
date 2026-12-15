@@ -24,8 +24,9 @@ use agent_room_application::{
         IdentifierFactory, MatrixAgentDeviceSessionRevoker, MatrixAgentDeviceSessionTarget,
         MatrixFailure, MatrixFailureKind, MatrixOperation, MatrixResult,
         PendingAgentMatrixDeviceRevocation, PortFuture, PrincipalAccount, PrincipalRegistration,
-        ProfileImportConsent, SecretDigest, SecretFactory, SecretGenerationFailure, SecretValue,
-        StoredDeviceSession, VerifiedOidcDeviceAssertion, VerifiedOidcIdentity,
+        ProfileImportConsent, RefreshReuseAttempt, RefreshReuseEvidence, SecretDigest,
+        SecretFactory, SecretGenerationFailure, SecretValue, StoredDeviceSession,
+        VerifiedOidcDeviceAssertion, VerifiedOidcIdentity, refresh_attempt_age_millis,
     },
 };
 use agent_room_domain::{
@@ -63,6 +64,8 @@ struct MemoryState {
 #[derive(Default)]
 struct MemoryRefreshToken {
     consumed: bool,
+    /// 这一组里的第几代，和数据库的 `sequence` 一样从 0 起。
+    sequence: i64,
     rotation: Option<MemoryRotation>,
 }
 
@@ -154,6 +157,7 @@ impl DeviceSessionStore for MemoryDeviceStore {
                 if let Some(outcome) = replay_same_attempt(&state, token, replacement) {
                     return Ok(outcome);
                 }
+                let evidence = reuse_evidence(&state, token, replacement);
                 let session = state.session.as_mut().ok_or_else(|| {
                     RepositoryError::new("device.refresh", RepositoryErrorKind::CorruptData)
                 })?;
@@ -169,13 +173,16 @@ impl DeviceSessionStore for MemoryDeviceStore {
                 return Ok(DeviceRefreshOutcome::ReuseDetected {
                     device_id: session.device.id(),
                     principal_id: session.account.principal.id(),
+                    evidence: Some(evidence),
                 });
             }
 
+            let sequence = token.sequence;
             state.refresh_tokens.insert(
                 *refresh_token_digest,
                 MemoryRefreshToken {
                     consumed: true,
+                    sequence,
                     rotation: replacement.replay.clone().map(|replay| MemoryRotation {
                         replay,
                         successor: replacement.refresh_token_digest,
@@ -186,7 +193,10 @@ impl DeviceSessionStore for MemoryDeviceStore {
             );
             state.refresh_tokens.insert(
                 replacement.refresh_token_digest,
-                MemoryRefreshToken::default(),
+                MemoryRefreshToken {
+                    sequence: sequence + 1,
+                    ..MemoryRefreshToken::default()
+                },
             );
             state.access_token_digest = Some(replacement.access_token_digest);
             let session = state.session.as_mut().ok_or_else(|| {
@@ -231,6 +241,38 @@ fn replay_same_attempt(
         access_token_digest: rotation.access_token_digest,
         refresh_token_digest: rotation.successor,
     })
+}
+
+/// 和数据库实现一样，在撤销以前记下交来的令牌和它那一组的样子；内存里不记换掉的时间。
+fn reuse_evidence(
+    state: &MemoryState,
+    token: &MemoryRefreshToken,
+    replacement: &DeviceTokenReplacement,
+) -> RefreshReuseEvidence {
+    let latest = state
+        .refresh_tokens
+        .values()
+        .map(|candidate| candidate.sequence)
+        .max()
+        .unwrap_or(token.sequence);
+    let requested = replacement.replay.as_ref().map(|replay| replay.attempt_id);
+    let rotation = token.rotation.as_ref();
+    RefreshReuseEvidence {
+        generations_behind: latest - token.sequence,
+        attempt: RefreshReuseAttempt::compare(
+            requested,
+            rotation.map(|rotation| rotation.replay.attempt_id),
+        ),
+        attempt_age_millis: requested
+            .and_then(|attempt_id| refresh_attempt_age_millis(attempt_id, replacement.issued_at)),
+        consumed_age_millis: 0,
+        replayable: rotation.is_some_and(|rotation| {
+            state
+                .refresh_tokens
+                .get(&rotation.successor)
+                .is_some_and(|successor| !successor.consumed)
+        }),
+    }
 }
 
 impl DeviceRepository for MemoryDeviceStore {
@@ -609,6 +651,12 @@ async fn 旧刷新令牌重用会原子撤销设备和整个_token_族() {
         reuse.kind(),
         DeviceAuthorizationFailureKind::RefreshTokenReuse
     );
+    assert_reuse(reuse, 1, RefreshReuseAttempt::Missing, false);
+    assert!(
+        reuse
+            .reuse()
+            .is_some_and(|evidence| evidence.attempt_age_millis.is_none())
+    );
     assert_device_compromised(&store);
 }
 
@@ -687,6 +735,8 @@ async fn 换一个尝试号使用已轮换的刷新令牌仍按重用撤销设�
         reuse.kind(),
         DeviceAuthorizationFailureKind::RefreshTokenReuse
     );
+    // 尝试号对得上就能重放：日志里要看得出客户端只差尝试号（agent-room-ops#180）。
+    assert_reuse(reuse, 1, RefreshReuseAttempt::Different, true);
     assert_device_compromised(&store);
 }
 
@@ -728,6 +778,7 @@ async fn 新令牌已被下一次轮换消费后重放旧尝试按重用处理()
         reuse.kind(),
         DeviceAuthorizationFailureKind::RefreshTokenReuse
     );
+    assert_reuse(reuse, 2, RefreshReuseAttempt::Same, false);
     assert_device_compromised(&store);
 }
 
@@ -760,6 +811,7 @@ async fn 旧客户端的轮换不能被带尝试号的请求重放() {
         reuse.kind(),
         DeviceAuthorizationFailureKind::RefreshTokenReuse
     );
+    assert_reuse(reuse, 1, RefreshReuseAttempt::Unrecorded, false);
     assert_device_compromised(&store);
 }
 
@@ -845,6 +897,23 @@ async fn refresh_at(
 
 fn attempt_id() -> DeviceRefreshAttemptId {
     DeviceRefreshAttemptId::from_uuid(Uuid::now_v7())
+}
+
+fn assert_reuse(
+    failure: DeviceAuthorizationFailure,
+    generations_behind: i64,
+    attempt: RefreshReuseAttempt,
+    replayable: bool,
+) {
+    let evidence = failure.reuse().expect("判成重用时带着那一组令牌的样子");
+    assert_eq!(
+        (
+            evidence.generations_behind,
+            evidence.attempt,
+            evidence.replayable
+        ),
+        (generations_behind, attempt, replayable)
+    );
 }
 
 fn assert_device_compromised(store: &MemoryDeviceStore) {
