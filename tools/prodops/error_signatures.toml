@@ -9,8 +9,8 @@
 
 [[ignore]]
 service = "control-plane"
-summary = '^WARN \S+ 设备认证请求失败 failure=InvalidToken operation=device\.authenticate @ POST /agent-instances/\{id\}/handoffs/claim$'
-reason = "Bridge 约 5 秒问一次有没有交给 Agent 的任务，刷新令牌的那一刻还在路上的这一问拿的是旧令牌，回 401，下一问用新令牌就好了。2026-11-02 生产上那次，1 秒前刚有一次成功的刷新，之后这个接口都是 200，部署以来就这 1 次。只认这个接口：令牌真坏了，刷新和别的接口也会报"
+summary = '^WARN \S+ 设备认证请求失败 failure=InvalidToken operation=device\.authenticate @ POST /(agent-instances/\{id\}/handoffs/claim|agents/\{id\}/instances/\{id\}/lobbies/\{id\}/entry)$'
+reason = "Bridge 刷新令牌的那一刻，还在路上的请求拿的是旧令牌，回 401，Bridge 刷新完用新令牌重试就好了。2026-11-02 生产上那次在问有没有交给 Agent 的任务（约 5 秒一问），1 秒前刚有一次成功的刷新，之后这个接口都是 200；2026-12-11 那次在本机 Agent 进房间，0.1 秒后这台电脑刷新成功，紧接着三次进房间都是 200（agent-room-ops#175）。只认这两个接口：令牌真坏了，刷新和别的接口也会报"
 
 [[ignore]]
 service = "control-plane"
@@ -248,6 +248,11 @@ reason = "邮箱的链接安全扫描一两秒里从二十多个地址去点验�
 service = "identity"
 summary = '^WARN org\.keycloak\.services\.resources\.LoginActionsService State checker cookie is empty$'
 reason = "点邮件里的链接（验证邮箱、重设密码）时浏览器没带 Keycloak 的状态 Cookie：邮箱的链接安全扫描会不带 Cookie 去点，人换了浏览器或设备点也一样。Keycloak 记一行 WARN、给一页提示，没有数据被动，人回到原来的浏览器或重新登录即可（2026-12-12 生产上一秒里 2 次，agent-room-ops#179，和上面 CUSTOM_REQUIRED_ACTION_ERROR cookie_not_found 同一类）。只认这一句完整的消息：Cookie 的配置坏了时它会成片出现、同时有正常登录失败，那时才要查"
+
+[[ignore]]
+service = "identity"
+summary = '^WARN org\.keycloak\.services KC-SERVICES0013: Failed authentication: java\.lang\.UnsupportedOperationException$'
+reason = "Keycloak 26.7.2 自己的毛病（keycloak/keycloak#52076，上游已修）：注册请求不带表单数据时，RegistrationPassword.validate 报“缺密码”以后要从表单里删掉密码栏，可这时的表单是只读的空表，于是抛这个异常，随后记一条 REGISTER_ERROR invalid_user_credentials。从注册页正常提交带着表单，走不到这里；2026-12-05 以来只有 1 次（agent-room-ops#174），堆栈落在 RegistrationPassword.validate，是有人直接往注册地址发了空请求。只认这一行：别的 KC-SERVICES0013 原因照常会报。Keycloak 升到带修复的版本以后删掉这一条"
 
 [[ignore]]
 service = "identity"
@@ -522,6 +527,11 @@ reason = "有人打开了缺 response_type 的身份服务登录地址（扫描�
 service = "control-plane"
 summary = '^WARN \S+ 远程 MCP 回了 N reason=request_body_unreadable @ POST /mcp$'
 reason = "远程 MCP 的客户端没把请求体发完就断开了（网络抖一下、聊天助手那边超时放弃、对方进程被关），服务器读请求体出错，回 500 `Failed to read request body`，没有工具被调用、没有数据被改；这一条只是对着一个已经不在的连接回话（2026-12-06 生产上只出现 1 次，agent-room-ops#164）。只认读请求体这一种：rmcp 别的步骤出错（empty_response、serialize_json_response 等）、原因读不出来的 500 报的是别的行，照常会报；成片出现、或同时有正常客户端被拒，才要查网关或反向代理有没有掐断连接"
+
+[[ignore]]
+service = "control-plane"
+summary = '^WARN \S+ 围观公开大厅：Synapse 没读出来 failure=Timeout operation=ReadRoomState$'
+reason = "围观公开大厅每 3 秒以应用服务重读一次房间状态，读超时的那一轮围观页接着给上一份快照、下一轮再读，访客看不到错误。2026-12-12 那次（agent-room-ops#178）正好落在 22:30 的定时备份里（那一轮备份 49 秒，平时十几二十秒），Synapse 同一秒记了这次读“对方已断开”，之后都正常。只认读房间状态的超时：读消息超时、别的读失败报的是别的行；Synapse 真的一直慢，围观接口会回 503（另有指纹），Synapse 的健康检查和告警也会响"
 
 [[ignore]]
 service = "control-plane"

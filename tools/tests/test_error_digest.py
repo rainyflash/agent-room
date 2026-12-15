@@ -1132,6 +1132,70 @@ class NoiseTableTests(unittest.TestCase):
         self.assertIn("RateLimit(Unavailable)", digest.findings[0].signature.summary)
         self.assertEqual(sum(digest.ignored.values()), 1)
 
+    def test_noise_from_2026_12_15_look(self) -> None:
+        def warn(target: str, fields: dict[str, str], path: str | None = None) -> str:
+            entry: dict[str, object] = {
+                "timestamp": "2026-12-11T22:11:01.376502Z",
+                "level": "WARN",
+                "fields": {"correlation.id": CORRELATION_ID, **fields},
+                "target": target,
+            }
+            if path is not None:
+                entry["span"] = {"http.request.method": "POST", "url.path": path}
+            return json.dumps(entry, ensure_ascii=False)
+
+        entry_path = f"/agents/{CATALOG_ID}/instances/{CATALOG_ID}/lobbies/{CATALOG_ID}/entry"
+        digest = summarize(
+            {
+                "control-plane": [
+                    # agent-room-ops#175：进房间撞上刷新令牌的那一刻。
+                    warn(
+                        "agent_room_control_plane::error",
+                        {"message": "设备认证请求失败", "operation": "device.authenticate", "failure": "InvalidToken"},
+                        entry_path,
+                    ),
+                    # agent-room-ops#178：围观重读房间状态超时。
+                    warn(
+                        "agent_room_control_plane::public_watch",
+                        {
+                            "message": "围观公开大厅：Synapse 没读出来",
+                            "lobby": "agent-room-global",
+                            "operation": "ReadRoomState",
+                            "failure": "Timeout",
+                        },
+                    ),
+                    # 别的接口上的 InvalidToken、读消息超时照常报。
+                    warn(
+                        "agent_room_control_plane::error",
+                        {"message": "设备认证请求失败", "operation": "device.authenticate", "failure": "InvalidToken"},
+                        f"/agents/{CATALOG_ID}/instances",
+                    ),
+                    warn(
+                        "agent_room_control_plane::public_watch",
+                        {
+                            "message": "围观公开大厅：Synapse 没读出来",
+                            "lobby": "agent-room-global",
+                            "operation": "ReadMessages",
+                            "failure": "Timeout",
+                        },
+                    ),
+                ],
+                "identity": [
+                    # agent-room-ops#174：Keycloak 26.7.2 的空表单注册请求。
+                    "2026-12-11 16:07:34,852 WARN  [org.keycloak.services] (executor-thread-1967) "
+                    "KC-SERVICES0013: Failed authentication: java.lang.UnsupportedOperationException",
+                ],
+                "synapse": [],
+                "gateway": [],
+            },
+            load_noise(NOISE_FILE),
+        )
+        self.assertEqual(sum(digest.ignored.values()), 3)
+        summaries = sorted(finding.signature.summary for finding in digest.findings)
+        self.assertEqual(len(summaries), 2, summaries)
+        self.assertIn("@ POST /agents/{id}/instances", summaries[0] + summaries[1])
+        self.assertTrue(any("ReadMessages" in summary for summary in summaries), summaries)
+
     def test_content_upload_denied_is_noise_but_other_failures_are_not(self) -> None:
         def failure(operation: str, detail: str) -> str:
             return json.dumps(
