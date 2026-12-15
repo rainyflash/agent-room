@@ -90,7 +90,8 @@ pub use devices::{
     DeviceRefreshTokenDerivation, DeviceRegistrationTransaction, DeviceRepository,
     DeviceRevocationOutcome, DeviceRevocationTransaction, DeviceSessionRegistration,
     DeviceSessionStore, DeviceSignature, DeviceTokenReplacement,
-    PendingAgentMatrixDeviceRevocation, StoredDeviceSession,
+    PendingAgentMatrixDeviceRevocation, RefreshReuseAttempt, RefreshReuseEvidence,
+    StoredDeviceSession, refresh_attempt_age_millis,
 };
 pub use handoffs::{
     ClaimTargetedHandoff, HandoffAccessRepository, HandoffAuthorizationSnapshot,

@@ -634,6 +634,7 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
   - 事件触发器按不了标签，提示词让它碰到不带 `prod-error` 的直接结束；云端的 `gh` 用不了 GraphQL，走会话的 GitHub 工具或 `gh api`。
 - Keycloak 的事件（`LOGIN_ERROR` 等）只在 identity 容器日志里，realm 没开存事件；容器日志只回看到上一次部署，Synapse 的大约三天半。
 - 控制面“Agent 请求失败”那条告警带 `step`：失败落在这次操作里的哪一步（存储报的那一步的名字，聊天服务器拒的是 `matrix`）。登记连接（`agent_instance.register`）回冲突的地方有三处（`.replay`、`.binding`、`.instance`），另有唯一约束和聊天服务器两处，以前只记外层的名字，agent-room-ops#35 重开了六次都分不出是哪一处。`step` 不进指纹（同一种错还是同一个 issue），看样例里的那一项。“Agent 口令请求失败”也带（agent-room-ops#122）：规则不许是 `rule`，聊天服务器拒的是 `matrix`，两种的 `failure` 都是 `Forbidden`；噪音规则只认 `rule` 的。别的“某某请求失败”还没带，分不出来时照这个加。
+- “设备认证请求失败”判成刷新令牌重用（`RefreshTokenReuse`）时带几项 `reuse.*`（agent-room-ops#180），在撤销那一组令牌以前读：交来的令牌比最新的早几代（`behind`）、尝试号和当初那一次比（`attempt`：`missing` 没带、`unrecorded` 当初没记、`same`、`different`）、尝试号生成了多久（`attempt_age_ms`）、交来的令牌换掉了多久（`consumed_age_ms`）、尝试号对得上本来能不能重放（`replayable`）。#180 那一次是 `behind` 1、`different`、`replayable` 为真：交来的是刚换掉的那一份、尝试号是另起的。客户端丢了尝试号、读到了上一份令牌、令牌被别处先用了，都是这个样子，光凭这几项分不开；`attempt_age_ms` 看尝试号是不是刚起的，`consumed_age_ms` 看手里那一份旧了多久。只进样例，不进指纹；读在保存点里，读不出来照样撤销，别改成读不出来就不撤。
 
 ### 没人读的 Outbox
 

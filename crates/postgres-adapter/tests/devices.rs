@@ -5,7 +5,8 @@ use agent_room_application::ports::{
     ComputerGrantRecord, ComputerGrantStore, DeviceProofNonceStore, DeviceRefreshOutcome,
     DeviceRefreshReplay, DeviceRefreshReplaySalt, DeviceRegistrationTransaction, DeviceRepository,
     DeviceRevocationOutcome, DeviceRevocationTransaction, DeviceSessionRegistration,
-    DeviceSessionStore, DeviceTokenReplacement, PrincipalRegistration, SecretDigest,
+    DeviceSessionStore, DeviceTokenReplacement, PrincipalRegistration, RefreshReuseAttempt,
+    RefreshReuseEvidence, SecretDigest,
 };
 use agent_room_domain::{
     devices::{Device, DevicePlatform, DevicePublicSigningKey, DeviceTokenFamily},
@@ -294,10 +295,17 @@ async fn 新令牌再次轮换后清空派生盐且迟到的旧尝试按重用�
         &attempted_replacement(67, 68, 3_000, attempt, 14),
     )
     .await;
-    assert!(matches!(
-        late_retry,
-        DeviceRefreshOutcome::ReuseDetected { .. }
-    ));
+    let evidence = reuse_evidence(&late_retry);
+    assert_eq!(
+        (
+            evidence.generations_behind,
+            evidence.attempt,
+            evidence.consumed_age_millis,
+            evidence.replayable,
+        ),
+        (2, RefreshReuseAttempt::Same, 2_000, false),
+        "交来的令牌早两代、尝试号是当初那一次，可下一代已经用过了，不能重放"
+    );
     assert_eq!(
         device_state(&database.runtime, stored.device.id()).await,
         ("revoked".to_owned(), "compromised".to_owned())
@@ -327,7 +335,18 @@ async fn 换一个尝试号重放已轮换的令牌仍提交泄露撤销() {
     )
     .await;
 
-    assert!(matches!(reuse, DeviceRefreshOutcome::ReuseDetected { .. }));
+    // 撤销以前读的：下一代没用过、访问令牌和派生盐都还在，尝试号对得上本来能重放（agent-room-ops#180）。
+    let evidence = reuse_evidence(&reuse);
+    assert_eq!(
+        (
+            evidence.generations_behind,
+            evidence.attempt,
+            evidence.consumed_age_millis,
+            evidence.replayable,
+        ),
+        (1, RefreshReuseAttempt::Different, 1_000, true)
+    );
+    assert!(evidence.attempt_age_millis.is_some());
     assert_eq!(
         device_state(&database.runtime, stored.device.id()).await,
         ("revoked".to_owned(), "compromised".to_owned())
@@ -747,6 +766,13 @@ fn assert_replays(
         original.access_token_expires_at
     );
     assert_eq!(session.device.id(), device_id);
+}
+
+fn reuse_evidence(outcome: &DeviceRefreshOutcome) -> RefreshReuseEvidence {
+    let DeviceRefreshOutcome::ReuseDetected { evidence, .. } = outcome else {
+        panic!("应判成重用：{outcome:?}");
+    };
+    evidence.expect("判成重用时读得出那一组令牌的样子")
 }
 
 fn new_attempt() -> DeviceRefreshAttemptId {
