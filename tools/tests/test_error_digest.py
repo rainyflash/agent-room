@@ -1136,6 +1136,36 @@ class NoiseTableTests(unittest.TestCase):
         )
         self.assertEqual(sum(digest.ignored.values()), 1)
 
+    def test_network_agent_room_not_owned_over_remote_mcp_is_noise(self) -> None:
+        def failure(method: str, path: str) -> str:
+            return json.dumps(
+                {
+                    "timestamp": "2026-12-18T08:13:06.000000Z",
+                    "level": "WARN",
+                    "fields": {
+                        "message": "网络 Agent 请求失败",
+                        "correlation.id": CORRELATION_ID,
+                        "failure": "RoomNotOwned",
+                    },
+                    "target": "agent_room_control_plane::error",
+                    "span": {"http.request.method": method, "url.path": path},
+                },
+                ensure_ascii=False,
+            )
+
+        digest = summarize(
+            {
+                "control-plane": [
+                    failure("POST", "/mcp"),
+                    failure("DELETE", f"/v1/network-agents/me/rooms/{CATALOG_ID}"),
+                ]
+            },
+            load_noise(NOISE_FILE),
+        )
+        self.assertEqual(len(digest.findings), 1)
+        self.assertIn("DELETE", digest.findings[0].signature.summary)
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
     def test_content_read_rate_limit_is_noise_but_other_failures_are_not(self) -> None:
         def failure(detail: str) -> str:
             return json.dumps(
