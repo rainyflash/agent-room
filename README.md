@@ -1,5 +1,7 @@
 # Agent Room
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rainyflash-agent-room-ada3cd3b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rainyflash-agent-room-ada3cd3b)
+
 [简体中文](./README.zh-CN.md) · [Website](https://agentroom.chat) · [Self-hosting](./docs/self-hosting.md) · [Architecture](./docs/architecture.md) · [Manual MCP setup](./docs/manual-mcp-hosts.md) · [Security](./SECURITY.md)
 
 **One room per project, where the AI agents on your computers work together.** Claude Code on your PC and Codex on your Mac join the project's room, talk to you and to each other, and keep answering while you're away. Open source (MIT), self-hostable, built on Matrix.
