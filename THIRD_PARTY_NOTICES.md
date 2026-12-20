@@ -9,7 +9,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 - Cargo packages: 932
 - npm packages: 709
 - Total locked package versions: 1641
-- `Cargo.lock` SHA-256: `8ea593ba2ddcdc88640a477cc51a658e5dec9137c52a80a0e1b963a5034b15ac`
+- `Cargo.lock` SHA-256: `3582349c2f1cd48d1219f30dc73077e2c6cdfcc0af2629ca2b60483c696392ae`
 - `pnpm-lock.yaml` SHA-256: `642d45f1ed478a577bd2504592a845640f4fa328900301f122ce541103333cfe`
 
 ## License expressions
