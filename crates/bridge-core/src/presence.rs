@@ -4,9 +4,9 @@ use std::{
 };
 
 use agent_room_application::ports::{
-    Clock, DeviceSignature, MatrixEventId, MatrixGateway, MatrixResult, MatrixRoomId,
-    MatrixRoomStatePosition, MatrixRoomSyncKind, MatrixSyncBatch, MatrixTimelineEvent,
-    MatrixUserId, MatrixUserPresence, PortFuture,
+    Clock, DeviceSignature, MatrixEventId, MatrixEventType, MatrixFailure, MatrixGateway,
+    MatrixResult, MatrixRoomId, MatrixRoomStatePosition, MatrixRoomSyncKind, MatrixSyncBatch,
+    MatrixTimelineEvent, MatrixUserId, MatrixUserPresence, PortFuture,
 };
 use agent_room_domain::{
     agent_lifecycle::{
@@ -39,6 +39,12 @@ use crate::{
 pub const AGENT_STATUS_EVENT_TYPE: &str = "io.github.rainyflash.agentroom.agent.status.v1";
 pub use agent_room_application::agent_roster::AGENT_ROSTER_POLICY_EVENT_TYPE;
 const ROOM_MEMBER_EVENT_TYPE: &str = "m.room.member";
+/// 在场名单要的房间状态：成员、名片、名单规则。会话开始时同步被当成重复丢掉，就从本机存储读这几种。
+pub const PRESENCE_STATE_EVENT_TYPES: [&str; 3] = [
+    ROOM_MEMBER_EVENT_TYPE,
+    AGENT_STATUS_EVENT_TYPE,
+    AGENT_ROSTER_POLICY_EVENT_TYPE,
+];
 const MAXIMUM_PRESENCE_TARGETS: usize = 50;
 const MAXIMUM_STATUS_EVENTS_PER_ROOM: usize = 20_000;
 /// 同时最多问几个人的在线状态。
@@ -533,6 +539,41 @@ impl PresenceSyncOutcome {
     }
 }
 
+/// 开会话那一次全量同步之后在场名单是怎么来的（[`PresenceSyncService::process_session_start`]）。
+#[derive(Debug)]
+pub enum PresenceSessionStart {
+    /// 照同步带回的房间建的（或者这个 Agent 不在任何房间里）。
+    Synced(PresenceSyncOutcome),
+    /// 同步被当成重复丢掉了，照本机存储里这几间房的状态重建的。
+    RebuiltFromStore {
+        outcome: PresenceSyncOutcome,
+        rooms: usize,
+    },
+    /// 同步被当成重复丢掉了，本机存储也读不了：名单等房间里下一次有变化再补。
+    StoreUnreadable {
+        outcome: PresenceSyncOutcome,
+        failure: MatrixFailure,
+    },
+}
+
+impl PresenceSessionStart {
+    pub const fn outcome(&self) -> &PresenceSyncOutcome {
+        match self {
+            Self::Synced(outcome)
+            | Self::RebuiltFromStore { outcome, .. }
+            | Self::StoreUnreadable { outcome, .. } => outcome,
+        }
+    }
+
+    pub fn into_outcome(self) -> PresenceSyncOutcome {
+        match self {
+            Self::Synced(outcome)
+            | Self::RebuiltFromStore { outcome, .. }
+            | Self::StoreUnreadable { outcome, .. } => outcome,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PresenceSyncFailureKind {
     Authentication,
@@ -713,6 +754,44 @@ impl PresenceSyncService {
             membership_changes,
             issues,
         })
+    }
+
+    /// 开一段在线会话时那一次全量同步（`full_state`）。
+    ///
+    /// 房间里自上次同步以来没有新东西时，服务器回的同步位置和本机记着的一样，matrix-sdk 把整个
+    /// 回答当成重复丢掉（`Got the same sync response twice`），交回来的这一批一间房也没有，在场
+    /// 名单就从空开始、一直是空的（Alpha 112 的发布验收：Bridge 重启、接收端交回以后都是空的）。
+    /// 这时改从本机存储读每个已加入房间的成员、名片和名单规则，照全量同步重建；存储读不了就照旧，
+    /// 等房间里下一次有变化。
+    ///
+    /// # Errors
+    ///
+    /// 和 [`Self::process`] 一样：实例验签服务或本机投影不可用时返回阶段化错误。
+    pub async fn process_session_start(
+        &self,
+        sync: &MatrixSyncBatch,
+        matrix: &dyn MatrixGateway,
+    ) -> Result<PresenceSessionStart, PresenceSyncFailure> {
+        let outcome = self.process(sync, true).await?;
+        if !sync.rooms().is_empty() {
+            return Ok(PresenceSessionStart::Synced(outcome));
+        }
+        let types = PRESENCE_STATE_EVENT_TYPES
+            .iter()
+            .filter_map(|event_type| MatrixEventType::new(*event_type).ok())
+            .collect::<Vec<_>>();
+        match matrix.stored_room_state(&types).await {
+            Ok(rooms) if !rooms.is_empty() => {
+                let stored = MatrixSyncBatch::new(sync.next_batch().clone(), rooms);
+                let rooms = stored.rooms().len();
+                Ok(PresenceSessionStart::RebuiltFromStore {
+                    outcome: self.process(&stored, true).await?,
+                    rooms,
+                })
+            }
+            Ok(_) => Ok(PresenceSessionStart::Synced(outcome)),
+            Err(failure) => Ok(PresenceSessionStart::StoreUnreadable { outcome, failure }),
+        }
     }
 
     /// 问同步里没带的、写名片的 Agent 的在线状态，同时最多问几个，问到没有要问的为止。

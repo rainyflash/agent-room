@@ -7,10 +7,13 @@ use std::{
 };
 
 use agent_room_application::ports::{
-    Clock, DeviceProofVerifier, DeviceSignature, MatrixEventId, MatrixEventType, MatrixFailure,
-    MatrixFailureKind, MatrixOperation, MatrixResult, MatrixRoomId, MatrixRoomStatePosition,
-    MatrixRoomSync, MatrixRoomSyncKind, MatrixSyncBatch, MatrixSyncToken, MatrixTimelineEvent,
-    MatrixUserId, MatrixUserPresence, PortFuture,
+    Clock, DeviceProofVerifier, DeviceSignature, MatrixAcceptedEvent, MatrixBackfillPage,
+    MatrixBackfillRequest, MatrixCreateRoom, MatrixDeviceId, MatrixEvent, MatrixEventId,
+    MatrixEventType, MatrixFailure, MatrixFailureKind, MatrixGateway, MatrixOperation,
+    MatrixReceipt, MatrixResult, MatrixRoomAliasLocalpart, MatrixRoomId, MatrixRoomStatePosition,
+    MatrixRoomSync, MatrixRoomSyncKind, MatrixSessionMetadata, MatrixStateEvent, MatrixSyncBatch,
+    MatrixSyncRequest, MatrixSyncToken, MatrixTimelineEvent, MatrixUserId, MatrixUserPresence,
+    PortFuture,
 };
 use agent_room_bridge_core::{
     agent_verification::{
@@ -18,10 +21,10 @@ use agent_room_bridge_core::{
         AgentEventAuthenticationFailureKind, AgentEventAuthenticator,
     },
     presence::{
-        MatrixPresenceReader, PresenceLeasePolicy, PresenceProjectionBatch,
-        PresenceProjectionFailure, PresenceProjectionRepository, PresenceQuery,
-        PresenceRoomProjectionMode, PresenceSyncDependencies, PresenceSyncFailureKind,
-        PresenceSyncIssueReason, PresenceSyncService,
+        MatrixPresenceReader, PRESENCE_STATE_EVENT_TYPES, PresenceLeasePolicy,
+        PresenceProjectionBatch, PresenceProjectionFailure, PresenceProjectionRepository,
+        PresenceQuery, PresenceRoomProjectionMode, PresenceSessionStart, PresenceSyncDependencies,
+        PresenceSyncFailureKind, PresenceSyncIssueReason, PresenceSyncService,
     },
 };
 use agent_room_domain::{
@@ -731,4 +734,208 @@ fn sign_payload(signing_key: &Ed25519DeviceSigningKey, payload: &mut Value) {
 
 fn room_id() -> MatrixRoomId {
     MatrixRoomId::new("!lobby:matrix.test").expect("房间标识有效")
+}
+
+/// 只答本机存储那一问的 Matrix 网关：会话开始的全量同步被当成重复丢掉以后，名单从这里重建。
+struct 本机存储网关 {
+    metadata: MatrixSessionMetadata,
+    rooms: Result<Vec<MatrixRoomSync>, MatrixFailureKind>,
+    asked: Mutex<Vec<Vec<String>>>,
+}
+
+impl 本机存储网关 {
+    fn new(rooms: Result<Vec<MatrixRoomSync>, MatrixFailureKind>) -> Self {
+        Self {
+            metadata: MatrixSessionMetadata::new(
+                MatrixUserId::new(ACTOR_MATRIX_ID).expect("用户标识有效"),
+                MatrixDeviceId::new("PRESENCE").expect("设备标识有效"),
+            ),
+            rooms,
+            asked: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+fn 不该调用<'a, T: Send + 'a>() -> PortFuture<'a, MatrixResult<T>> {
+    Box::pin(async {
+        Err(MatrixFailure::new(
+            MatrixOperation::Sync,
+            MatrixFailureKind::NotFound,
+        ))
+    })
+}
+
+impl MatrixGateway for 本机存储网关 {
+    fn metadata(&self) -> &MatrixSessionMetadata {
+        &self.metadata
+    }
+    fn sync_once<'a>(
+        &'a self,
+        _: &'a MatrixSyncRequest,
+    ) -> PortFuture<'a, MatrixResult<MatrixSyncBatch>> {
+        不该调用()
+    }
+    fn create_room<'a>(
+        &'a self,
+        _: &'a MatrixCreateRoom,
+    ) -> PortFuture<'a, MatrixResult<MatrixRoomId>> {
+        不该调用()
+    }
+    fn resolve_room_alias<'a>(
+        &'a self,
+        _: &'a MatrixRoomAliasLocalpart,
+    ) -> PortFuture<'a, MatrixResult<MatrixRoomId>> {
+        不该调用()
+    }
+    fn invite<'a>(
+        &'a self,
+        _: &'a MatrixRoomId,
+        _: &'a MatrixUserId,
+    ) -> PortFuture<'a, MatrixResult<()>> {
+        不该调用()
+    }
+    fn join<'a>(&'a self, _: &'a MatrixRoomId) -> PortFuture<'a, MatrixResult<()>> {
+        不该调用()
+    }
+    fn leave<'a>(&'a self, _: &'a MatrixRoomId) -> PortFuture<'a, MatrixResult<()>> {
+        不该调用()
+    }
+    fn send_event<'a>(
+        &'a self,
+        _: &'a MatrixRoomId,
+        _: &'a MatrixEvent,
+    ) -> PortFuture<'a, MatrixResult<MatrixAcceptedEvent>> {
+        不该调用()
+    }
+    fn send_state_event<'a>(
+        &'a self,
+        _: &'a MatrixRoomId,
+        _: &'a MatrixStateEvent,
+    ) -> PortFuture<'a, MatrixResult<MatrixEventId>> {
+        不该调用()
+    }
+    fn send_receipt<'a>(
+        &'a self,
+        _: &'a MatrixRoomId,
+        _: &'a MatrixReceipt,
+    ) -> PortFuture<'a, MatrixResult<()>> {
+        不该调用()
+    }
+    fn backfill<'a>(
+        &'a self,
+        _: &'a MatrixRoomId,
+        _: &'a MatrixBackfillRequest,
+    ) -> PortFuture<'a, MatrixResult<MatrixBackfillPage>> {
+        不该调用()
+    }
+    fn stored_room_state<'a>(
+        &'a self,
+        event_types: &'a [MatrixEventType],
+    ) -> PortFuture<'a, MatrixResult<Vec<MatrixRoomSync>>> {
+        self.asked.lock().expect("记录锁可用").push(
+            event_types
+                .iter()
+                .map(|event_type| event_type.as_str().to_owned())
+                .collect(),
+        );
+        let rooms = self.rooms.clone();
+        Box::pin(async move {
+            rooms.map_err(|kind| MatrixFailure::new(MatrixOperation::ReadRoomState, kind))
+        })
+    }
+}
+
+fn 被丢掉的全量同步() -> MatrixSyncBatch {
+    MatrixSyncBatch::new(
+        MatrixSyncToken::new("presence-sync").expect("同步游标有效"),
+        Vec::new(),
+    )
+}
+
+fn 存储里的房间(fixture: &测试夹具) -> MatrixRoomSync {
+    sync_with_state(vec![
+        membership_event("join"),
+        signed_status_event(
+            &fixture.signing_key,
+            "$status:matrix.test",
+            "working",
+            NOW_RFC3339,
+            EXPIRY_RFC3339,
+            10,
+        ),
+    ])
+    .rooms()[0]
+        .clone()
+}
+
+#[tokio::test]
+async fn 会话开始的全量同步被当成重复丢掉时名单照本机存储重建() {
+    let fixture = 测试夹具::new();
+    let store = 本机存储网关::new(Ok(vec![存储里的房间(&fixture)]));
+
+    let start = fixture
+        .service()
+        .process_session_start(&被丢掉的全量同步(), &store)
+        .await
+        .expect("重建成功");
+
+    let PresenceSessionStart::RebuiltFromStore { outcome, rooms } = start else {
+        panic!("应当照本机存储重建：{start:?}");
+    };
+    assert_eq!(rooms, 1);
+    assert_eq!(outcome.accepted_statuses(), 1);
+    assert_eq!(outcome.membership_changes(), 1);
+    assert_eq!(
+        store.asked.lock().expect("记录锁可用").as_slice(),
+        [PRESENCE_STATE_EVENT_TYPES.map(str::to_owned).to_vec()],
+        "只读名单要的三种状态"
+    );
+    let batches = fixture
+        .projections
+        .batches
+        .lock()
+        .expect("Presence 投影记录锁可用");
+    let room = &batches.last().expect("重建写了投影").rooms()[0];
+    assert_eq!(room.mode(), PresenceRoomProjectionMode::Replace);
+    assert!(room.memberships()[0].joined());
+    assert_eq!(
+        room.presences()[0].identity().matrix_user_id().as_str(),
+        ACTOR_MATRIX_ID
+    );
+}
+
+#[tokio::test]
+async fn 会话开始的全量同步带着房间时不去读本机存储() {
+    let fixture = 测试夹具::new();
+    let store = 本机存储网关::new(Ok(Vec::new()));
+    let sync = sync_with_state(vec![membership_event("join")]);
+
+    let start = fixture
+        .service()
+        .process_session_start(&sync, &store)
+        .await
+        .expect("照同步建名单");
+
+    assert!(
+        matches!(start, PresenceSessionStart::Synced(_)),
+        "{start:?}"
+    );
+    assert!(store.asked.lock().expect("记录锁可用").is_empty());
+}
+
+#[tokio::test]
+async fn 本机存储读不了时照旧并说出原因() {
+    let fixture = 测试夹具::new();
+    let store = 本机存储网关::new(Err(MatrixFailureKind::DependencyUnavailable));
+
+    let start = fixture
+        .service()
+        .process_session_start(&被丢掉的全量同步(), &store)
+        .await
+        .expect("读不了存储不算同步失败");
+
+    let PresenceSessionStart::StoreUnreadable { failure, .. } = start else {
+        panic!("应当说存储读不了：{start:?}");
+    };
+    assert_eq!(failure.kind(), MatrixFailureKind::DependencyUnavailable);
 }

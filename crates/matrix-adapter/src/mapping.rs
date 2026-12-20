@@ -6,7 +6,9 @@ use agent_room_application::ports::{
 };
 use agent_room_domain::agent_lifecycle::MatrixPresenceState;
 use matrix_sdk::{
-    deserialized_responses::{TimelineEvent, VerificationLevel, VerificationState},
+    deserialized_responses::{
+        RawAnySyncOrStrippedState, TimelineEvent, VerificationLevel, VerificationState,
+    },
     ruma::{
         events::{AnySyncEphemeralRoomEvent, presence::PresenceEvent},
         serde::Raw,
@@ -266,6 +268,33 @@ fn map_raw_event<T>(
     .map_err(|_| invalid_response_failure(operation))
 }
 
+/// 本机存储里一个已加入房间的状态，拼成全量同步里的那一间：没有时间线，状态就是给出的这些。
+///
+/// 存储里也可能有房间的邀请状态（`Stripped`），已加入的房间用不着，跳过。
+pub(crate) fn map_stored_room_state(
+    room_id: &str,
+    events: &[RawAnySyncOrStrippedState],
+) -> MatrixResult<MatrixRoomSync> {
+    let state = events
+        .iter()
+        .filter_map(|event| match event {
+            RawAnySyncOrStrippedState::Sync(raw) => {
+                Some(map_raw_event(raw, MatrixOperation::ReadRoomState))
+            }
+            RawAnySyncOrStrippedState::Stripped(_) => None,
+        })
+        .collect::<MatrixResult<Vec<_>>>()?;
+    Ok(MatrixRoomSync::new(
+        MatrixRoomId::new(room_id.to_owned())
+            .map_err(|_| invalid_response_failure(MatrixOperation::ReadRoomState))?,
+        MatrixRoomSyncKind::Joined,
+        false,
+        None,
+        Vec::new(),
+        state,
+    ))
+}
+
 fn map_room_id(value: &str) -> MatrixResult<MatrixRoomId> {
     MatrixRoomId::new(value.to_owned()).map_err(|_| invalid_response_failure(MatrixOperation::Sync))
 }
@@ -330,10 +359,39 @@ mod tests {
     };
 
     use super::{
-        MatrixOperation, SenderTrustUpgrades, map_presence, map_raw_event, map_timeline_event,
-        map_typing,
+        MatrixOperation, SenderTrustUpgrades, map_presence, map_raw_event, map_stored_room_state,
+        map_timeline_event, map_typing,
     };
+    use agent_room_application::ports::MatrixRoomSyncKind;
     use agent_room_domain::agent_lifecycle::MatrixPresenceState;
+    use matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState;
+
+    #[test]
+    fn 本机存储里的房间状态拼成全量同步里已加入的那一间_邀请状态跳过() {
+        let member = RawAnySyncOrStrippedState::Sync(
+            Raw::from_json_string(
+                r#"{"type":"m.room.member","state_key":"@agent:matrix.test","sender":"@agent:matrix.test","event_id":"$member","origin_server_ts":1,"content":{"membership":"join"}}"#
+                    .to_owned(),
+            )
+            .expect("原始 JSON 有效"),
+        );
+        let stripped = RawAnySyncOrStrippedState::Stripped(
+            Raw::from_json_string(
+                r#"{"type":"m.room.member","state_key":"@other:matrix.test","sender":"@other:matrix.test","content":{"membership":"invite"}}"#
+                    .to_owned(),
+            )
+            .expect("原始 JSON 有效"),
+        );
+
+        let room =
+            map_stored_room_state("!room:matrix.test", &[member, stripped]).expect("拼得出来");
+
+        assert_eq!(room.room_id().as_str(), "!room:matrix.test");
+        assert_eq!(room.kind(), MatrixRoomSyncKind::Joined);
+        assert!(room.timeline().is_empty());
+        assert_eq!(room.state().len(), 1);
+        assert_eq!(room.state()[0].state_key(), Some("@agent:matrix.test"));
+    }
 
     #[test]
     fn 在线状态只认三种标准状态_读不出来的跳过() {
