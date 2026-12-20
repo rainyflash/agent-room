@@ -11,10 +11,10 @@ use agent_room_application::ports::{
     MatrixEventType, MatrixFailure, MatrixFailureKind, MatrixGateway, MatrixLogin, MatrixOperation,
     MatrixPowerLevel, MatrixReceipt, MatrixReceiptKind, MatrixResult, MatrixRoomAccess,
     MatrixRoomAliasLocalpart, MatrixRoomAuthority, MatrixRoomAuthorityGateway,
-    MatrixRoomEncryption, MatrixRoomId, MatrixRoomKind, MatrixRoomPreset, MatrixRoomVisibility,
-    MatrixSession, MatrixSessionMetadata, MatrixStateEvent, MatrixStateKey, MatrixSyncBatch,
-    MatrixSyncRequest, MatrixTimelineEvent, MatrixUserId, MatrixUserPresence, PortFuture,
-    SecretValue,
+    MatrixRoomEncryption, MatrixRoomId, MatrixRoomKind, MatrixRoomPreset, MatrixRoomSync,
+    MatrixRoomVisibility, MatrixSession, MatrixSessionMetadata, MatrixStateEvent, MatrixStateKey,
+    MatrixSyncBatch, MatrixSyncRequest, MatrixTimelineEvent, MatrixUserId, MatrixUserPresence,
+    PortFuture, SecretValue,
 };
 use agent_room_application::room_agent_roles::crew::RoomStateEvent;
 use agent_room_bridge_core::handoffs::{
@@ -75,7 +75,7 @@ use crate::{
     configuration::{MatrixSdkConfiguration, MatrixSdkStoreConfiguration},
     error::{dependency_unavailable, map_build_error, map_http_error, map_sdk_error},
     handoff::MatrixSdkHandoffGateway,
-    mapping::{map_backfill, map_sync_response, map_timeline_event},
+    mapping::{map_backfill, map_stored_room_state, map_sync_response, map_timeline_event},
     owner::{AgentOwner, accept_known_owner_identity},
     room_key_requests::RoomKeyRequester,
     store_recovery::{
@@ -785,6 +785,29 @@ impl MatrixGateway for MatrixSdkGateway {
                 operation,
             )
             .await
+        })
+    }
+
+    fn stored_room_state<'a>(
+        &'a self,
+        event_types: &'a [MatrixEventType],
+    ) -> PortFuture<'a, MatrixResult<Vec<MatrixRoomSync>>> {
+        Box::pin(async move {
+            let mut rooms = Vec::new();
+            for room in self.client.joined_rooms() {
+                let mut events = Vec::new();
+                for event_type in event_types {
+                    events.extend(
+                        room.get_state_events(StateEventType::from(event_type.as_str()))
+                            .await
+                            .map_err(|error| {
+                                map_sdk_error(MatrixOperation::ReadRoomState, &error)
+                            })?,
+                    );
+                }
+                rooms.push(map_stored_room_state(room.room_id().as_str(), &events)?);
+            }
+            Ok(rooms)
         })
     }
 

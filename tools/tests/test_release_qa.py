@@ -268,6 +268,25 @@ class ReleaseQaHelpers(unittest.TestCase):
                 acceptance.join()
             self.assertFalse((acceptance.qa / "joined.private.json").exists())
 
+    def test_a_join_still_connecting_resumes_the_same_profile_instead_of_making_another(self):
+        # Alpha 112: a fresh device took about 35 s to open the QA room; `join` gave up after 30 s.
+        with tempfile.TemporaryDirectory() as directory:
+            acceptance = release_qa.Acceptance.__new__(release_qa.Acceptance)
+            acceptance.qa = Path(directory)
+            acceptance.agent_name, acceptance.room_id, acceptance.catalog_id = "发布验收 Cursor", "!qa", "qa-catalog"
+            identity = {"agent": {"agentId": "a"}, "roomCatalogId": "qa-catalog"}
+            starting = release_qa.ReleaseFailure("x 失败：{'code': 'cli.connection.starting', 'retryable': True}")
+            acceptance.cli = mock.Mock(side_effect=[{"submissionId": "p1"}, starting, starting, {"identity": identity}])
+            with mock.patch.object(release_qa.time, "sleep"):
+                acceptance.join()
+            calls = [call.args for call in acceptance.cli.call_args_list]
+            self.assertEqual(calls[0], ("id",))
+            self.assertEqual(calls[1][0], "join")
+            self.assertEqual(calls[2:], [("--profile", "p1", "resume")] * 2)
+            joined = json.loads((acceptance.qa / "joined.private.json").read_text(encoding="utf-8"))
+            self.assertEqual(joined, {"profileId": "p1", "identity": identity})
+            self.assertTrue((acceptance.qa / "invitation.json").exists())
+
     def test_baseline_is_recorded_once_and_reused(self):
         with tempfile.TemporaryDirectory() as directory:
             acceptance = release_qa.Acceptance.__new__(release_qa.Acceptance)

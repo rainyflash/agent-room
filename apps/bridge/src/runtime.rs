@@ -58,8 +58,8 @@ use agent_room_bridge_core::{
     },
     presence::{
         PresenceLeasePolicy, PresenceProjectionFailureKind, PresenceProjectionRepository,
-        PresenceSyncDependencies, PresenceSyncFailure, PresenceSyncFailureKind,
-        PresenceSyncService,
+        PresenceSessionStart, PresenceSyncDependencies, PresenceSyncFailure,
+        PresenceSyncFailureKind, PresenceSyncService,
     },
     reconnect::{ReconnectBackoff, ReconnectPolicy, SessionRefreshPlan},
     room_directory::ControlPlaneRoomDirectoryGateway,
@@ -1671,6 +1671,22 @@ fn spawn_targeted_handoff_worker_with_policy(
     TargetedHandoffWorker { task, shutdown }
 }
 
+/// 会话开始那次全量同步被 matrix-sdk 当成重复丢掉时说一声：名单是照本机存储重建的，还是没能重建。
+fn note_presence_session_start(start: &PresenceSessionStart) {
+    match start {
+        PresenceSessionStart::Synced(_) => {}
+        PresenceSessionStart::RebuiltFromStore { outcome, rooms } => tracing::info!(
+            rooms,
+            accepted_statuses = outcome.accepted_statuses(),
+            "会话开始的全量同步被当成重复丢掉，在场名单照本机存储重建"
+        ),
+        PresenceSessionStart::StoreUnreadable { failure, .. } => tracing::warn!(
+            failure_kind = ?failure.kind(),
+            "会话开始的全量同步被当成重复丢掉，本机存储也读不了；在场名单等房间里下一次有变化再补"
+        ),
+    }
+}
+
 async fn sync_agent_online(
     runtime: &AgentSessionRuntime,
     online: &mut AgentOnlineSession,
@@ -1686,11 +1702,21 @@ async fn sync_agent_online(
         .await
         .map_err(AgentOnlineFailure::Matrix)?;
     online.typing.record(&batch);
-    let presence = runtime
-        .presence
-        .process(&batch, full_state)
-        .await
-        .map_err(AgentOnlineFailure::PresenceSync)?;
+    let presence = if full_state {
+        let start = runtime
+            .presence
+            .process_session_start(&batch, online.matrix.as_ref())
+            .await
+            .map_err(AgentOnlineFailure::PresenceSync)?;
+        note_presence_session_start(&start);
+        start.into_outcome()
+    } else {
+        runtime
+            .presence
+            .process(&batch, false)
+            .await
+            .map_err(AgentOnlineFailure::PresenceSync)?
+    };
     tracing::debug!(
         accepted_statuses = presence.accepted_statuses(),
         membership_changes = presence.membership_changes(),

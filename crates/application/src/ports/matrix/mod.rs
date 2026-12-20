@@ -326,6 +326,24 @@ pub trait MatrixGateway: Send + Sync {
         })
     }
 
+    /// 本机存储里每个已加入房间此刻的状态，只读给出的这几种类型，当成一次全量同步里的房间交回。
+    ///
+    /// matrix-sdk 收到和上次一样的同步位置时把整个回答当成重复丢掉：重连时房间里自上次同步以来
+    /// 没有新东西，要的全量同步就是空的，在场名单就一直是空的。Bridge 这时改从本机存储重建
+    /// （`apps/bridge` 的 `sync_agent_online`）。默认不支持。
+    fn stored_room_state<'a>(
+        &'a self,
+        event_types: &'a [MatrixEventType],
+    ) -> PortFuture<'a, MatrixResult<Vec<MatrixRoomSync>>> {
+        let _ = event_types;
+        Box::pin(async {
+            Err(MatrixFailure::new(
+                MatrixOperation::ReadRoomState,
+                MatrixFailureKind::NotFound,
+            ))
+        })
+    }
+
     /// 马上报自己的在线状态（`PUT /presence/{userId}/status`），不等下一次同步。
     ///
     /// Synapse 每个用户 10 秒只认一次，多了回限速；下一次同步带的状态会盖掉它。默认不支持。

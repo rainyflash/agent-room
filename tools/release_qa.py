@@ -103,6 +103,9 @@ def clean_env() -> dict[str, str]:
     return {key: value for key, value in os.environ.items() if not key.startswith("AGENT_ROOM_")
             and not key.upper().startswith("CLAUDE") and key.upper() not in task_variables}
 IDLE_OBSERVATION_SECONDS = 66
+# `join` stops waiting for the connection after 30 s; on a fresh device the QA room takes longer to open.
+JOIN_RESUME_TRIES = 6
+JOIN_RESUME_PAUSE_SECONDS = 20
 # How long to wait for one host turn (doctor, or a QA message's reply): the receiver gives the host up to
 # 10 minutes (`HOST_TIME_LIMIT` in crates/agent-reception/src/host.rs), plus time to send and confirm the reply.
 HOST_WAIT_SECONDS = 12 * 60
@@ -567,10 +570,35 @@ class Acceptance:
             raise ReleaseFailure("无法生成验收会话标识。")
         invite = {"version": 1, "sessionKey": identifier, "displayName": self.agent_name,
                   "roomId": self.room_id, "catalogId": self.catalog_id}
-        joined = self.cli("join", "--invite", encode_invite(invite))
+        try:
+            joined = self.cli("join", "--invite", encode_invite(invite))
+        except ReleaseFailure as failure:
+            if "cli.connection.starting" not in str(failure):
+                raise
+            joined = self.resume_joined(identifier)
         self.save("invitation.json", invite)
         self.save("joined.private.json", joined)
         print(json.dumps({"profileId": joined["profileId"], "agentId": joined["identity"]["agent"]["agentId"]}))
+
+    def resume_joined(self, profile_id: str) -> dict[str, Any]:
+        """Finish a `join` whose connection was still starting when the CLI stopped waiting (30 s).
+
+        A freshly authorized device needs about 35 s to open the QA room (its long history, the key requests;
+        Alpha 112), so `join` answered cli.connection.starting with the identity already saved. Running `join`
+        again makes another persona each time; the CLI's hint is to resume the same profile, so do that."""
+        for attempt in range(1, JOIN_RESUME_TRIES + 1):
+            try:
+                resumed = self.cli("--profile", profile_id, "resume", timeout=90)
+            except ReleaseFailure as failure:
+                if "cli.connection.starting" not in str(failure) or attempt == JOIN_RESUME_TRIES:
+                    raise
+                time.sleep(JOIN_RESUME_PAUSE_SECONDS)
+                continue
+            if resumed["identity"]["roomCatalogId"] != self.catalog_id:
+                raise ReleaseFailure("加入时还在连接，恢复出来的人物不在这次的验收房间里。")
+            print("加入时连接还没就绪，已照命令行的提示用同一个人物接着连上。", flush=True)
+            return {"profileId": profile_id, "identity": resumed["identity"]}
+        raise ReleaseFailure("加入以后人物一直连不上。")
 
     def joined(self) -> dict[str, Any]:
         return load(self.path("joined.private.json"))
