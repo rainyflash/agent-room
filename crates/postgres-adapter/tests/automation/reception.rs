@@ -277,7 +277,7 @@ async fn transferred_pending_reply_keeps_submission_and_consumption() {
     assert_refused(
         &repositories,
         &send,
-        "reception_run",
+        "reception_run.inactive",
         "draining owner cannot send again",
     )
     .await;
@@ -331,7 +331,7 @@ async fn transferred_pending_reply_keeps_submission_and_consumption() {
     assert_refused(
         &repositories,
         &retried,
-        "reception_run",
+        "reception_run.undeclared",
         "undeclared submission rejected",
     )
     .await;

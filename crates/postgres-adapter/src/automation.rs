@@ -372,33 +372,68 @@ async fn require_reception_owner(
         .bind(request.attempt.agent_instance_id.map(AgentInstanceId::as_uuid)).bind(request.reception_run_id)
         .bind(request.submission_id.to_string()).fetch_one(&mut **transaction).await.map_err(|error| map_sqlx_error(OPERATION, &error))?;
     if !permitted {
-        let registered: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM agent_room.reception_execution WHERE agent_id=$1 AND catalog_id=$2)",
+        // 上面那一句四样都对上才放行，所以前三样都对得上时，没对上的就是这一句没登记过。
+        let gate = sqlx::query_as::<_, (bool, bool, bool)>(
+            r"SELECT state='active', run_id IS NOT DISTINCT FROM $3, COALESCE(instance_id=$4, false)
+              FROM agent_room.reception_execution WHERE agent_id=$1 AND catalog_id=$2",
         )
         .bind(request.attempt.agent_id.as_uuid())
         .bind(request.attempt.room_catalog_id.as_uuid())
-        .fetch_one(&mut **transaction)
+        .bind(request.reception_run_id)
+        .bind(
+            request
+                .attempt
+                .agent_instance_id
+                .map(AgentInstanceId::as_uuid),
+        )
+        .fetch_optional(&mut **transaction)
         .await
-        .map_err(|error| map_sqlx_error(OPERATION, &error))?;
+        .map_err(|error| map_sqlx_error(OPERATION, &error))?
+        .map(|(active, same_run, same_instance)| ReceptionGate {
+            active,
+            same_run,
+            same_instance,
+        });
         return Err(RepositoryError::new(
-            reception_refusal(registered, request.reception_run_id),
+            reception_refusal(gate, request.reception_run_id),
             RepositoryErrorKind::Forbidden,
         ));
     }
     Ok(())
 }
 
+/// 这间房登记着的后台回复，和这次请求对不对得上（被拦下以后才读，只为说清是哪一道关）。
+#[derive(Debug, Clone, Copy)]
+struct ReceptionGate {
+    active: bool,
+    same_run: bool,
+    same_instance: bool,
+}
+
 /// 被后台回复这道关挡下时是哪一种，记进日志的 `step`（agent-room-ops#158）：
 /// - `outside_reception`：这间房登记了后台回复，这一句却不是后台回复那一轮发的（Agent 自己的
 ///   MCP 或命令行会话带上了授权号）。这是有意的拒绝：开着后台回复时授权只给那一轮用。
-/// - `reception_run`：带着后台回复的一轮来的，可这一轮不是此刻生效的那一轮，或者这一句不是它
-///   登记过要发的那一句。被移交、停下的旧一轮会撞上，真被误拦也落在这里。
+/// - `reception_run.*`：带着后台回复的一轮来的，被拦在哪一项上：
+///   `inactive` 登记着的那一轮此刻不在跑（正在移交、已经停下）；`other_run` 此刻生效的是另一轮
+///   （被接管了，旧的一轮晚了一步）；`other_instance` 登记在另一个 Agent 连接上；`undeclared`
+///   这一轮对得上，可这一句不是它登记过要发（`pending`）或要重发（`retry`）的那一句。前三种是
+///   被移交、停下的旧一轮撞上，最后一种更像接收端自己的进度和发出去的对不上。
 /// - `no_reception`：带着后台回复的一轮来的，可这间房已经没有登记后台回复了。
-const fn reception_refusal(registered: bool, reception_run_id: Option<uuid::Uuid>) -> &'static str {
-    match (registered, reception_run_id) {
-        (true, None) => "automation_grant.consume.outside_reception",
-        (true, Some(_)) => "automation_grant.consume.reception_run",
-        (false, _) => "automation_grant.consume.no_reception",
+const fn reception_refusal(
+    gate: Option<ReceptionGate>,
+    reception_run_id: Option<uuid::Uuid>,
+) -> &'static str {
+    match (gate, reception_run_id) {
+        (None, _) => "automation_grant.consume.no_reception",
+        (Some(_), None) => "automation_grant.consume.outside_reception",
+        (Some(gate), Some(_)) if !gate.active => "automation_grant.consume.reception_run.inactive",
+        (Some(gate), Some(_)) if !gate.same_run => {
+            "automation_grant.consume.reception_run.other_run"
+        }
+        (Some(gate), Some(_)) if !gate.same_instance => {
+            "automation_grant.consume.reception_run.other_instance"
+        }
+        (Some(_), Some(_)) => "automation_grant.consume.reception_run.undeclared",
     }
 }
 
@@ -1094,22 +1129,62 @@ const fn corrupt_data(operation: &'static str) -> RepositoryError {
 
 #[cfg(test)]
 mod tests {
-    use super::reception_refusal;
+    use super::{ReceptionGate, reception_refusal};
 
     #[test]
     fn reception_refusals_name_which_gate_said_no() {
         let run = Some(uuid::Uuid::now_v7());
+        let current = ReceptionGate {
+            active: true,
+            same_run: true,
+            same_instance: true,
+        };
         assert_eq!(
-            reception_refusal(true, None),
+            reception_refusal(Some(current), None),
             "automation_grant.consume.outside_reception"
         );
         assert_eq!(
-            reception_refusal(true, run),
-            "automation_grant.consume.reception_run"
-        );
-        assert_eq!(
-            reception_refusal(false, run),
+            reception_refusal(None, run),
             "automation_grant.consume.no_reception"
         );
+        let cases = [
+            (
+                ReceptionGate {
+                    active: false,
+                    ..current
+                },
+                "inactive",
+            ),
+            (
+                ReceptionGate {
+                    same_run: false,
+                    ..current
+                },
+                "other_run",
+            ),
+            (
+                ReceptionGate {
+                    same_instance: false,
+                    ..current
+                },
+                "other_instance",
+            ),
+            (current, "undeclared"),
+            // 停下的旧一轮多半几样都对不上：先说“不在跑”。
+            (
+                ReceptionGate {
+                    active: false,
+                    same_run: false,
+                    same_instance: false,
+                },
+                "inactive",
+            ),
+        ];
+        for (gate, step) in cases {
+            assert_eq!(
+                reception_refusal(Some(gate), run),
+                format!("automation_grant.consume.reception_run.{step}")
+            );
+        }
     }
 }
