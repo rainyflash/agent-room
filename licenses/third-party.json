@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "inputs": {
     "Cargo.lock": "8ea593ba2ddcdc88640a477cc51a658e5dec9137c52a80a0e1b963a5034b15ac",
-    "pnpm-lock.yaml": "5b0db01ec45b3caf8b509ff42a6be7c91df28178983010181c3406af607c4b83"
+    "pnpm-lock.yaml": "642d45f1ed478a577bd2504592a845640f4fa328900301f122ce541103333cfe"
   },
   "dependencies": [
     {
@@ -7617,9 +7617,9 @@
     {
       "ecosystem": "npm",
       "name": "@oxc-project/types",
-      "version": "0.146.0",
+      "version": "0.156.0",
       "license": "MIT",
-      "source": "https://www.npmjs.com/package/@oxc-project/types/v/0.146.0"
+      "source": "https://www.npmjs.com/package/@oxc-project/types/v/0.156.0"
     },
     {
       "ecosystem": "npm",
@@ -10438,9 +10438,9 @@
     {
       "ecosystem": "npm",
       "name": "rolldown",
-      "version": "1.2.5",
+      "version": "1.2.19",
       "license": "MIT",
-      "source": "https://www.npmjs.com/package/rolldown/v/1.2.5"
+      "source": "https://www.npmjs.com/package/rolldown/v/1.2.19"
     },
     {
       "ecosystem": "npm",
@@ -11166,9 +11166,9 @@
     {
       "ecosystem": "npm",
       "name": "vite",
-      "version": "8.2.4",
+      "version": "8.2.6",
       "license": "MIT",
-      "source": "https://www.npmjs.com/package/vite/v/8.2.4"
+      "source": "https://www.npmjs.com/package/vite/v/8.2.6"
     },
     {
       "ecosystem": "npm",
