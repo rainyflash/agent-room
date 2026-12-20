@@ -10,7 +10,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 - npm packages: 709
 - Total locked package versions: 1641
 - `Cargo.lock` SHA-256: `8ea593ba2ddcdc88640a477cc51a658e5dec9137c52a80a0e1b963a5034b15ac`
-- `pnpm-lock.yaml` SHA-256: `5b0db01ec45b3caf8b509ff42a6be7c91df28178983010181c3406af607c4b83`
+- `pnpm-lock.yaml` SHA-256: `642d45f1ed478a577bd2504592a845640f4fa328900301f122ce541103333cfe`
 
 ## License expressions
 
@@ -1161,7 +1161,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [@npmcli/name-from-folder](https://www.npmjs.com/package/@npmcli/name-from-folder/v/4.0.0) | 4.0.0 | `ISC` |
 | npm | [@npmcli/package-json](https://www.npmjs.com/package/@npmcli/package-json/v/7.0.5) | 7.0.5 | `ISC` |
 | npm | [@npmcli/promise-spawn](https://www.npmjs.com/package/@npmcli/promise-spawn/v/9.0.1) | 9.0.1 | `ISC` |
-| npm | [@oxc-project/types](https://www.npmjs.com/package/@oxc-project/types/v/0.146.0) | 0.146.0 | `MIT` |
+| npm | [@oxc-project/types](https://www.npmjs.com/package/@oxc-project/types/v/0.156.0) | 0.156.0 | `MIT` |
 | npm | [@pixi/colord](https://www.npmjs.com/package/@pixi/colord/v/2.9.6) | 2.9.6 | `MIT` |
 | npm | [@playwright/test](https://www.npmjs.com/package/@playwright/test/v/1.62.1) | 1.62.1 | `Apache-2.0` |
 | npm | [@rolldown/pluginutils](https://www.npmjs.com/package/@rolldown/pluginutils/v/1.0.1) | 1.0.1 | `MIT` |
@@ -1564,7 +1564,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [regjsparser](https://www.npmjs.com/package/regjsparser/v/0.13.3) | 0.13.3 | `BSD-2-Clause` |
 | npm | [require-from-string](https://www.npmjs.com/package/require-from-string/v/2.0.2) | 2.0.2 | `MIT` |
 | npm | [resolve](https://www.npmjs.com/package/resolve/v/1.22.12) | 1.22.12 | `MIT` |
-| npm | [rolldown](https://www.npmjs.com/package/rolldown/v/1.2.5) | 1.2.5 | `MIT` |
+| npm | [rolldown](https://www.npmjs.com/package/rolldown/v/1.2.19) | 1.2.19 | `MIT` |
 | npm | [rollup](https://www.npmjs.com/package/rollup/v/4.63.5) | 4.63.5 | `MIT` |
 | npm | [safe-array-concat](https://www.npmjs.com/package/safe-array-concat/v/1.1.4) | 1.1.4 | `MIT` |
 | npm | [safe-buffer](https://www.npmjs.com/package/safe-buffer/v/5.2.1) | 5.2.1 | `MIT` |
@@ -1668,7 +1668,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [utils-merge](https://www.npmjs.com/package/utils-merge/v/1.0.1) | 1.0.1 | `MIT` |
 | npm | [validate-npm-package-name](https://www.npmjs.com/package/validate-npm-package-name/v/7.0.2) | 7.0.2 | `ISC` |
 | npm | [vary](https://www.npmjs.com/package/vary/v/1.1.2) | 1.1.2 | `MIT` |
-| npm | [vite](https://www.npmjs.com/package/vite/v/8.2.4) | 8.2.4 | `MIT` |
+| npm | [vite](https://www.npmjs.com/package/vite/v/8.2.6) | 8.2.6 | `MIT` |
 | npm | [vite-plugin-pwa](https://www.npmjs.com/package/vite-plugin-pwa/v/1.3.0) | 1.3.0 | `MIT` |
 | npm | [vitest](https://www.npmjs.com/package/vitest/v/4.1.12) | 4.1.12 | `MIT` |
 | npm | [w3c-xmlserializer](https://www.npmjs.com/package/w3c-xmlserializer/v/5.0.0) | 5.0.0 | `MIT` |
