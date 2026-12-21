@@ -1413,6 +1413,39 @@ class NoiseTableTests(unittest.TestCase):
         self.assertIn('"step": "matrix"', finding.sample)
         self.assertEqual(sum(digest.ignored.values()), 2)
 
+    def test_reading_a_room_the_asker_is_not_in_is_noise_but_a_missing_room_is_not(self) -> None:
+        def inspect(stage: str) -> str:
+            return json.dumps(
+                {
+                    "timestamp": "2026-12-21T07:22:49.000000Z",
+                    "level": "WARN",
+                    "fields": {
+                        "message": "私人房间请求失败",
+                        "correlation.id": CORRELATION_ID,
+                        "operation": "private_room.inspect",
+                        "stage": stage,
+                        "failure": "NotFound",
+                        "rejected": "-",
+                    },
+                    "target": "agent_room_control_plane::error",
+                    "span": {
+                        "correlation.id": CORRELATION_ID,
+                        "http.request.method": "GET",
+                        "url.path": f"/private-rooms/{CATALOG_ID}",
+                    },
+                },
+                ensure_ascii=False,
+            )
+
+        digest = summarize(
+            {"control-plane": [inspect("Validation"), inspect("Validation"), inspect("Persistence")]},
+            load_noise(NOISE_FILE),
+        )
+        [finding] = digest.findings
+        self.assertEqual(finding.count, 1)
+        self.assertIn('"stage": "Persistence"', finding.sample)
+        self.assertEqual(sum(digest.ignored.values()), 2)
+
     def test_a_send_outside_the_registered_reception_is_noise(self) -> None:
         def refusal(step: str) -> str:
             return json.dumps(
