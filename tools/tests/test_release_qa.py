@@ -17,6 +17,7 @@ from tools import release, release_acceptance, release_qa
 
 VERSION = "0.1.0-alpha.41"
 REVISION = "b" * 40
+ROUND = "a1b2c3"
 
 
 def reply(event: str, submission: str) -> dict:
@@ -644,6 +645,7 @@ class ConfirmDeliveryTests(unittest.TestCase):
         qa = Path(temporary.name)
         (qa / "authorization.private.json").write_text(json.dumps({"principalId": "owner"}), encoding="utf-8")
         (qa / "joined.private.json").write_text(json.dumps({"profileId": "profile"}), encoding="utf-8")
+        (qa / "message-round.txt").write_text(f"{ROUND}\n", encoding="utf-8")
         acceptance = release_qa.Acceptance.__new__(release_qa.Acceptance)
         acceptance.qa = qa
         acceptance.room_id = "!room:example"
@@ -659,7 +661,7 @@ class ConfirmDeliveryTests(unittest.TestCase):
     @staticmethod
     def message(number: int, event: str, **changes):
         message = {"eventId": event, "roomId": "!room:example", "actor": {"principalId": "owner"},
-                   "conversation": {"text": release_qa.message_texts("Alpha 41", REVISION)[number], "mentions": []},
+                   "conversation": {"text": release_qa.message_texts("Alpha 41", REVISION, ROUND)[number], "mentions": []},
                    "mentionsMe": True, "content": {"contentId": f"content-{event}"}}
         if number == 2:
             message["conversation"]["attachmentName"] = "alpha41-attachment.txt"
@@ -685,13 +687,30 @@ class ConfirmDeliveryTests(unittest.TestCase):
         self.assertNotEqual(first[1], other[1])
         self.assertNotEqual(first[2], other[2])
 
+    def test_each_round_writes_its_own_messages_and_a_resumed_round_finds_them(self):
+        # Alpha 112 reran the same release commit: the failed round's messages were still in the room.
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        acceptance = release_qa.Acceptance.__new__(release_qa.Acceptance)
+        acceptance.qa = Path(temporary.name)
+        acceptance.label = "Alpha 112"
+        acceptance.metadata = {"revision": "f4534473" + "0" * 32}
+        with mock.patch.object(release_qa.secrets, "token_hex", side_effect=["0a1b2c", "3d4e5f"]):
+            first = acceptance.messages()
+            self.assertEqual(acceptance.messages(), first)
+            (acceptance.qa / "message-round.txt").rename(acceptance.qa / "moved-aside.txt")
+            second = acceptance.messages()
+        self.assertIn("Alpha 112（f4534473 · 0a1b2c）", first[1])
+        self.assertIn("Alpha 112（f4534473 · 3d4e5f）", second[1])
+        self.assertNotEqual(first[2], second[2])
+
     def test_rejects_a_copy_that_differs_from_what_was_sent(self):
         wrong = {
             "text": {"conversation": {"text": "别的话", "mentions": []}},
             "room": {"roomId": "!other:example"},
             "sender": {"actor": {"principalId": "someone-else"}},
             "mention": {"mentionsMe": False},
-            "attachment": {"conversation": {"text": release_qa.message_texts("Alpha 41", REVISION)[1], "mentions": [],
+            "attachment": {"conversation": {"text": release_qa.message_texts("Alpha 41", REVISION, ROUND)[1], "mentions": [],
                                             "attachmentName": "alpha41-attachment.txt"}},
         }
         for name, changes in wrong.items():
@@ -767,7 +786,7 @@ class ConfirmDeliveryTests(unittest.TestCase):
         self.assertEqual([entry.name for entry in downloads.iterdir()], ["alpha41-attachment.txt"])
         name, script = acceptance.page.call_args.args
         self.assertEqual(name, "open-attachment.js")
-        self.assertIn(json.dumps(release_qa.message_texts("Alpha 41", REVISION)[2]), script)
+        self.assertIn(json.dumps(release_qa.message_texts("Alpha 41", REVISION, ROUND)[2]), script)
         self.assertIn(json.dumps("alpha41-attachment.txt"), script)
 
     def test_a_copy_that_differs_is_missing_or_is_oddly_named_fails_and_nothing_is_removed(self):
