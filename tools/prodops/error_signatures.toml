@@ -542,3 +542,8 @@ reason = "围观公开大厅每 3 秒以应用服务重读一次房间状态，�
 service = "control-plane"
 summary = '^WARN \S+ 私人房间请求失败 failure=PublicRoomLimitReached operation=private_room\.create @ POST /private-rooms$'
 reason = "有人在“新建房间”里选了公开，可他名下已经有一间不绑仓库的公开房间：每个账户只能有 1 间，服务器回 409 `private_room.public_limit_reached`，没建房，网页说明先把另一间改回私密（2026-12-06 生产上出现 1 次，agent-room-ops#165）。这是限额按规矩拦下，不是服务器的毛病。只认建房这一个操作：别的操作上的 PublicRoomLimitReached（改公开设置、转让房主、接手房间）报的是别的指纹，照常会报"
+
+[[ignore]]
+service = "control-plane"
+summary = '^私人房间请求失败 \{(?=.*"operation": "private_room\.inspect")(?=.*"stage": "Validation")(?=.*"failure": "NotFound")'
+reason = "读一间房（`GET /private-rooms/{id}`）时，房间在、可问的人却不在里面（不是已加入或受邀）：多半是被移出、已退出的人还开着旧页面，或者有人打开了别人发来的房间链接。服务器照设计回 404、不告诉外人这间房在不在，网页给“你进不了这个房间”那一页。2026-12-11、12-14、12-21 生产上各出现 1 次（agent-room-ops#133、#176），本机只读查过一次：房间是刚建 40 分钟的私人房间、里面只有房主，同一秒网页问了三个接口都是 404，就是外人打开了链接。只认 `stage` 是 `Validation` 的（问的人不在里面）：`stage` 是 `Persistence` 的是房间号压根不存在，#997 那次网页把公共大厅当子房间去问就是这样，照旧要报；别的操作上的 NotFound 报的是别的指纹"
