@@ -277,6 +277,19 @@ class Acceptance:
     def path(self, name: str) -> Path:
         return self.qa / name
 
+    def message_round(self) -> str:
+        """This round's marker, made once and kept in the acceptance directory.
+
+        Moving the round's records aside for a new attempt (`attempt-*`) takes the marker along, so the next round
+        writes new messages even for the same release commit; resuming this round reads the same marker back."""
+        path = self.path("message-round.txt")
+        if not path.exists():
+            path.write_text(secrets.token_hex(3) + "\n", encoding="utf-8")
+        return path.read_text(encoding="utf-8").strip()
+
+    def messages(self) -> dict[int, str]:
+        return message_texts(self.label, self.metadata["revision"], self.message_round())
+
     def save(self, name: str, value: Any, *, overwrite: bool = False) -> Path:
         path = self.qa / name
         mode = "w" if overwrite else "x"
@@ -671,7 +684,7 @@ class Acceptance:
             raise ReleaseFailure("验证码不能放在宿主工作区里。")
         identity = self.joined()["identity"]
         recipient = identity["agent"]["matrixUserId"]
-        messages = message_texts(self.label, self.metadata["revision"])
+        messages = self.messages()
         for number in (1, 2):
             attachment = canary_path if number == 2 else None
             self.path(f"send-message-{number}.js").write_text(
@@ -745,7 +758,7 @@ class Acceptance:
         sender = load(self.path("authorization.private.json"))["principalId"]
         if (message["eventId"] != event_id or message["roomId"] != self.room_id
                 or message["actor"].get("principalId") != sender
-                or conversation.get("text") != message_texts(self.label, self.metadata["revision"])[number]
+                or conversation.get("text") != self.messages()[number]
                 or message.get("mentionsMe") is not True
                 or attachment != (self.canary_name if number == 2 else None)):
             raise ReleaseFailure(f"接收端解开的第 {number} 条消息与发出的不符：{message}")
@@ -782,7 +795,7 @@ class Acceptance:
         canary = (self.qa / "attachment-source" / self.canary_name).read_bytes()
         folder = downloads_folder()
         started = time.time()
-        message = message_texts(self.label, self.metadata["revision"])[2]
+        message = self.messages()[2]
         result = self.page("open-attachment.js", open_attachment_js(message, self.canary_name))
         saved_as = str(result.get("savedAs", ""))
         # The name comes from the page: only a copy of this run's own attachment is ever read or removed.
@@ -1512,13 +1525,17 @@ def qa_room_js(name: str, description: str, request_id: str) -> str:
        "INPUT": json.dumps({"name": name, "description": description, "requestId": request_id})})
 
 
-def message_texts(label: str, revision: str) -> dict[int, str]:
-    """The two QA messages, naming the release commit as well as the version.
+def message_texts(label: str, revision: str, round_marker: str | None = None) -> dict[int, str]:
+    """The two QA messages, naming the release commit as well as the version, and the round when given.
 
     The QA room keeps its history (#606). When a release commit is superseded, its attempt leaves the same
     version's messages behind; the send step skips a message that already shows, so in Alpha 84 the next attempt
-    never sent its first one and its receiver waited in vain. A rerun of the same attempt still finds its own."""
-    run = f"{label}（{revision[:8]}）"
+    never sent its first one and its receiver waited in vain. Alpha 112 then had to rerun the same release commit
+    (production Synapse had stopped sending presence): the commit alone would have matched the failed round's
+    messages again. So each round of the acceptance directory has its own marker (`Acceptance.message_round`);
+    a rerun of the same round still finds its own messages."""
+    marker = "" if round_marker is None else f" · {round_marker}"
+    run = f"{label}（{revision[:8]}{marker}）"
     return {
         1: f"这是 {run} 真实接待验收的第一条消息，请简短回复：第一条消息已收到。",
         2: f"这是 {run} 真实接待验收的第二条消息，请读取本条消息的附件，并回复附件里的验证码。",
