@@ -206,6 +206,11 @@ reason = "有人（扫描器、或者按 OIDC 标准试着自动注册客户端�
 
 [[ignore]]
 service = "identity"
+summary = '^USER_INFO_REQUEST_ERROR error=invalid_token clientId=null reason=Missing token$'
+reason = "有人（扫描器、按 OIDC 标准自动探测端点的程序）不带令牌直接访问身份服务的用户信息地址，Keycloak 回 401 并记 Missing token。我们自己只有聊天服务器的单点登录会访问这个地址，而且一定带着刚换到的令牌，所以不是正常登录被挡（2026-12-22 生产上 1 次，agent-room-ops#189）。只认 Missing token 加 clientId=null：别的原因（令牌过期、签名不对）和带着客户端的同类错误照常会报；成片出现、同时聊天登录失败，才要查"
+
+[[ignore]]
+service = "identity"
 summary = '^LOGIN_ERROR error=client_not_found clientId=(?!(agent-room-web|agent-room-bridge|agent-room-matrix|agent-room-account-admin)(?: |$))\S+(?: |$)'
 reason = "有人拿身份服务里没有的客户端名向登录地址发了请求，是在照产品名猜客户端：2026-11-28 外面同一个来源 2 秒里试了 agent-room-desktop、agent-room-app、agent-room-cli、agent-room-native、desktop 五个（agent-room-ops#140），同一个晚上还试了动态注册、拿错的密钥换令牌（#137、#141）。我们自己的程序只用 agent-room-web、agent-room-bridge、agent-room-matrix、agent-room-account-admin 这四个客户端，都由每次部署的身份同步建好；桌面端登录走控制面的网页登录加原生层，不另用客户端。所以别的名字报找不到都不是正常登录被挡。这四个报 client_not_found 照常会报：那是部署时客户端没建好，网页、Bridge 或聊天登录都会登录不了"
 
