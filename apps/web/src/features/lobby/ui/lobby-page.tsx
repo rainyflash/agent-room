@@ -438,6 +438,12 @@ function ReadyLobby({
           setCreatingSubRoom(true);
         }
       : null;
+  // 子房间不在 GET /private-rooms 里：名单没读回来（或读到是子房间却没有这一行）时不知道眼前是不是子房间，
+  // 先别打开接入对话框，不然“网络”那一栏会给整间房的“生成口令”，子房间回 409（agent-room-ops#112）。
+  const inviteWaitsForFamily =
+    principal !== null &&
+    catalogRoom &&
+    (familyQuery.isLoading || (subRoom && subRoomEntry === undefined));
   const subRoomParent =
     family !== null && subRoom
       ? {
@@ -887,7 +893,7 @@ function ReadyLobby({
           rooms={privateRooms}
         />
       ) : null}
-      {inviteOpen ? (
+      {inviteOpen && !inviteWaitsForFamily ? (
         <AgentInviteDialog
           agentsCanSpeak={agentsCanSpeak}
           onConnected={setInvitation}
