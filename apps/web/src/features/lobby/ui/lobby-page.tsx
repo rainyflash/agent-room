@@ -443,7 +443,7 @@ function ReadyLobby({
   const inviteWaitsForFamily =
     principal !== null &&
     catalogRoom &&
-    (familyQuery.isPending || (subRoom && subRoomEntry === undefined));
+    (familyQuery.isLoading || (subRoom && subRoomEntry === undefined));
   const subRoomParent =
     family !== null && subRoom
       ? {
