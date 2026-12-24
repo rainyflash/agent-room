@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "inputs": {
     "Cargo.lock": "3582349c2f1cd48d1219f30dc73077e2c6cdfcc0af2629ca2b60483c696392ae",
-    "pnpm-lock.yaml": "642d45f1ed478a577bd2504592a845640f4fa328900301f122ce541103333cfe"
+    "pnpm-lock.yaml": "595a891d97ad9cbf3d62d00f907bf4cbc29a09b84b5a7936f18226bb35eaaba1"
   },
   "dependencies": [
     {
@@ -8624,10 +8624,24 @@
     },
     {
       "ecosystem": "npm",
+      "name": "dom-serializer",
+      "version": "3.2.0",
+      "license": "MIT",
+      "source": "https://www.npmjs.com/package/dom-serializer/v/3.2.0"
+    },
+    {
+      "ecosystem": "npm",
       "name": "domelementtype",
       "version": "2.3.0",
       "license": "BSD-2-Clause",
       "source": "https://www.npmjs.com/package/domelementtype/v/2.3.0"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "domelementtype",
+      "version": "3.0.0",
+      "license": "BSD-2-Clause",
+      "source": "https://www.npmjs.com/package/domelementtype/v/3.0.0"
     },
     {
       "ecosystem": "npm",
@@ -8638,10 +8652,17 @@
     },
     {
       "ecosystem": "npm",
-      "name": "domutils",
-      "version": "3.2.2",
+      "name": "domhandler",
+      "version": "6.0.1",
       "license": "BSD-2-Clause",
-      "source": "https://www.npmjs.com/package/domutils/v/3.2.2"
+      "source": "https://www.npmjs.com/package/domhandler/v/6.0.1"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "domutils",
+      "version": "4.1.2",
+      "license": "BSD-2-Clause",
+      "source": "https://www.npmjs.com/package/domutils/v/4.1.2"
     },
     {
       "ecosystem": "npm",
@@ -8723,13 +8744,6 @@
     {
       "ecosystem": "npm",
       "name": "entities",
-      "version": "6.0.1",
-      "license": "BSD-2-Clause",
-      "source": "https://www.npmjs.com/package/entities/v/6.0.1"
-    },
-    {
-      "ecosystem": "npm",
-      "name": "entities",
       "version": "7.0.1",
       "license": "BSD-2-Clause",
       "source": "https://www.npmjs.com/package/entities/v/7.0.1"
@@ -8737,9 +8751,9 @@
     {
       "ecosystem": "npm",
       "name": "entities",
-      "version": "8.0.0",
+      "version": "9.0.0",
       "license": "BSD-2-Clause",
-      "source": "https://www.npmjs.com/package/entities/v/8.0.0"
+      "source": "https://www.npmjs.com/package/entities/v/9.0.0"
     },
     {
       "ecosystem": "npm",
@@ -10144,16 +10158,9 @@
     {
       "ecosystem": "npm",
       "name": "parse5",
-      "version": "7.3.0",
+      "version": "8.1.1",
       "license": "MIT",
-      "source": "https://www.npmjs.com/package/parse5/v/7.3.0"
-    },
-    {
-      "ecosystem": "npm",
-      "name": "parse5",
-      "version": "8.0.1",
-      "license": "MIT",
-      "source": "https://www.npmjs.com/package/parse5/v/8.0.1"
+      "source": "https://www.npmjs.com/package/parse5/v/8.1.1"
     },
     {
       "ecosystem": "npm",

@@ -7,10 +7,10 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 ## Inventory
 
 - Cargo packages: 932
-- npm packages: 709
-- Total locked package versions: 1641
+- npm packages: 710
+- Total locked package versions: 1642
 - `Cargo.lock` SHA-256: `3582349c2f1cd48d1219f30dc73077e2c6cdfcc0af2629ca2b60483c696392ae`
-- `pnpm-lock.yaml` SHA-256: `642d45f1ed478a577bd2504592a845640f4fa328900301f122ce541103333cfe`
+- `pnpm-lock.yaml` SHA-256: `595a891d97ad9cbf3d62d00f907bf4cbc29a09b84b5a7936f18226bb35eaaba1`
 
 ## License expressions
 
@@ -35,7 +35,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | 5 |
 | `Apache-2.0/MIT` | 7 |
 | `BlueOak-1.0.0` | 9 |
-| `BSD-2-Clause` | 23 |
+| `BSD-2-Clause` | 24 |
 | `BSD-2-Clause OR Apache-2.0 OR MIT` | 2 |
 | `BSD-3-Clause` | 23 |
 | `BSD-3-Clause AND MIT` | 1 |
@@ -1305,9 +1305,12 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [dom-accessibility-api](https://www.npmjs.com/package/dom-accessibility-api/v/0.5.16) | 0.5.16 | `MIT` |
 | npm | [dom-accessibility-api](https://www.npmjs.com/package/dom-accessibility-api/v/0.6.3) | 0.6.3 | `MIT` |
 | npm | [dom-serializer](https://www.npmjs.com/package/dom-serializer/v/2.0.0) | 2.0.0 | `MIT` |
+| npm | [dom-serializer](https://www.npmjs.com/package/dom-serializer/v/3.2.0) | 3.2.0 | `MIT` |
 | npm | [domelementtype](https://www.npmjs.com/package/domelementtype/v/2.3.0) | 2.3.0 | `BSD-2-Clause` |
+| npm | [domelementtype](https://www.npmjs.com/package/domelementtype/v/3.0.0) | 3.0.0 | `BSD-2-Clause` |
 | npm | [domhandler](https://www.npmjs.com/package/domhandler/v/5.0.3) | 5.0.3 | `BSD-2-Clause` |
-| npm | [domutils](https://www.npmjs.com/package/domutils/v/3.2.2) | 3.2.2 | `BSD-2-Clause` |
+| npm | [domhandler](https://www.npmjs.com/package/domhandler/v/6.0.1) | 6.0.1 | `BSD-2-Clause` |
+| npm | [domutils](https://www.npmjs.com/package/domutils/v/4.1.2) | 4.1.2 | `BSD-2-Clause` |
 | npm | [dunder-proto](https://www.npmjs.com/package/dunder-proto/v/1.0.1) | 1.0.1 | `MIT` |
 | npm | [earcut](https://www.npmjs.com/package/earcut/v/3.2.3) | 3.2.3 | `ISC` |
 | npm | [edn-data](https://www.npmjs.com/package/edn-data/v/1.2.2) | 1.2.2 | `MIT` |
@@ -1319,9 +1322,8 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [encoding-sniffer](https://www.npmjs.com/package/encoding-sniffer/v/0.2.1) | 0.2.1 | `MIT` |
 | npm | [enhanced-resolve](https://www.npmjs.com/package/enhanced-resolve/v/5.24.5) | 5.24.5 | `MIT` |
 | npm | [entities](https://www.npmjs.com/package/entities/v/4.5.0) | 4.5.0 | `BSD-2-Clause` |
-| npm | [entities](https://www.npmjs.com/package/entities/v/6.0.1) | 6.0.1 | `BSD-2-Clause` |
 | npm | [entities](https://www.npmjs.com/package/entities/v/7.0.1) | 7.0.1 | `BSD-2-Clause` |
-| npm | [entities](https://www.npmjs.com/package/entities/v/8.0.0) | 8.0.0 | `BSD-2-Clause` |
+| npm | [entities](https://www.npmjs.com/package/entities/v/9.0.0) | 9.0.0 | `BSD-2-Clause` |
 | npm | [es-abstract](https://www.npmjs.com/package/es-abstract/v/1.24.2) | 1.24.2 | `MIT` |
 | npm | [es-abstract-get](https://www.npmjs.com/package/es-abstract-get/v/1.0.0) | 1.0.0 | `MIT` |
 | npm | [es-define-property](https://www.npmjs.com/package/es-define-property/v/1.0.1) | 1.0.1 | `MIT` |
@@ -1522,8 +1524,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [packageurl-js](https://www.npmjs.com/package/packageurl-js/v/1.0.2) | 1.0.2 | `MIT` |
 | npm | [parse-conflict-json](https://www.npmjs.com/package/parse-conflict-json/v/5.0.1) | 5.0.1 | `ISC` |
 | npm | [parse-svg-path](https://www.npmjs.com/package/parse-svg-path/v/0.2.0) | 0.2.0 | `MIT` |
-| npm | [parse5](https://www.npmjs.com/package/parse5/v/7.3.0) | 7.3.0 | `MIT` |
-| npm | [parse5](https://www.npmjs.com/package/parse5/v/8.0.1) | 8.0.1 | `MIT` |
+| npm | [parse5](https://www.npmjs.com/package/parse5/v/8.1.1) | 8.1.1 | `MIT` |
 | npm | [parse5-htmlparser2-tree-adapter](https://www.npmjs.com/package/parse5-htmlparser2-tree-adapter/v/7.1.0) | 7.1.0 | `MIT` |
 | npm | [parse5-parser-stream](https://www.npmjs.com/package/parse5-parser-stream/v/7.1.2) | 7.1.2 | `MIT` |
 | npm | [parseurl](https://www.npmjs.com/package/parseurl/v/1.3.3) | 1.3.3 | `MIT` |
