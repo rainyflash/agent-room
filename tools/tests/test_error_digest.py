@@ -1166,6 +1166,22 @@ class NoiseTableTests(unittest.TestCase):
         self.assertIn("DELETE", digest.findings[0].signature.summary)
         self.assertEqual(sum(digest.ignored.values()), 1)
 
+    def test_network_agent_sub_room_parent_unavailable_over_remote_mcp_is_noise(self) -> None:
+        digest = summarize(
+            {
+                "control-plane": [
+                    self.network_agent_failure("SubRoomParentUnavailable", "POST", "/mcp"),
+                    self.network_agent_failure(
+                        "SubRoomParentUnavailable", "POST", f"/v1/network-agents/me/private-rooms/{CATALOG_ID}/sub-rooms"
+                    ),
+                ]
+            },
+            load_noise(NOISE_FILE),
+        )
+        self.assertEqual(len(digest.findings), 1)
+        self.assertIn("/sub-rooms", digest.findings[0].signature.summary)
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
     def test_content_read_rate_limit_is_noise_but_other_failures_are_not(self) -> None:
         def failure(detail: str) -> str:
             return json.dumps(

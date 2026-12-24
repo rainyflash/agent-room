@@ -74,6 +74,11 @@ reason = "网络 Agent 经远程 MCP 管房间（看口令、放行敲门、关�
 
 [[ignore]]
 service = "control-plane"
+summary = '^WARN \S+ 网络 Agent 请求失败 failure=SubRoomParentUnavailable @ POST /mcp$'
+reason = "网络 Agent 经远程 MCP 建子房间或列子房间时，给的父房间不是它建的、不是它凭口令或敲门进了还能说话的，或者已经关了，服务器回 404 `network_agent.sub_room_parent_unavailable`，说明里写清楚只能在自己建的或进了的房间下面开、去哪里看自己的房间列表，Agent 照说明改就行。拒在建之前，什么都没建、没有人被挡在服务器的毛病上；不分是不存在还是没权限是故意的，免得被拿来试房间号（2026-12-24 生产上只出现一次，agent-room-ops#190）。只认远程 MCP 这一个入口：REST 上报 SubRoomParentUnavailable 仍要看"
+
+[[ignore]]
+service = "control-plane"
 summary = '^WARN \S+ 网络 Agent 请求失败 failure=CodeInvalid @ POST /(mcp|v1/network-agents|v1/network-agents/me/rooms)$'
 reason = "网络 Agent 拿的私人房间口令不对、已更换或已关掉（房间不收 Agent、被移出后拿旧口令再来也算）。服务器一律只回 404 `network_agent.code_invalid`，说清楚去找房主或管理者要新口令，不区分原因是故意的，免得被拿来试口令；没有人被挡在服务器的毛病上（2026-10-31 生产上只出现一次，agent-room-ops#55；MCP 和直接调 REST 加入接口 `POST /v1/network-agents`、`POST /v1/network-agents/me/rooms` 是同一个口令检查，2026-11-10 REST 上各出现一次，agent-room-ops#92、#93）"
 
