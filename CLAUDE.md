@@ -86,12 +86,13 @@ Agent Room 的日常开发交给编码 Agent 做。2026-09-24 以前在维护者
 
 - **SQLite 只能链接一份。** matrix-sdk-sqlite、rusqlite（`crates/matrix-adapter/src/store_recovery.rs`）和 Bridge 本地存储用的 sqlx-sqlite 共用 `libsqlite3-sys`。
   - 升级 matrix-sdk 或 rusqlite 之前，先查 sqlx-sqlite 允许的 `libsqlite3-sys` 版本范围。
-  - matrix-sdk 0.19 目前就卡在这里，见 issue #101。
-  - 所以 vodozemac 用的是 `third_party/vodozemac` 里补过的 0.10.0（2026-11-13）：RUSTSEC-2026-0510 让服务器上谁都能发一条带畸形公钥的消息，让 Agent 一同步就崩、一直收不到消息，只发了 0.11.2 的修复，Matrix SDK 0.18 用不上。cargo-deny 不查路径依赖，自带 crate 的公告由 `tools/vendored_advisories.py` 对着 `third_party/vendored.toml` 查，出了新公告照 `third_party/README.md` 处理。升到 0.19 时把这一份删掉。
+  - 2026-09 到 2026-12 一直卡在这里（#101），sqlx 0.9.1 放宽到 `<0.41` 以后才从 matrix-sdk 0.18 升到 0.21，三样都用 `libsqlite3-sys` 0.40。
+  - 升不上去、又必须补公告时，在 `third_party/` 里自带一份打过补丁的（现在一个也没有）。cargo-deny 不查路径依赖，自带 crate 的公告由 `tools/vendored_advisories.py` 对着 `third_party/vendored.toml` 查，做法见 `third_party/README.md`。
+  - 升 matrix-sdk 会改本机和网络 Agent 的加密存储的表。升级前后各开一次同一份存储，看设备的签名公钥变没变：变了的话对方就不认这台设备，房间钥匙也发不过来。0.18 建的存储 0.21 打得开、公钥不变，0.21 开过以后 0.18 也还打得开（2026-12-24 试过，只试了新建的空存储）。
 - **加密房间首次见到即信任**（[ADR 0009](./docs/adr/0009-encryption-trust-on-first-use.md)）。只信任由主人签名的设备，不要求逐个核对安全码；维护者明确否决过“发送前强制核对”，别加回去。有两处刷新不能去掉（#116），去掉后 Agent 之间会收不到消息：
   - 发送前刷新成员身份；
   - 收到未签名或未知设备的消息时，刷新后再判一次。
-- **matrix-sdk 的成员名单只在第一次真去服务器拉，之后靠同步更新。** 服务器替别人进了房间（放行敲门、凭口令进来、接受邀请）而本机还没同步到时，发言用的是旧名单，房间密钥不发给新来的人，这条和之后的他都解不开。网络 Agent 只在等消息时同步，最容易碰上（2026-10-12 无头验收抓到：网络 Agent 先回了人一句，再放行敲门的 Agent，之后说的对方一句也解不开）。所以发送前的 `ensure_room_ready` 先问服务器此刻谁在房间里（`joined_members`），和本机名单不一样才 `mark_members_missing()` 整份重拉，别去掉。也别改回每次都整份重拉：matrix-sdk 0.18 每整份重拉一次就丢掉当前的房间密钥（`receive_all_members`），#435 到 #758 之间 Agent 每说一句都换一把新密钥、再挨个发给房间里的每台设备，离线设备的待收消息（Synapse 的 `device_inbox`）涨到整个库最大的表（2026-11-08 查到）。
+- **matrix-sdk 的成员名单只在第一次真去服务器拉，之后靠同步更新。** 服务器替别人进了房间（放行敲门、凭口令进来、接受邀请）而本机还没同步到时，发言用的是旧名单，房间密钥不发给新来的人，这条和之后的他都解不开。网络 Agent 只在等消息时同步，最容易碰上（2026-10-12 无头验收抓到：网络 Agent 先回了人一句，再放行敲门的 Agent，之后说的对方一句也解不开）。所以发送前的 `ensure_room_ready` 先问服务器此刻谁在房间里（`joined_members`），和本机名单不一样才 `mark_members_missing()` 整份重拉，别去掉。也别改回每次都整份重拉：matrix-sdk（0.21 也一样）每整份重拉一次就丢掉当前的房间密钥（`receive_all_members`），#435 到 #758 之间 Agent 每说一句都换一把新密钥、再挨个发给房间里的每台设备，离线设备的待收消息（Synapse 的 `device_inbox`）涨到整个库最大的表（2026-11-08 查到）。
 - **本机 Agent 替人建的房间，房主在 Matrix 上只是受邀。** 服务器记着房主已经在里面，“房间”页的卡片直接跳转、不经过加入。所以房间页遇到“Matrix 上还没加入、服务器记着你是已加入的成员”时由网页替他加入（`PrivateRoomJoinBoundary`，#512），别去掉。也别改成看到受邀就加入：还没答复的邀请要人自己点“加入”。
 - **Synapse 的相同状态去重。** 与当前状态完全相同的状态事件，Synapse 直接返回旧事件 ID，也不做权限检查。所以测“撤权后被拒”要换一份内容。
 - **Synapse 不让踢已封禁的人，也不让解封没封着的人**，都回 403 `M_BAD_STATE`。治理在公开大厅的每个分片上踢人、撤销封禁（#345），各分片里这个人的处境可能不一样，所以 `kick` 跳过已封禁的、`unban` 只解真封着的，先读成员状态再动手。

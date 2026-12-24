@@ -395,7 +395,7 @@ impl RoomKeyRequester {
                 continue;
             };
             if owner_signed(&encryption, &user, &device).await {
-                upgrades.insert(event_id);
+                upgrades.insert(event_id.to_owned());
             }
         }
     }
@@ -595,7 +595,7 @@ async fn owner_signed(encryption: &Encryption, user: &UserId, device: &OwnedDevi
             .is_some_and(|identity| identity.has_verification_violation())
 }
 
-/// matrix-sdk 0.18 只能从加密导出文件导入房间密钥：拼回导出格式、写进临时目录、导入后随目录删掉。
+/// matrix-sdk 只能从加密导出文件导入房间密钥：拼回导出格式、写进临时目录、导入后随目录删掉。
 async fn import(encryption: &Encryption, answer: &RoomKeysEvent) -> Result<usize, &'static str> {
     let keys = answer
         .keys

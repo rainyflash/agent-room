@@ -14,7 +14,7 @@ agent-room-protocol-conformance.workspace = true
 base64.workspace = true
 chrono.workspace = true
 getrandom.workspace = true
-matrix-sdk = { workspace = true, features = ["bundled-sqlite", "experimental-send-custom-to-device"] }
+matrix-sdk = { workspace = true, features = ["bundled-sqlite", "experimental-send-custom-to-device", "rustls-aws-lc-rs"] }
 matrix-sdk-base = { workspace = true, features = ["e2e-encryption", "experimental-send-custom-to-device"] }
 reqwest.workspace = true
 rusqlite.workspace = true

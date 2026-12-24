@@ -29,7 +29,6 @@ members = [
   "crates/windows-app-package",
 ]
 # 打过补丁的第三方源码，不是我们的包：不进 fmt、clippy 和测试。
-exclude = ["third_party/ruma-identifiers-validation", "third_party/vodozemac"]
 resolver = "3"
 
 [workspace.package]
@@ -80,8 +79,8 @@ interprocess = { version = "2.4.3", features = ["tokio"] }
 jsonschema = { version = "0.50.1", default-features = false }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 keyring = "4.1.6"
-matrix-sdk = { version = "0.18.0", default-features = false }
-matrix-sdk-base = { version = "0.18.0", default-features = false }
+matrix-sdk = { version = "0.21.0", default-features = false }
+matrix-sdk-base = { version = "0.21.0", default-features = false }
 maxminddb = "0.32.0"
 minisign-verify = "0.2.5"
 opentelemetry = { version = "0.32.0", features = ["metrics", "trace"] }
@@ -96,7 +95,7 @@ resvg = { version = "0.50.0", default-features = false, features = ["text"] }
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls", "stream"] }
 rmcp = { version = "3.9.0", default-features = false, features = ["server", "macros", "schemars", "transport-io"] }
 rsa = "0.10.0"
-rusqlite = { version = "0.37.0", features = ["bundled"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 security-framework = { version = "3.7.0", default-features = false }
 security-framework-sys = { version = "2.17.0", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -107,7 +106,7 @@ sha2 = "0.11.0"
 # 量预览图上字的宽度，和 resvg 里的 usvg 用同一个版本。
 skrifa = { version = "0.49.0", default-features = false, features = ["std"] }
 subtle = "2.6.1"
-sqlx = { version = "0.9.0", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "tls-rustls-ring-native-roots", "uuid"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "tls-rustls-ring-native-roots", "uuid"] }
 thiserror = "2.0.20"
 tempfile = "3.25.0"
 time = "0.3.55"
@@ -145,11 +144,3 @@ all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 module_name_repetitions = "allow"
 must_use_candidate = "allow"
-
-# Matrix SDK 0.18 只认 vodozemac 0.10.x，上游的修复只发在 0.11.2。
-# 这两个都是补过公告的旧版本（vodozemac 0.10.0 补 RUSTSEC-2026-0510，
-# ruma-identifiers-validation 0.12.1 补 RUSTSEC-2026-0588、0589），升到 Matrix SDK 0.19（#101）时删掉，
-# 见 third_party/README.md。
-[patch.crates-io]
-ruma-identifiers-validation = { path = "third_party/ruma-identifiers-validation" }
-vodozemac = { path = "third_party/vodozemac" }

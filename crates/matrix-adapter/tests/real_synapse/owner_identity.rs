@@ -123,9 +123,9 @@ async fn reset_owner_identity(owner: &matrix_sdk::Client, owner_user: &MatrixUse
         UserIdentifier::Matrix(MatrixUserIdentifier::new(owner_user.as_str().to_owned())),
         password,
     );
-    auth.session.clone_from(&info.session);
+    auth.session = Some(info.session().to_owned());
     handle
-        .auth(Some(AuthData::Password(auth)))
+        .auth(AuthData::Password(auth))
         .await
         .expect("口令认证后可以换签名身份");
 }
@@ -149,6 +149,7 @@ async fn set_password(user: &MatrixUserId, password: &str) {
         .expect("管理员可以登录");
     let response = admin
         .http_client()
+        .raw()
         .put(format!(
             "{}/_synapse/admin/v2/users/{}",
             base_url.trim_end_matches('/'),

@@ -493,18 +493,18 @@ mod tests {
     fn corrupt_table_root_page(path: &Path, table: &str) {
         let connection = Connection::open(path).expect("数据库可打开");
         let page_size = connection
-            .query_row("PRAGMA page_size", [], |row| row.get::<_, u64>(0))
+            .query_row("PRAGMA page_size", [], |row| row.get::<_, i64>(0))
             .expect("页大小可读取");
         let root_page = connection
             .query_row(
                 "SELECT rootpage FROM sqlite_schema WHERE name = ?1",
                 [table],
-                |row| row.get::<_, u64>(0),
+                |row| row.get::<_, i64>(0),
             )
             .expect("目标根页存在");
         drop(connection);
 
-        let offset = root_page.saturating_sub(1).saturating_mul(page_size);
+        let offset = u64::try_from((root_page - 1) * page_size).expect("根页位置不为负");
         let mut file = OpenOptions::new()
             .write(true)
             .open(path)

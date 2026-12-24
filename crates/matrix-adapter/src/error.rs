@@ -65,7 +65,8 @@ pub(crate) fn map_build_error(
         ClientBuildError::MissingHomeserver
         | ClientBuildError::InvalidServerName
         | ClientBuildError::Url(_)
-        | ClientBuildError::SlidingSyncVersion(_) => {
+        | ClientBuildError::SlidingSyncVersion(_)
+        | ClientBuildError::WellKnownLookupDisabled => {
             MatrixFailure::new(operation, MatrixFailureKind::InvalidConfiguration)
         }
         ClientBuildError::Http(http_error) => map_http_error(operation, http_error),

@@ -513,7 +513,7 @@ fn sas_decimals(sas: &SasVerification) -> Option<[u16; 3]> {
 /// （#435）。网络 Agent 只在等消息时同步，最容易碰上；本机 Bridge 在两次同步之间也会。
 ///
 /// 所以先问服务器此刻谁在房间里（`joined_members`，很轻），和本机名单不一样才重新拉整份名单。别每次
-/// 都整份重拉：matrix-sdk 0.18 每整份重拉一次就丢掉当前的房间密钥（`receive_all_members`），下一条
+/// 都整份重拉：matrix-sdk 每整份重拉一次就丢掉当前的房间密钥（`receive_all_members`），下一条
 /// 换一把新的、再挨个发给房间里的每台设备。#435 以后 Agent 每说一句都换一把，离线设备的待收消息
 /// 一直涨（2026-11-08 生产上查到）。名单真变了才换，和有人离开时 SDK 自己换是一个道理。
 async fn refresh_members_if_changed(
