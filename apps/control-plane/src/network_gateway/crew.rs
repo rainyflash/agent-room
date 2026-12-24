@@ -150,7 +150,7 @@ impl NetworkGateway {
             .map(|joined| joined.catalog_id)
             .ok_or(NetworkGatewayFailure::RoomNotJoined)?;
         let matrix_user_id = MatrixUserId::new(session.agent_matrix_user_id.clone())
-            .map_err(|_| NetworkGatewayFailure::Internal)?;
+            .map_err(|_| NetworkGatewayFailure::internal())?;
         let focus = sources
             .focus
             .set_own_focus(SetOwnFocus {
@@ -172,7 +172,7 @@ impl NetworkGateway {
                 }
                 RoomAgentRolesFailureKind::Forbidden
                 | RoomAgentRolesFailureKind::OwnerOnly
-                | RoomAgentRolesFailureKind::Internal => NetworkGatewayFailure::Internal,
+                | RoomAgentRolesFailureKind::Internal => NetworkGatewayFailure::internal(),
             })?;
         Ok(NetworkAgentFocus {
             room_id: room_id.as_str().to_owned(),

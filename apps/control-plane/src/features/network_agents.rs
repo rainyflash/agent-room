@@ -1105,10 +1105,6 @@ fn gateway_error(failure: &NetworkGatewayFailure, correlation_id: CorrelationId)
             "This room has no roles, so there is nothing to set: public lobbies and direct chats don't have them, only private rooms do.",
             correlation_id,
         ),
-        NetworkGatewayFailure::Internal => ApiError::network_agent(
-            &NetworkAgentFailure::new(NetworkAgentFailureKind::Internal),
-            correlation_id,
-        ),
     }
 }
 

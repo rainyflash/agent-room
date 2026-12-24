@@ -2299,7 +2299,7 @@ async fn 发言的请求体或内容不对时说明该怎么改() {
             "network_agent.forbidden",
         ),
         (
-            NetworkGatewayFailure::Internal,
+            NetworkGatewayFailure::internal(),
             StatusCode::INTERNAL_SERVER_ERROR,
             "network_agent.internal",
         ),
@@ -2393,7 +2393,7 @@ fn 错误说明都是英文() {
         NetworkGatewayFailure::SubmissionConflict,
         NetworkGatewayFailure::RoomArchived,
         NetworkGatewayFailure::Forbidden,
-        NetworkGatewayFailure::Internal,
+        NetworkGatewayFailure::internal(),
     ]);
     for failure in failures {
         let error = super::gateway_error(&failure, correlation_id);

@@ -2009,11 +2009,21 @@ fn owned_room_mapping(kind: NetworkAgentFailureKind) -> ErrorMapping {
 }
 
 fn log_network_agent_failure(failure: &NetworkAgentFailure, correlation_id: CorrelationId) {
+    let step = network_agent_failure_step(failure);
     tracing::warn!(
         correlation.id = %correlation_id.as_uuid(),
         failure = ?failure.kind(),
+        step,
         "网络 Agent 请求失败"
     );
+}
+
+/// 内部错误带上是哪一行报的（`network_gateway.rs:483`）：几十处报的都是同一句。
+fn network_agent_failure_step(failure: &NetworkAgentFailure) -> Option<String> {
+    failure.origin().map(|origin| {
+        let file = origin.file().rsplit(['/', '\\']).next().unwrap_or_default();
+        format!("{file}:{}", origin.line())
+    })
 }
 
 pub(crate) fn seconds_until(retry_at: agent_room_domain::time::UtcMillis) -> u64 {
@@ -2070,4 +2080,33 @@ pub(crate) async fn method_not_allowed(
         "该资源不支持当前请求方法。",
         correlation_id,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use agent_room_application::network_agents::{NetworkAgentFailure, NetworkAgentFailureKind};
+
+    use super::network_agent_failure_step;
+    use crate::network_gateway::NetworkGatewayFailure;
+
+    #[test]
+    fn 网络_agent_的内部错误说得出是哪一行报的() {
+        let line = line!() + 1;
+        let NetworkGatewayFailure::Agent(failure) = NetworkGatewayFailure::internal() else {
+            panic!("内部错误按网络 Agent 的错误码回答");
+        };
+
+        assert_eq!(failure.kind(), NetworkAgentFailureKind::Internal);
+        assert_eq!(
+            network_agent_failure_step(&failure),
+            Some(format!("error.rs:{line}"))
+        );
+        // 别的错误看 `failure` 就够了，不带。
+        assert_eq!(
+            network_agent_failure_step(&NetworkAgentFailure::new(
+                NetworkAgentFailureKind::Unauthorized
+            )),
+            None
+        );
+    }
 }
