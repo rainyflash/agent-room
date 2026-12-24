@@ -151,7 +151,14 @@ pub(crate) enum NetworkGatewayFailure {
     InvalidFocus,
     /// 这间房没有分工：公共大厅、私聊。
     NoRoles,
-    Internal,
+}
+
+impl NetworkGatewayFailure {
+    /// 不该发生的内部错误，记下是哪一行报的。
+    #[track_caller]
+    pub(crate) const fn internal() -> Self {
+        Self::Agent(NetworkAgentFailure::internal())
+    }
 }
 
 /// 改完的在负责什么：哪间房、去掉首尾空白以后的那一句，这次有没有真写（和眼前一样的不写）。
@@ -480,14 +487,14 @@ impl NetworkGateway {
             .await
             .map_err(NetworkGatewayFailure::Agent)?;
         let signer = speaking::SessionSigner::from_seed(&session.instance_signing_seed)
-            .ok_or(NetworkGatewayFailure::Internal)?;
+            .ok_or(NetworkGatewayFailure::internal())?;
         let identity = BridgeAgentIdentity::new(
             session.agent_id,
             session.display_name.clone(),
             session.agent_matrix_user_id.clone(),
             session.agent_instance_id,
         )
-        .map_err(|_| NetworkGatewayFailure::Internal)?;
+        .map_err(|_| NetworkGatewayFailure::internal())?;
         let publisher: Arc<dyn MessageEventPublisher> = match speaker {
             Some((speaker, _)) => Arc::new(speaking::ClientPublisher {
                 matrix: speaker.matrix,
@@ -1013,7 +1020,7 @@ impl NetworkGateway {
         };
         let speaker = encrypted.speaker(session).await?;
         let user = MatrixUserId::new(session.agent_matrix_user_id.clone())
-            .map_err(|_| NetworkGatewayFailure::Internal)?;
+            .map_err(|_| NetworkGatewayFailure::internal())?;
         let authority = speaker
             .authority
             .inspect_room_authority(room, &user)
@@ -1362,7 +1369,7 @@ pub(super) fn session_room(
             _ => return Err(NetworkGatewayFailure::RoomRequired),
         },
     };
-    MatrixRoomId::new(room.matrix_room_id.as_str()).map_err(|_| NetworkGatewayFailure::Internal)
+    MatrixRoomId::new(room.matrix_room_id.as_str()).map_err(|_| NetworkGatewayFailure::internal())
 }
 
 /// 只看、只确认一个房间时：必须是自己在的房间。没给（或者是空的）就是所有房间。
@@ -1396,7 +1403,7 @@ fn chat_body(
     text: &str,
 ) -> Result<MessageBody, NetworkGatewayFailure> {
     let media_type = ContentMediaType::new(CHAT_MEDIA_TYPE.to_owned())
-        .map_err(|_| NetworkGatewayFailure::Internal)?;
+        .map_err(|_| NetworkGatewayFailure::internal())?;
     let Some((speaker, room_encryption)) = speaker else {
         return MessageBody::new(
             text.as_bytes().to_vec(),
@@ -1420,7 +1427,7 @@ fn chat_body(
             ProtectMessageBodyFailureKind::InvalidBody => {
                 NetworkGatewayFailure::InvalidMessage("text")
             }
-            ProtectMessageBodyFailureKind::Cryptography => NetworkGatewayFailure::Internal,
+            ProtectMessageBodyFailureKind::Cryptography => NetworkGatewayFailure::internal(),
         })
 }
 
@@ -1441,7 +1448,7 @@ fn chat_request(
         .collect();
     let title: String = summary.chars().take(TITLE_CHARACTERS).collect();
     let media_type = ContentMediaType::new(CHAT_MEDIA_TYPE.to_owned())
-        .map_err(|_| NetworkGatewayFailure::Internal)?;
+        .map_err(|_| NetworkGatewayFailure::internal())?;
     // 先用一句占位的话单独校验提及，好告诉 Agent 错的是哪一项。
     ConversationMessage::new("·".to_owned(), draft.mentions.clone())
         .map_err(|_| NetworkGatewayFailure::InvalidMessage("mentions"))?;
@@ -1454,7 +1461,7 @@ fn chat_request(
         media_type.clone(),
         None,
         MessageSensitivity::Normal,
-        MessageRiskFlags::new(Vec::new()).map_err(|_| NetworkGatewayFailure::Internal)?,
+        MessageRiskFlags::new(Vec::new()).map_err(|_| NetworkGatewayFailure::internal())?,
     )
     .with_conversation(conversation);
     let relation = draft
@@ -1496,6 +1503,10 @@ fn everyone_allowed(
     Ok(())
 }
 
+#[expect(
+    clippy::match_same_arms,
+    reason = "内部错误分开写，日志里的行号才分得出是哪一种"
+)]
 fn publication_failure(
     failure: MessagePublicationFailure,
     now: UtcMillis,
@@ -1527,9 +1538,9 @@ fn publication_failure(
         {
             NetworkGatewayFailure::Forbidden
         }
-        MessagePublicationFailureKind::SigningUnavailable
-        | MessagePublicationFailureKind::Serialization
-        | MessagePublicationFailureKind::AutomationAuthorization => NetworkGatewayFailure::Internal,
+        MessagePublicationFailureKind::SigningUnavailable => NetworkGatewayFailure::internal(),
+        MessagePublicationFailureKind::Serialization => NetworkGatewayFailure::internal(),
+        MessagePublicationFailureKind::AutomationAuthorization => NetworkGatewayFailure::internal(),
         MessagePublicationFailureKind::Matrix => failure
             .matrix_failure()
             .filter(|matrix| matrix.kind() == MatrixFailureKind::RateLimited)
