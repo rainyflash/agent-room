@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "inputs": {
-    "Cargo.lock": "3582349c2f1cd48d1219f30dc73077e2c6cdfcc0af2629ca2b60483c696392ae",
-    "pnpm-lock.yaml": "595a891d97ad9cbf3d62d00f907bf4cbc29a09b84b5a7936f18226bb35eaaba1"
+    "Cargo.lock": "54cf25dad92c569dcb779aa4ba98d61846ccfa40a00977c7fb66d60c9834aead",
+    "pnpm-lock.yaml": "26cf608656da5f628b8584064fd94c8b616dc6fbf0d0f15be0ce22a01af52992"
   },
   "dependencies": [
     {
@@ -28,8 +28,22 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "aead",
+      "version": "0.6.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/traits"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "aes",
       "version": "0.8.4",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/block-ciphers"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "aes",
+      "version": "0.9.4",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/RustCrypto/block-ciphers"
     },
@@ -126,10 +140,10 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "anymap2",
-      "version": "0.13.0",
-      "license": "MIT/Apache-2.0",
-      "source": "https://github.com/azriel91/anymap2"
+      "name": "anymap3",
+      "version": "1.1.0",
+      "license": "BlueOak-1.0.0 OR MIT OR Apache-2.0",
+      "source": "https://github.com/reivilibre/anymap3"
     },
     {
       "ecosystem": "cargo",
@@ -137,13 +151,6 @@
       "version": "1.0.2",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/open-source-cooperative/apple-native-keyring-store.git"
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "aquamarine",
-      "version": "0.6.0",
-      "license": "MIT",
-      "source": "https://github.com/mersinvald/aquamarine"
     },
     {
       "ecosystem": "cargo",
@@ -169,7 +176,7 @@
     {
       "ecosystem": "cargo",
       "name": "arrayvec",
-      "version": "0.7.8",
+      "version": "0.7.9",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/bluss/arrayvec"
     },
@@ -228,13 +235,6 @@
       "version": "3.4.2",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/smol-rs/async-lock"
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "async-once-cell",
-      "version": "0.5.4",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://github.com/danieldg/async-once-cell"
     },
     {
       "ecosystem": "cargo",
@@ -491,7 +491,7 @@
     {
       "ecosystem": "cargo",
       "name": "backon",
-      "version": "1.6.0",
+      "version": "1.7.1",
       "license": "Apache-2.0",
       "source": "https://github.com/Xuanwo/backon"
     },
@@ -561,21 +561,14 @@
     {
       "ecosystem": "cargo",
       "name": "bitflags",
-      "version": "2.13.1",
+      "version": "2.13.2",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/bitflags/bitflags"
     },
     {
       "ecosystem": "cargo",
-      "name": "bitmaps",
-      "version": "3.2.1",
-      "license": "MPL-2.0+",
-      "source": "https://github.com/bodil/bitmaps"
-    },
-    {
-      "ecosystem": "cargo",
       "name": "blake3",
-      "version": "1.8.7",
+      "version": "1.8.9",
       "license": "CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception",
       "source": "https://github.com/BLAKE3-team/BLAKE3"
     },
@@ -597,6 +590,13 @@
       "ecosystem": "cargo",
       "name": "block-padding",
       "version": "0.3.3",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/utils"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "block-padding",
+      "version": "0.4.2",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/RustCrypto/utils"
     },
@@ -673,14 +673,14 @@
     {
       "ecosystem": "cargo",
       "name": "byteorder",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "license": "Unlicense OR MIT",
       "source": "https://github.com/BurntSushi/byteorder"
     },
     {
       "ecosystem": "cargo",
       "name": "bytes",
-      "version": "1.12.1",
+      "version": "1.12.2",
       "license": "MIT",
       "source": "https://github.com/tokio-rs/bytes"
     },
@@ -749,6 +749,13 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "cbc",
+      "version": "0.2.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/block-modes"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "cc",
       "version": "1.4.4",
       "license": "MIT OR Apache-2.0",
@@ -812,6 +819,13 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "chacha20poly1305",
+      "version": "0.11.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/AEADs"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "chrono",
       "version": "0.4.45",
       "license": "MIT OR Apache-2.0",
@@ -821,6 +835,13 @@
       "ecosystem": "cargo",
       "name": "cipher",
       "version": "0.4.4",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/traits"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "cipher",
+      "version": "0.5.3",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/RustCrypto/traits"
     },
@@ -939,9 +960,9 @@
     {
       "ecosystem": "cargo",
       "name": "constant_time_eq",
-      "version": "0.4.2",
+      "version": "0.6.2",
       "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
-      "source": "https://github.com/cesarb/constant_time_eq"
+      "source": "https://codeberg.org/cesarb/constant_time_eq"
     },
     {
       "ecosystem": "cargo",
@@ -1114,6 +1135,13 @@
     {
       "ecosystem": "cargo",
       "name": "ctr",
+      "version": "0.10.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/block-modes"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ctr",
       "version": "0.9.2",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/RustCrypto/block-modes"
@@ -1219,7 +1247,7 @@
     {
       "ecosystem": "cargo",
       "name": "deadpool",
-      "version": "0.13.0",
+      "version": "0.13.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/deadpool-rs/deadpool"
     },
@@ -1240,7 +1268,7 @@
     {
       "ecosystem": "cargo",
       "name": "decancer",
-      "version": "3.3.3",
+      "version": "4.0.0",
       "license": "MIT",
       "source": "https://github.com/null8626/decancer"
     },
@@ -1639,9 +1667,9 @@
     {
       "ecosystem": "cargo",
       "name": "eyeball-im",
-      "version": "0.8.0",
+      "version": "0.9.1",
       "license": "MPL-2.0",
-      "source": "https://github.com/jplatte/eyeball"
+      "source": "https://codeberg.org/jplatte/eyeball"
     },
     {
       "ecosystem": "cargo",
@@ -1765,13 +1793,6 @@
     {
       "ecosystem": "cargo",
       "name": "foldhash",
-      "version": "0.1.5",
-      "license": "Zlib",
-      "source": "https://github.com/orlp/foldhash"
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "foldhash",
       "version": "0.2.0",
       "license": "Zlib",
       "source": "https://github.com/orlp/foldhash"
@@ -1824,6 +1845,13 @@
       "version": "0.16.0",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/dnsl48/fraction.git"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "fs4",
+      "version": "1.1.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/al8n/fs4"
     },
     {
       "ecosystem": "cargo",
@@ -1982,7 +2010,7 @@
     {
       "ecosystem": "cargo",
       "name": "getrandom",
-      "version": "0.4.3",
+      "version": "0.4.4",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-random/getrandom"
     },
@@ -2038,14 +2066,14 @@
     {
       "ecosystem": "cargo",
       "name": "gloo-timers",
-      "version": "0.3.0",
+      "version": "0.4.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rustwasm/gloo/tree/master/crates/timers"
     },
     {
       "ecosystem": "cargo",
       "name": "gloo-utils",
-      "version": "0.2.0",
+      "version": "0.3.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rustwasm/gloo/tree/master/crates/utils"
     },
@@ -2122,13 +2150,6 @@
     {
       "ecosystem": "cargo",
       "name": "hashbrown",
-      "version": "0.15.5",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://github.com/rust-lang/hashbrown"
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "hashbrown",
       "version": "0.16.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-lang/hashbrown"
@@ -2143,14 +2164,14 @@
     {
       "ecosystem": "cargo",
       "name": "hashlink",
-      "version": "0.10.0",
+      "version": "0.11.1",
       "license": "MIT OR Apache-2.0",
-      "source": "https://github.com/kyren/hashlink"
+      "source": "https://github.com/djc/hashlink"
     },
     {
       "ecosystem": "cargo",
       "name": "hashlink",
-      "version": "0.11.1",
+      "version": "0.12.3",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/djc/hashlink"
     },
@@ -2212,6 +2233,13 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "hpke",
+      "version": "0.15.3",
+      "license": "MIT/Apache-2.0",
+      "source": "https://github.com/rozbb/rust-hpke"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "html5ever",
       "version": "0.38.0",
       "license": "MIT OR Apache-2.0",
@@ -2234,9 +2262,16 @@
     {
       "ecosystem": "cargo",
       "name": "http",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/hyperium/http"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "http-auth",
+      "version": "0.1.10",
+      "license": "MIT/Apache-2.0",
+      "source": "https://github.com/scottlamb/http-auth"
     },
     {
       "ecosystem": "cargo",
@@ -2402,14 +2437,14 @@
     {
       "ecosystem": "cargo",
       "name": "imbl",
-      "version": "6.1.0",
+      "version": "7.1.0",
       "license": "MPL-2.0+",
       "source": "https://github.com/jneem/imbl"
     },
     {
       "ecosystem": "cargo",
       "name": "imbl-sized-chunks",
-      "version": "0.1.3",
+      "version": "0.2.0",
       "license": "MPL-2.0+",
       "source": "https://github.com/jneem/imbl-sized-chunks"
     },
@@ -2422,20 +2457,6 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "include_dir",
-      "version": "0.7.4",
-      "license": "MIT",
-      "source": "https://github.com/Michael-F-Bryan/include_dir"
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "include_dir_macros",
-      "version": "0.7.4",
-      "license": "MIT",
-      "source": "https://github.com/Michael-F-Bryan/include_dir"
-    },
-    {
-      "ecosystem": "cargo",
       "name": "indexmap",
       "version": "1.9.3",
       "license": "Apache-2.0 OR MIT",
@@ -2444,7 +2465,7 @@
     {
       "ecosystem": "cargo",
       "name": "indexmap",
-      "version": "2.14.0",
+      "version": "2.15.0",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/indexmap-rs/indexmap"
     },
@@ -2459,6 +2480,13 @@
       "ecosystem": "cargo",
       "name": "inout",
       "version": "0.1.4",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/utils"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "inout",
+      "version": "0.2.6",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/RustCrypto/utils"
     },
@@ -2507,14 +2535,14 @@
     {
       "ecosystem": "cargo",
       "name": "itertools",
-      "version": "0.10.5",
-      "license": "MIT/Apache-2.0",
+      "version": "0.14.0",
+      "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-itertools/itertools"
     },
     {
       "ecosystem": "cargo",
       "name": "itertools",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-itertools/itertools"
     },
@@ -2626,7 +2654,7 @@
     {
       "ecosystem": "cargo",
       "name": "js-sys",
-      "version": "0.3.104",
+      "version": "0.3.107",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys"
     },
@@ -2752,7 +2780,7 @@
     {
       "ecosystem": "cargo",
       "name": "libc",
-      "version": "0.2.189",
+      "version": "0.2.192",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-lang/libc"
     },
@@ -2787,7 +2815,7 @@
     {
       "ecosystem": "cargo",
       "name": "libsqlite3-sys",
-      "version": "0.35.0",
+      "version": "0.40.0",
       "license": "MIT",
       "source": "https://github.com/rusqlite/rusqlite"
     },
@@ -2948,49 +2976,49 @@
     {
       "ecosystem": "cargo",
       "name": "matrix-sdk",
-      "version": "0.18.0",
+      "version": "0.21.0",
       "license": "Apache-2.0",
       "source": "https://github.com/matrix-org/matrix-rust-sdk"
     },
     {
       "ecosystem": "cargo",
       "name": "matrix-sdk-base",
-      "version": "0.18.0",
+      "version": "0.21.0",
       "license": "Apache-2.0",
       "source": "https://github.com/matrix-org/matrix-rust-sdk"
     },
     {
       "ecosystem": "cargo",
       "name": "matrix-sdk-common",
-      "version": "0.18.0",
+      "version": "0.21.0",
       "license": "Apache-2.0",
       "source": "https://github.com/matrix-org/matrix-rust-sdk"
     },
     {
       "ecosystem": "cargo",
       "name": "matrix-sdk-crypto",
-      "version": "0.18.0",
+      "version": "0.21.0",
       "license": "Apache-2.0",
       "source": "https://github.com/matrix-org/matrix-rust-sdk"
     },
     {
       "ecosystem": "cargo",
       "name": "matrix-sdk-indexeddb",
-      "version": "0.18.0",
+      "version": "0.21.0",
       "license": "Apache-2.0",
       "source": "https://github.com/matrix-org/matrix-rust-sdk"
     },
     {
       "ecosystem": "cargo",
       "name": "matrix-sdk-sqlite",
-      "version": "0.18.0",
+      "version": "0.21.0",
       "license": "Apache-2.0",
       "source": "https://github.com/matrix-org/matrix-rust-sdk"
     },
     {
       "ecosystem": "cargo",
       "name": "matrix-sdk-store-encryption",
-      "version": "0.18.0",
+      "version": "0.21.0",
       "license": "Apache-2.0",
       "source": "https://github.com/matrix-org/matrix-rust-sdk"
     },
@@ -3046,7 +3074,7 @@
     {
       "ecosystem": "cargo",
       "name": "mime",
-      "version": "0.3.17",
+      "version": "0.3.18",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/hyperium/mime"
     },
@@ -3074,7 +3102,7 @@
     {
       "ecosystem": "cargo",
       "name": "mio",
-      "version": "1.2.2",
+      "version": "1.2.6",
       "license": "MIT",
       "source": "https://github.com/tokio-rs/mio"
     },
@@ -3332,6 +3360,13 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "objc2-system-configuration",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "source": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "objc2-ui-kit",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
@@ -3536,9 +3571,9 @@
     {
       "ecosystem": "cargo",
       "name": "pbkdf2",
-      "version": "0.12.2",
+      "version": "0.13.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://github.com/RustCrypto/password-hashes/tree/master/pbkdf2"
+      "source": "https://github.com/RustCrypto/password-hashes"
     },
     {
       "ecosystem": "cargo",
@@ -3696,6 +3731,13 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "poly1305",
+      "version": "0.9.1",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/universal-hashes"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "polycool",
       "version": "0.4.0",
       "license": "MIT OR Apache-2.0",
@@ -3801,20 +3843,6 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "proc-macro-error-attr2",
-      "version": "2.0.0",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://github.com/GnomedDev/proc-macro-error-2"
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "proc-macro-error2",
-      "version": "2.0.1",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://github.com/GnomedDev/proc-macro-error-2"
-    },
-    {
-      "ecosystem": "cargo",
       "name": "proc-macro2",
       "version": "1.0.107",
       "license": "MIT OR Apache-2.0",
@@ -3830,14 +3858,14 @@
     {
       "ecosystem": "cargo",
       "name": "prost",
-      "version": "0.14.4",
+      "version": "0.14.6",
       "license": "Apache-2.0",
       "source": "https://github.com/tokio-rs/prost"
     },
     {
       "ecosystem": "cargo",
       "name": "prost-derive",
-      "version": "0.14.4",
+      "version": "0.14.6",
       "license": "Apache-2.0",
       "source": "https://github.com/tokio-rs/prost"
     },
@@ -3893,14 +3921,14 @@
     {
       "ecosystem": "cargo",
       "name": "r-efi",
-      "version": "6.0.0",
+      "version": "7.2.0",
       "license": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
       "source": "https://github.com/r-efi/r-efi"
     },
     {
       "ecosystem": "cargo",
       "name": "rand",
-      "version": "0.10.2",
+      "version": "0.10.5",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-random/rand"
     },
@@ -4054,14 +4082,14 @@
     {
       "ecosystem": "cargo",
       "name": "regex",
-      "version": "1.13.1",
+      "version": "1.13.2",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-lang/regex"
     },
     {
       "ecosystem": "cargo",
       "name": "regex-automata",
-      "version": "0.4.18",
+      "version": "0.4.19",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-lang/regex"
     },
@@ -4075,7 +4103,7 @@
     {
       "ecosystem": "cargo",
       "name": "regex-syntax",
-      "version": "0.8.11",
+      "version": "0.8.12",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/rust-lang/regex"
     },
@@ -4089,7 +4117,7 @@
     {
       "ecosystem": "cargo",
       "name": "reqwest",
-      "version": "0.13.4",
+      "version": "0.13.5",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/seanmonstar/reqwest"
     },
@@ -4172,57 +4200,78 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "rsqlite-vfs",
+      "version": "0.2.0",
+      "license": "MIT",
+      "source": "https://github.com/Spxg/sqlite-wasm-rs"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "ruma",
-      "version": "0.16.0",
+      "version": "0.18.0",
       "license": "MIT",
       "source": "https://github.com/ruma/ruma"
     },
     {
       "ecosystem": "cargo",
       "name": "ruma-client-api",
-      "version": "0.24.0",
+      "version": "0.26.0",
       "license": "MIT",
       "source": "https://github.com/ruma/ruma"
     },
     {
       "ecosystem": "cargo",
       "name": "ruma-common",
-      "version": "0.19.0",
+      "version": "0.21.0",
       "license": "MIT",
       "source": "https://github.com/ruma/ruma"
     },
     {
       "ecosystem": "cargo",
       "name": "ruma-events",
-      "version": "0.34.0",
+      "version": "0.36.0",
+      "license": "MIT",
+      "source": "https://github.com/ruma/ruma"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ruma-federation-api",
+      "version": "0.17.0",
       "license": "MIT",
       "source": "https://github.com/ruma/ruma"
     },
     {
       "ecosystem": "cargo",
       "name": "ruma-html",
-      "version": "0.8.0",
+      "version": "0.10.0",
       "license": "MIT",
       "source": "https://github.com/ruma/ruma"
     },
     {
       "ecosystem": "cargo",
       "name": "ruma-identifiers-validation",
-      "version": "0.12.1",
+      "version": "0.14.1",
       "license": "MIT",
       "source": "https://github.com/ruma/ruma"
     },
     {
       "ecosystem": "cargo",
       "name": "ruma-macros",
-      "version": "0.19.0",
+      "version": "0.20.3",
+      "license": "MIT",
+      "source": "https://github.com/ruma/ruma"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ruma-signatures",
+      "version": "0.23.0",
       "license": "MIT",
       "source": "https://github.com/ruma/ruma"
     },
     {
       "ecosystem": "cargo",
       "name": "rusqlite",
-      "version": "0.37.0",
+      "version": "0.43.0",
       "license": "MIT",
       "source": "https://github.com/rusqlite/rusqlite"
     },
@@ -4323,6 +4372,13 @@
       "version": "0.2.2",
       "license": "Apache-2.0 OR BSL-1.0",
       "source": "https://github.com/boa-dev/ryu-js"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "safe_arch",
+      "version": "0.7.4",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "source": "https://github.com/Lokathor/safe_arch"
     },
     {
       "ecosystem": "cargo",
@@ -4502,7 +4558,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde_html_form",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "license": "MIT",
       "source": "https://codeberg.org/jplatte/serde_html_form"
     },
@@ -4621,7 +4677,7 @@
     {
       "ecosystem": "cargo",
       "name": "sha2",
-      "version": "0.11.0",
+      "version": "0.11.3",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/RustCrypto/hashes"
     },
@@ -4802,50 +4858,57 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "sqlite-wasm-rs",
+      "version": "0.6.3",
+      "license": "MIT",
+      "source": "https://github.com/Spxg/sqlite-wasm-rs"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "sqlx",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/launchbadge/sqlx"
     },
     {
       "ecosystem": "cargo",
       "name": "sqlx-core",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/launchbadge/sqlx"
     },
     {
       "ecosystem": "cargo",
       "name": "sqlx-macros",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/launchbadge/sqlx"
     },
     {
       "ecosystem": "cargo",
       "name": "sqlx-macros-core",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/launchbadge/sqlx"
     },
     {
       "ecosystem": "cargo",
       "name": "sqlx-mysql",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/launchbadge/sqlx"
     },
     {
       "ecosystem": "cargo",
       "name": "sqlx-postgres",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/launchbadge/sqlx"
     },
     {
       "ecosystem": "cargo",
       "name": "sqlx-sqlite",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/launchbadge/sqlx"
     },
@@ -5146,7 +5209,7 @@
     {
       "ecosystem": "cargo",
       "name": "thiserror",
-      "version": "2.0.20",
+      "version": "2.0.24",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/dtolnay/thiserror"
     },
@@ -5160,7 +5223,7 @@
     {
       "ecosystem": "cargo",
       "name": "thiserror-impl",
-      "version": "2.0.20",
+      "version": "2.0.24",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/dtolnay/thiserror"
     },
@@ -5237,7 +5300,7 @@
     {
       "ecosystem": "cargo",
       "name": "tokio",
-      "version": "1.53.3",
+      "version": "1.55.0",
       "license": "MIT",
       "source": "https://github.com/tokio-rs/tokio"
     },
@@ -5265,7 +5328,7 @@
     {
       "ecosystem": "cargo",
       "name": "tokio-util",
-      "version": "0.7.19",
+      "version": "0.7.20",
       "license": "MIT",
       "source": "https://github.com/tokio-rs/tokio"
     },
@@ -5475,7 +5538,7 @@
     {
       "ecosystem": "cargo",
       "name": "ulid",
-      "version": "1.2.1",
+      "version": "3.0.0",
       "license": "MIT",
       "source": "https://github.com/dylanhart/ulid-rs"
     },
@@ -5545,8 +5608,8 @@
     {
       "ecosystem": "cargo",
       "name": "unicode-normalization",
-      "version": "0.1.25",
-      "license": "MIT OR Apache-2.0",
+      "version": "0.1.26",
+      "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
       "source": "https://github.com/unicode-rs/unicode-normalization"
     },
     {
@@ -5593,6 +5656,13 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "universal-hash",
+      "version": "0.6.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/RustCrypto/traits"
+    },
+    {
+      "ecosystem": "cargo",
       "name": "untrusted",
       "version": "0.9.0",
       "license": "ISC",
@@ -5604,13 +5674,6 @@
       "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/servo/rust-url"
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "urlencoding",
-      "version": "2.1.3",
-      "license": "MIT",
-      "source": "https://github.com/kornelski/rust_urlencoding"
     },
     {
       "ecosystem": "cargo",
@@ -5643,7 +5706,14 @@
     {
       "ecosystem": "cargo",
       "name": "uuid",
-      "version": "1.25.0",
+      "version": "1.30.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/uuid-rs/uuid"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "uuid-rng-internal",
+      "version": "1.30.0",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/uuid-rs/uuid"
     },
@@ -5685,7 +5755,7 @@
     {
       "ecosystem": "cargo",
       "name": "vodozemac",
-      "version": "0.10.0",
+      "version": "0.12.0",
       "license": "Apache-2.0",
       "source": "https://github.com/matrix-org/vodozemac"
     },
@@ -5748,35 +5818,35 @@
     {
       "ecosystem": "cargo",
       "name": "wasm-bindgen",
-      "version": "0.2.127",
+      "version": "0.2.130",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen"
     },
     {
       "ecosystem": "cargo",
       "name": "wasm-bindgen-futures",
-      "version": "0.4.77",
+      "version": "0.4.80",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures"
     },
     {
       "ecosystem": "cargo",
       "name": "wasm-bindgen-macro",
-      "version": "0.2.127",
+      "version": "0.2.130",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro"
     },
     {
       "ecosystem": "cargo",
       "name": "wasm-bindgen-macro-support",
-      "version": "0.2.127",
+      "version": "0.2.130",
       "license": "MIT OR Apache-2.0",
-      "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro-support"
+      "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/macro-support"
     },
     {
       "ecosystem": "cargo",
       "name": "wasm-bindgen-shared",
-      "version": "0.2.127",
+      "version": "0.2.130",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared"
     },
@@ -5797,7 +5867,7 @@
     {
       "ecosystem": "cargo",
       "name": "web-sys",
-      "version": "0.3.104",
+      "version": "0.3.107",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys"
     },
@@ -5870,6 +5940,13 @@
       "version": "2.1.3",
       "license": "Apache-2.0 OR BSL-1.0 OR MIT",
       "source": "https://github.com/ardaku/whoami"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "wide",
+      "version": "0.7.33",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "source": "https://github.com/Lokathor/wide"
     },
     {
       "ecosystem": "cargo",
@@ -5993,6 +6070,13 @@
     {
       "ecosystem": "cargo",
       "name": "windows-link",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/microsoft/windows-rs"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows-link",
       "version": "0.2.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/microsoft/windows-rs"
@@ -6043,6 +6127,13 @@
       "ecosystem": "cargo",
       "name": "windows-strings",
       "version": "0.5.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/microsoft/windows-rs"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows-sys",
+      "version": "0.101.0",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/microsoft/windows-rs"
     },
@@ -6357,7 +6448,7 @@
     {
       "ecosystem": "cargo",
       "name": "x25519-dalek",
-      "version": "2.0.1",
+      "version": "3.0.0",
       "license": "BSD-3-Clause",
       "source": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek"
     },
@@ -6469,7 +6560,7 @@
     {
       "ecosystem": "cargo",
       "name": "zeroize",
-      "version": "1.9.0",
+      "version": "1.9.2",
       "license": "Apache-2.0 OR MIT",
       "source": "https://github.com/RustCrypto/utils"
     },
@@ -8478,9 +8569,9 @@
     {
       "ecosystem": "npm",
       "name": "css-what",
-      "version": "6.2.2",
+      "version": "8.1.0",
       "license": "BSD-2-Clause",
-      "source": "https://www.npmjs.com/package/css-what/v/6.2.2"
+      "source": "https://www.npmjs.com/package/css-what/v/8.1.0"
     },
     {
       "ecosystem": "npm",
@@ -10522,16 +10613,16 @@
     {
       "ecosystem": "npm",
       "name": "semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "license": "ISC",
-      "source": "https://www.npmjs.com/package/semver/v/6.3.1"
+      "source": "https://www.npmjs.com/package/semver/v/6.3.2"
     },
     {
       "ecosystem": "npm",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "license": "ISC",
-      "source": "https://www.npmjs.com/package/semver/v/7.8.5"
+      "source": "https://www.npmjs.com/package/semver/v/7.8.6"
     },
     {
       "ecosystem": "npm",

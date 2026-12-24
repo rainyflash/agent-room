@@ -47,9 +47,9 @@ def load_vendored(path: Path = VENDORED, root: Path = ROOT) -> tuple[VendoredCra
     """读出自带的 crate 和看过的公告，顺带核对 crate 自己的 Cargo.toml 还是记着的那个版本。"""
 
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    entries = data.get("crate")
-    if not isinstance(entries, list) or not entries:
-        raise VendoredAdvisoryError(f"{path.name} 里没有 [[crate]]。")
+    entries = data.get("crate", [])
+    if not isinstance(entries, list):
+        raise VendoredAdvisoryError(f"{path.name} 里的 crate 要写成 [[crate]]。")
     crates: list[VendoredCrate] = []
     for entry in entries:
         name = _text(entry, "name", path.name)
@@ -134,6 +134,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         crates = load_vendored()
+        if not crates:
+            print("仓库里没有自带的第三方 crate，不用查。")
+            return 0
         found = unreviewed(crates, tuple(args.database) if args.database else default_databases())
     except (OSError, tomllib.TOMLDecodeError, VendoredAdvisoryError) as error:
         print(f"自带 crate 的公告检查出错：{error}", file=sys.stderr)

@@ -4,9 +4,7 @@
 //! 一解析就 panic。密钥 ID 在别人上传的设备公钥和签名里：服务器上随便哪个账户都能上传一份，
 //! Agent 查他的设备时就崩。
 //!
-//! `third_party/ruma-identifiers-validation` 补上了，太长的一律当不合法；上游的修复则接受
-//! 合规的长服务器名和长算法名。所以这里只要求不 panic、不管解没解出来，升到 Matrix SDK
-//! 0.19、删掉自带的那一份以后照样该过。
+//! 上游的修复接受合规的长服务器名和长算法名，所以这里只要求不 panic、不管解没解出来。
 
 use matrix_sdk::ruma::{MxcUri, OwnedDeviceKeyId};
 use matrix_sdk_base::crypto::types::DeviceKeys;

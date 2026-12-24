@@ -31,7 +31,7 @@ impl SenderTrustUpgrades {
     pub(crate) fn contains(&self, event: &TimelineEvent) -> bool {
         event
             .event_id()
-            .is_some_and(|event_id| self.0.contains(&event_id))
+            .is_some_and(|event_id| self.0.contains(event_id))
     }
 }
 
@@ -68,7 +68,7 @@ pub(crate) async fn refresh_stale_sender_trust<'a>(
             };
             candidates.push(Candidate {
                 room_id: room_id.to_owned(),
-                event_id,
+                event_id: event_id.to_owned(),
                 session_id: session_id.to_owned(),
                 sender: info.sender.clone(),
             });

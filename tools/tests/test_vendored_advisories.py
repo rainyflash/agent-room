@@ -95,6 +95,12 @@ class VendoredAdvisoryTests(unittest.TestCase):
         with self.assertRaisesRegex(VendoredAdvisoryError, "patched 或 unaffected"):
             load_vendored(self.repo.write_vendored(("RUSTSEC-2026-0001", "ignored")), self.repo.root)
 
+    def test_no_vendored_crates_is_fine(self) -> None:
+        path = self.repo.root / "third_party" / "vendored.toml"
+        path.write_text("# 一个也没有\n", encoding="utf-8")
+
+        self.assertEqual(load_vendored(path, self.repo.root), ())
+
     def test_missing_database_fails(self) -> None:
         crates = load_vendored(self.repo.write_vendored(), self.repo.root)
 
@@ -109,7 +115,7 @@ class RepositoryWiringTests(unittest.TestCase):
         manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
         patches = manifest.get("patch", {}).get("crates-io", {})
         vendored = tomllib.loads((ROOT / "third_party" / "vendored.toml").read_text(encoding="utf-8"))
-        listed = {entry["name"]: entry["path"] for entry in vendored["crate"]}
+        listed = {entry["name"]: entry["path"] for entry in vendored.get("crate", [])}
 
         self.assertEqual({name: entry["path"] for name, entry in patches.items()}, listed)
         self.assertEqual(sorted(manifest["workspace"].get("exclude", [])), sorted(listed.values()))

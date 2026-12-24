@@ -6,11 +6,11 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 
 ## Inventory
 
-- Cargo packages: 932
+- Cargo packages: 945
 - npm packages: 710
-- Total locked package versions: 1642
-- `Cargo.lock` SHA-256: `3582349c2f1cd48d1219f30dc73077e2c6cdfcc0af2629ca2b60483c696392ae`
-- `pnpm-lock.yaml` SHA-256: `595a891d97ad9cbf3d62d00f907bf4cbc29a09b84b5a7936f18226bb35eaaba1`
+- Total locked package versions: 1655
+- `Cargo.lock` SHA-256: `54cf25dad92c569dcb779aa4ba98d61846ccfa40a00977c7fb66d60c9834aead`
+- `pnpm-lock.yaml` SHA-256: `26cf608656da5f628b8584064fd94c8b616dc6fbf0d0f15be0ce22a01af52992`
 
 ## License expressions
 
@@ -18,7 +18,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | --- | ---: |
 | `(Apache-2.0 AND BSD-3-Clause)` | 1 |
 | `(Apache-2.0 OR MIT) AND BSD-3-Clause` | 1 |
-| `(MIT OR Apache-2.0) AND Unicode-3.0` | 1 |
+| `(MIT OR Apache-2.0) AND Unicode-3.0` | 2 |
 | `(MIT OR CC0-1.0)` | 1 |
 | `0BSD` | 3 |
 | `0BSD OR Apache-2.0` | 1 |
@@ -30,11 +30,12 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | `Apache-2.0 OR BSL-1.0` | 2 |
 | `Apache-2.0 OR BSL-1.0 OR MIT` | 1 |
 | `Apache-2.0 OR ISC OR MIT` | 3 |
-| `Apache-2.0 OR MIT` | 103 |
+| `Apache-2.0 OR MIT` | 106 |
 | `Apache-2.0 WITH LLVM-exception` | 1 |
 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | 5 |
 | `Apache-2.0/MIT` | 7 |
 | `BlueOak-1.0.0` | 9 |
+| `BlueOak-1.0.0 OR MIT OR Apache-2.0` | 1 |
 | `BSD-2-Clause` | 24 |
 | `BSD-2-Clause OR Apache-2.0 OR MIT` | 2 |
 | `BSD-3-Clause` | 23 |
@@ -53,7 +54,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | `ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0)` | 1 |
 | `MIT` | 777 |
 | `MIT AND BSD-3-Clause` | 1 |
-| `MIT OR Apache-2.0` | 389 |
+| `MIT OR Apache-2.0` | 396 |
 | `MIT OR Apache-2.0 OR BSD-1-Clause` | 2 |
 | `MIT OR Apache-2.0 OR LGPL-2.1-or-later` | 2 |
 | `MIT OR Apache-2.0 OR Zlib` | 3 |
@@ -61,14 +62,14 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | `MIT-0` | 3 |
 | `MIT/Apache-2.0` | 43 |
 | `MPL-2.0` | 14 |
-| `MPL-2.0+` | 3 |
+| `MPL-2.0+` | 2 |
 | `OFL-1.1` | 3 |
 | `Unicode-3.0` | 18 |
 | `Unlicense` | 1 |
 | `Unlicense OR MIT` | 9 |
 | `Unlicense/MIT` | 2 |
-| `Zlib` | 6 |
-| `Zlib OR Apache-2.0 OR MIT` | 19 |
+| `Zlib` | 5 |
+| `Zlib OR Apache-2.0 OR MIT` | 22 |
 
 ## Packages
 
@@ -77,7 +78,9 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [accessory](https://github.com/Alorel/accessory-rs) | 2.1.1 | `MIT OR Apache-2.0` |
 | cargo | [adler2](https://github.com/oyvindln/adler2) | 2.0.1 | `0BSD OR MIT OR Apache-2.0` |
 | cargo | [aead](https://github.com/RustCrypto/traits) | 0.5.2 | `MIT OR Apache-2.0` |
+| cargo | [aead](https://github.com/RustCrypto/traits) | 0.6.1 | `MIT OR Apache-2.0` |
 | cargo | [aes](https://github.com/RustCrypto/block-ciphers) | 0.8.4 | `MIT OR Apache-2.0` |
+| cargo | [aes](https://github.com/RustCrypto/block-ciphers) | 0.9.4 | `MIT OR Apache-2.0` |
 | cargo | [aes-gcm](https://github.com/RustCrypto/AEADs) | 0.10.3 | `Apache-2.0 OR MIT` |
 | cargo | [ahash](https://github.com/tkaitchuck/ahash) | 0.8.12 | `MIT OR Apache-2.0` |
 | cargo | [aho-corasick](https://github.com/BurntSushi/aho-corasick) | 1.1.5 | `Unlicense OR MIT` |
@@ -91,13 +94,12 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [anstyle-query](https://github.com/rust-cli/anstyle.git) | 1.1.5 | `MIT OR Apache-2.0` |
 | cargo | [anstyle-wincon](https://github.com/rust-cli/anstyle.git) | 3.0.11 | `MIT OR Apache-2.0` |
 | cargo | [anyhow](https://github.com/dtolnay/anyhow) | 1.0.104 | `MIT OR Apache-2.0` |
-| cargo | [anymap2](https://github.com/azriel91/anymap2) | 0.13.0 | `MIT/Apache-2.0` |
+| cargo | [anymap3](https://github.com/reivilibre/anymap3) | 1.1.0 | `BlueOak-1.0.0 OR MIT OR Apache-2.0` |
 | cargo | [apple-native-keyring-store](https://github.com/open-source-cooperative/apple-native-keyring-store.git) | 1.0.2 | `MIT OR Apache-2.0` |
-| cargo | [aquamarine](https://github.com/mersinvald/aquamarine) | 0.6.0 | `MIT` |
 | cargo | [arc-swap](https://github.com/vorner/arc-swap) | 1.9.2 | `MIT OR Apache-2.0` |
 | cargo | [archery](https://github.com/orium/archery) | 1.2.3 | `MIT` |
 | cargo | [arrayref](https://github.com/droundy/arrayref) | 0.3.9 | `BSD-2-Clause` |
-| cargo | [arrayvec](https://github.com/bluss/arrayvec) | 0.7.8 | `MIT OR Apache-2.0` |
+| cargo | [arrayvec](https://github.com/bluss/arrayvec) | 0.7.9 | `MIT OR Apache-2.0` |
 | cargo | [as_variant](https://github.com/jplatte/as_variant) | 1.3.0 | `MPL-2.0` |
 | cargo | [assign](https://github.com/Kelerchian/assign) | 1.1.1 | `MIT` |
 | cargo | [async-broadcast](https://github.com/smol-rs/async-broadcast) | 0.7.2 | `MIT OR Apache-2.0` |
@@ -106,7 +108,6 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [async-executor](https://github.com/smol-rs/async-executor) | 1.14.1 | `Apache-2.0 OR MIT` |
 | cargo | [async-io](https://github.com/smol-rs/async-io) | 2.6.0 | `Apache-2.0 OR MIT` |
 | cargo | [async-lock](https://github.com/smol-rs/async-lock) | 3.4.2 | `Apache-2.0 OR MIT` |
-| cargo | [async-once-cell](https://github.com/danieldg/async-once-cell) | 0.5.4 | `MIT OR Apache-2.0` |
 | cargo | [async-process](https://github.com/smol-rs/async-process) | 2.5.0 | `Apache-2.0 OR MIT` |
 | cargo | [async-recursion](https://github.com/dcchut/async-recursion) | 1.1.1 | `MIT OR Apache-2.0` |
 | cargo | [async-signal](https://github.com/smol-rs/async-signal) | 0.2.14 | `Apache-2.0 OR MIT` |
@@ -143,7 +144,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [axum](https://github.com/tokio-rs/axum) | 0.8.9 | `MIT` |
 | cargo | [axum-core](https://github.com/tokio-rs/axum) | 0.5.6 | `MIT` |
 | cargo | [axum-extra](https://github.com/tokio-rs/axum) | 0.12.6 | `MIT` |
-| cargo | [backon](https://github.com/Xuanwo/backon) | 1.6.0 | `Apache-2.0` |
+| cargo | [backon](https://github.com/Xuanwo/backon) | 1.7.1 | `Apache-2.0` |
 | cargo | [base16ct](https://github.com/RustCrypto/formats) | 1.0.0 | `Apache-2.0 OR MIT` |
 | cargo | [base64](https://github.com/marshallpierce/rust-base64) | 0.21.7 | `MIT OR Apache-2.0` |
 | cargo | [base64](https://github.com/marshallpierce/rust-base64) | 0.22.1 | `MIT OR Apache-2.0` |
@@ -153,12 +154,12 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [bit-set](https://github.com/contain-rs/bit-set) | 0.8.0 | `Apache-2.0 OR MIT` |
 | cargo | [bit-vec](https://github.com/contain-rs/bit-vec) | 0.8.0 | `Apache-2.0 OR MIT` |
 | cargo | [bitflags](https://github.com/bitflags/bitflags) | 1.3.2 | `MIT/Apache-2.0` |
-| cargo | [bitflags](https://github.com/bitflags/bitflags) | 2.13.1 | `MIT OR Apache-2.0` |
-| cargo | [bitmaps](https://github.com/bodil/bitmaps) | 3.2.1 | `MPL-2.0+` |
-| cargo | [blake3](https://github.com/BLAKE3-team/BLAKE3) | 1.8.7 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` |
+| cargo | [bitflags](https://github.com/bitflags/bitflags) | 2.13.2 | `MIT OR Apache-2.0` |
+| cargo | [blake3](https://github.com/BLAKE3-team/BLAKE3) | 1.8.9 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` |
 | cargo | [block-buffer](https://github.com/RustCrypto/utils) | 0.10.4 | `MIT OR Apache-2.0` |
 | cargo | [block-buffer](https://github.com/RustCrypto/utils) | 0.12.1 | `MIT OR Apache-2.0` |
 | cargo | [block-padding](https://github.com/RustCrypto/utils) | 0.3.3 | `MIT OR Apache-2.0` |
+| cargo | [block-padding](https://github.com/RustCrypto/utils) | 0.4.2 | `MIT OR Apache-2.0` |
 | cargo | [block2](https://github.com/madsmtm/objc2) | 0.6.2 | `MIT` |
 | cargo | [blocking](https://github.com/smol-rs/blocking) | 1.7.0 | `Apache-2.0 OR MIT` |
 | cargo | [borrow-or-share](https://github.com/yescallop/borrow-or-share) | 0.2.4 | `MIT-0` |
@@ -169,8 +170,8 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [bytecount](https://github.com/llogiq/bytecount) | 0.6.9 | `Apache-2.0/MIT` |
 | cargo | [bytemuck](https://github.com/Lokathor/bytemuck) | 1.25.2 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [bytemuck_derive](https://github.com/Lokathor/bytemuck) | 1.12.1 | `Zlib OR Apache-2.0 OR MIT` |
-| cargo | [byteorder](https://github.com/BurntSushi/byteorder) | 1.5.0 | `Unlicense OR MIT` |
-| cargo | [bytes](https://github.com/tokio-rs/bytes) | 1.12.1 | `MIT` |
+| cargo | [byteorder](https://github.com/BurntSushi/byteorder) | 1.5.1 | `Unlicense OR MIT` |
+| cargo | [bytes](https://github.com/tokio-rs/bytes) | 1.12.2 | `MIT` |
 | cargo | [bytes-utils](https://github.com/vorner/bytes-utils) | 0.1.4 | `Apache-2.0/MIT` |
 | cargo | [bytesize](https://github.com/bytesize-rs/bytesize) | 2.7.0 | `Apache-2.0` |
 | cargo | [cairo-rs](https://github.com/gtk-rs/gtk-rs-core) | 0.18.5 | `MIT` |
@@ -180,6 +181,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [cargo_metadata](https://github.com/oli-obk/cargo_metadata) | 0.19.2 | `MIT` |
 | cargo | [cargo_toml](https://gitlab.com/lib.rs/cargo_toml) | 0.22.3 | `Apache-2.0 OR MIT` |
 | cargo | [cbc](https://github.com/RustCrypto/block-modes) | 0.1.2 | `MIT OR Apache-2.0` |
+| cargo | [cbc](https://github.com/RustCrypto/block-modes) | 0.2.1 | `MIT OR Apache-2.0` |
 | cargo | [cc](https://github.com/rust-lang/cc-rs) | 1.4.4 | `MIT OR Apache-2.0` |
 | cargo | [cesu8](https://github.com/emk/cesu8-rs) | 1.1.0 | `Apache-2.0/MIT` |
 | cargo | [cfb](https://github.com/mdsteele/rust-cfb) | 0.7.3 | `MIT` |
@@ -189,8 +191,10 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [chacha20](https://github.com/RustCrypto/stream-ciphers) | 0.10.2 | `MIT OR Apache-2.0` |
 | cargo | [chacha20](https://github.com/RustCrypto/stream-ciphers) | 0.9.1 | `Apache-2.0 OR MIT` |
 | cargo | [chacha20poly1305](https://github.com/RustCrypto/AEADs/tree/master/chacha20poly1305) | 0.10.1 | `Apache-2.0 OR MIT` |
+| cargo | [chacha20poly1305](https://github.com/RustCrypto/AEADs) | 0.11.0 | `Apache-2.0 OR MIT` |
 | cargo | [chrono](https://github.com/chronotope/chrono) | 0.4.45 | `MIT OR Apache-2.0` |
 | cargo | [cipher](https://github.com/RustCrypto/traits) | 0.4.4 | `MIT OR Apache-2.0` |
+| cargo | [cipher](https://github.com/RustCrypto/traits) | 0.5.3 | `MIT OR Apache-2.0` |
 | cargo | [clap](https://github.com/clap-rs/clap) | 4.6.6 | `MIT OR Apache-2.0` |
 | cargo | [clap_builder](https://github.com/clap-rs/clap) | 4.6.6 | `MIT OR Apache-2.0` |
 | cargo | [clap_derive](https://github.com/clap-rs/clap) | 4.6.4 | `MIT OR Apache-2.0` |
@@ -207,7 +211,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [const-random](https://github.com/tkaitchuck/constrandom) | 0.1.18 | `MIT OR Apache-2.0` |
 | cargo | [const-random-macro](https://github.com/tkaitchuck/constrandom) | 0.1.16 | `MIT OR Apache-2.0` |
 | cargo | [const_panic](https://github.com/rodrimati1992/const_panic/) | 0.2.17 | `Zlib` |
-| cargo | [constant_time_eq](https://github.com/cesarb/constant_time_eq) | 0.4.2 | `CC0-1.0 OR MIT-0 OR Apache-2.0` |
+| cargo | [constant_time_eq](https://codeberg.org/cesarb/constant_time_eq) | 0.6.2 | `CC0-1.0 OR MIT-0 OR Apache-2.0` |
 | cargo | [cookie](https://github.com/SergioBenitez/cookie-rs) | 0.18.3 | `MIT OR Apache-2.0` |
 | cargo | [core-foundation](https://github.com/servo/core-foundation-rs) | 0.10.1 | `MIT OR Apache-2.0` |
 | cargo | [core-foundation-sys](https://github.com/servo/core-foundation-rs) | 0.8.7 | `MIT OR Apache-2.0` |
@@ -232,6 +236,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [cssparser-macros](https://github.com/servo/rust-cssparser) | 0.6.1 | `MPL-2.0` |
 | cargo | [ctor](https://github.com/mmastrac/rust-ctor) | 0.8.0 | `Apache-2.0 OR MIT` |
 | cargo | [ctor-proc-macro](https://github.com/mmastrac/rust-ctor) | 0.0.7 | `Apache-2.0 OR MIT` |
+| cargo | [ctr](https://github.com/RustCrypto/block-modes) | 0.10.1 | `MIT OR Apache-2.0` |
 | cargo | [ctr](https://github.com/RustCrypto/block-modes) | 0.9.2 | `MIT OR Apache-2.0` |
 | cargo | [ctutils](https://github.com/RustCrypto/utils) | 0.4.8 | `Apache-2.0 OR MIT` |
 | cargo | [curve25519-dalek](https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek) | 4.1.3 | `BSD-3-Clause` |
@@ -247,10 +252,10 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [data-url](https://github.com/servo/rust-url) | 0.3.2 | `MIT OR Apache-2.0` |
 | cargo | [date_header](https://github.com/jayshua/date_header) | 1.0.5 | `MIT/Apache-2.0` |
 | cargo | [dbus](https://github.com/diwic/dbus-rs) | 0.9.12 | `Apache-2.0/MIT` |
-| cargo | [deadpool](https://github.com/deadpool-rs/deadpool) | 0.13.0 | `MIT OR Apache-2.0` |
+| cargo | [deadpool](https://github.com/deadpool-rs/deadpool) | 0.13.1 | `MIT OR Apache-2.0` |
 | cargo | [deadpool-runtime](https://github.com/deadpool-rs/deadpool) | 0.3.1 | `MIT OR Apache-2.0` |
 | cargo | [deadpool-sync](https://github.com/deadpool-rs/deadpool) | 0.2.0 | `MIT OR Apache-2.0` |
-| cargo | [decancer](https://github.com/null8626/decancer) | 3.3.3 | `MIT` |
+| cargo | [decancer](https://github.com/null8626/decancer) | 4.0.0 | `MIT` |
 | cargo | [defmt](https://github.com/knurling-rs/defmt) | 1.1.1 | `MIT OR Apache-2.0` |
 | cargo | [defmt-macros](https://github.com/knurling-rs/defmt) | 1.1.1 | `MIT OR Apache-2.0` |
 | cargo | [defmt-parser](https://github.com/knurling-rs/defmt) | 1.0.0 | `MIT OR Apache-2.0` |
@@ -307,7 +312,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [event-listener](https://github.com/smol-rs/event-listener) | 5.4.2 | `Apache-2.0 OR MIT` |
 | cargo | [event-listener-strategy](https://github.com/smol-rs/event-listener-strategy) | 0.5.4 | `Apache-2.0 OR MIT` |
 | cargo | [eyeball](https://github.com/jplatte/eyeball) | 0.8.8 | `MPL-2.0` |
-| cargo | [eyeball-im](https://github.com/jplatte/eyeball) | 0.8.0 | `MPL-2.0` |
+| cargo | [eyeball-im](https://codeberg.org/jplatte/eyeball) | 0.9.1 | `MPL-2.0` |
 | cargo | [fallible-iterator](https://github.com/sfackler/rust-fallible-iterator) | 0.3.0 | `MIT/Apache-2.0` |
 | cargo | [fallible-streaming-iterator](https://github.com/sfackler/fallible-streaming-iterator) | 0.1.9 | `MIT/Apache-2.0` |
 | cargo | [fancy-regex](https://github.com/fancy-regex/fancy-regex) | 0.19.0 | `MIT` |
@@ -325,7 +330,6 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [fluent-uri](https://github.com/yescallop/fluent-uri-rs) | 0.4.1 | `MIT` |
 | cargo | [flume](https://github.com/zesterer/flume) | 0.12.0 | `Apache-2.0/MIT` |
 | cargo | [fnv](https://github.com/servo/rust-fnv) | 1.0.7 | `Apache-2.0 / MIT` |
-| cargo | [foldhash](https://github.com/orlp/foldhash) | 0.1.5 | `Zlib` |
 | cargo | [foldhash](https://github.com/orlp/foldhash) | 0.2.0 | `Zlib` |
 | cargo | [font-types](https://github.com/googlefonts/fontations) | 0.12.7 | `MIT OR Apache-2.0` |
 | cargo | [fontdb](https://github.com/RazrFalcon/fontdb) | 0.24.0 | `MIT` |
@@ -334,6 +338,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [foreign-types-shared](https://github.com/sfackler/foreign-types) | 0.3.1 | `MIT/Apache-2.0` |
 | cargo | [form_urlencoded](https://github.com/servo/rust-url) | 1.2.3 | `MIT OR Apache-2.0` |
 | cargo | [fraction](https://github.com/dnsl48/fraction.git) | 0.16.0 | `MIT OR Apache-2.0` |
+| cargo | [fs4](https://github.com/al8n/fs4) | 1.1.1 | `MIT OR Apache-2.0` |
 | cargo | [fs_extra](https://github.com/webdesus/fs_extra) | 1.3.0 | `MIT` |
 | cargo | [futures](https://github.com/rust-lang/futures-rs) | 0.3.34 | `MIT OR Apache-2.0` |
 | cargo | [futures-channel](https://github.com/rust-lang/futures-rs) | 0.3.34 | `MIT OR Apache-2.0` |
@@ -356,7 +361,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [generic-array](https://github.com/fizyk20/generic-array.git) | 0.14.7 | `MIT` |
 | cargo | [getrandom](https://github.com/rust-random/getrandom) | 0.2.17 | `MIT OR Apache-2.0` |
 | cargo | [getrandom](https://github.com/rust-random/getrandom) | 0.3.4 | `MIT OR Apache-2.0` |
-| cargo | [getrandom](https://github.com/rust-random/getrandom) | 0.4.3 | `MIT OR Apache-2.0` |
+| cargo | [getrandom](https://github.com/rust-random/getrandom) | 0.4.4 | `MIT OR Apache-2.0` |
 | cargo | [ghash](https://github.com/RustCrypto/universal-hashes) | 0.5.1 | `Apache-2.0 OR MIT` |
 | cargo | [gio](https://github.com/gtk-rs/gtk-rs-core) | 0.18.4 | `MIT` |
 | cargo | [gio-sys](https://github.com/gtk-rs/gtk-rs-core) | 0.18.1 | `MIT` |
@@ -364,8 +369,8 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [glib-macros](https://github.com/gtk-rs/gtk-rs-core) | 0.18.5 | `MIT` |
 | cargo | [glib-sys](https://github.com/gtk-rs/gtk-rs-core) | 0.18.1 | `MIT` |
 | cargo | [glob](https://github.com/rust-lang/glob) | 0.3.4 | `MIT OR Apache-2.0` |
-| cargo | [gloo-timers](https://github.com/rustwasm/gloo/tree/master/crates/timers) | 0.3.0 | `MIT OR Apache-2.0` |
-| cargo | [gloo-utils](https://github.com/rustwasm/gloo/tree/master/crates/utils) | 0.2.0 | `MIT OR Apache-2.0` |
+| cargo | [gloo-timers](https://github.com/rustwasm/gloo/tree/master/crates/timers) | 0.4.1 | `MIT OR Apache-2.0` |
+| cargo | [gloo-utils](https://github.com/rustwasm/gloo/tree/master/crates/utils) | 0.3.1 | `MIT OR Apache-2.0` |
 | cargo | [gobject-sys](https://github.com/gtk-rs/gtk-rs-core) | 0.18.0 | `MIT` |
 | cargo | [group](https://github.com/zkcrypto/group) | 0.14.0 | `MIT/Apache-2.0` |
 | cargo | [growable-bloom-filter](https://github.com/dpbriggs/growable-bloom-filters) | 2.1.1 | `MIT` |
@@ -376,11 +381,10 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [harfrust](https://github.com/harfbuzz/harfrust) | 0.15.0 | `MIT` |
 | cargo | [hashbrown](https://github.com/rust-lang/hashbrown) | 0.12.3 | `MIT OR Apache-2.0` |
 | cargo | [hashbrown](https://github.com/rust-lang/hashbrown) | 0.14.5 | `MIT OR Apache-2.0` |
-| cargo | [hashbrown](https://github.com/rust-lang/hashbrown) | 0.15.5 | `MIT OR Apache-2.0` |
 | cargo | [hashbrown](https://github.com/rust-lang/hashbrown) | 0.16.1 | `MIT OR Apache-2.0` |
 | cargo | [hashbrown](https://github.com/rust-lang/hashbrown) | 0.17.1 | `MIT OR Apache-2.0` |
-| cargo | [hashlink](https://github.com/kyren/hashlink) | 0.10.0 | `MIT OR Apache-2.0` |
 | cargo | [hashlink](https://github.com/djc/hashlink) | 0.11.1 | `MIT OR Apache-2.0` |
+| cargo | [hashlink](https://github.com/djc/hashlink) | 0.12.3 | `MIT OR Apache-2.0` |
 | cargo | [heck](https://github.com/withoutboats/heck) | 0.4.1 | `MIT OR Apache-2.0` |
 | cargo | [heck](https://github.com/withoutboats/heck) | 0.5.0 | `MIT OR Apache-2.0` |
 | cargo | [hermit-abi](https://github.com/hermit-os/hermit-rs) | 0.5.2 | `MIT OR Apache-2.0` |
@@ -389,10 +393,12 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [hkdf](https://github.com/RustCrypto/KDFs/) | 0.13.0 | `MIT OR Apache-2.0` |
 | cargo | [hmac](https://github.com/RustCrypto/MACs) | 0.12.1 | `MIT OR Apache-2.0` |
 | cargo | [hmac](https://github.com/RustCrypto/MACs) | 0.13.0 | `MIT OR Apache-2.0` |
+| cargo | [hpke](https://github.com/rozbb/rust-hpke) | 0.15.3 | `MIT/Apache-2.0` |
 | cargo | [html5ever](https://github.com/servo/html5ever) | 0.38.0 | `MIT OR Apache-2.0` |
 | cargo | [html5ever](https://github.com/servo/html5ever) | 0.39.0 | `MIT OR Apache-2.0` |
 | cargo | [http](https://github.com/hyperium/http) | 0.2.12 | `MIT OR Apache-2.0` |
-| cargo | [http](https://github.com/hyperium/http) | 1.5.0 | `MIT OR Apache-2.0` |
+| cargo | [http](https://github.com/hyperium/http) | 1.6.0 | `MIT OR Apache-2.0` |
+| cargo | [http-auth](https://github.com/scottlamb/http-auth) | 0.1.10 | `MIT/Apache-2.0` |
 | cargo | [http-body](https://github.com/hyperium/http-body) | 0.4.6 | `MIT` |
 | cargo | [http-body](https://github.com/hyperium/http-body) | 1.1.0 | `MIT` |
 | cargo | [http-body-util](https://github.com/hyperium/http-body) | 0.1.5 | `MIT` |
@@ -416,23 +422,22 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [idna](https://github.com/servo/rust-url/) | 1.1.0 | `MIT OR Apache-2.0` |
 | cargo | [idna_adapter](https://github.com/hsivonen/idna_adapter) | 1.2.2 | `Apache-2.0 OR MIT` |
 | cargo | [imagesize](https://github.com/Roughsketch/imagesize) | 0.15.0 | `MIT` |
-| cargo | [imbl](https://github.com/jneem/imbl) | 6.1.0 | `MPL-2.0+` |
-| cargo | [imbl-sized-chunks](https://github.com/jneem/imbl-sized-chunks) | 0.1.3 | `MPL-2.0+` |
+| cargo | [imbl](https://github.com/jneem/imbl) | 7.1.0 | `MPL-2.0+` |
+| cargo | [imbl-sized-chunks](https://github.com/jneem/imbl-sized-chunks) | 0.2.0 | `MPL-2.0+` |
 | cargo | [impartial-ord](https://github.com/Alorel/impartial-ord-rs) | 2.0.0 | `MIT` |
-| cargo | [include_dir](https://github.com/Michael-F-Bryan/include_dir) | 0.7.4 | `MIT` |
-| cargo | [include_dir_macros](https://github.com/Michael-F-Bryan/include_dir) | 0.7.4 | `MIT` |
 | cargo | [indexmap](https://github.com/bluss/indexmap) | 1.9.3 | `Apache-2.0 OR MIT` |
-| cargo | [indexmap](https://github.com/indexmap-rs/indexmap) | 2.14.0 | `Apache-2.0 OR MIT` |
+| cargo | [indexmap](https://github.com/indexmap-rs/indexmap) | 2.15.0 | `Apache-2.0 OR MIT` |
 | cargo | [infer](https://github.com/bojand/infer) | 0.19.0 | `MIT` |
 | cargo | [inout](https://github.com/RustCrypto/utils) | 0.1.4 | `MIT OR Apache-2.0` |
+| cargo | [inout](https://github.com/RustCrypto/utils) | 0.2.6 | `MIT OR Apache-2.0` |
 | cargo | [interprocess](https://github.com/kotauskas/interprocess) | 2.4.3 | `0BSD OR Apache-2.0` |
 | cargo | [ipnet](https://github.com/krisprice/ipnet) | 2.12.1 | `MIT OR Apache-2.0` |
 | cargo | [ipnetwork](https://github.com/achanda/ipnetwork) | 0.21.1 | `MIT OR Apache-2.0` |
 | cargo | [is-docker](https://github.com/TheLarkInn/is-docker) | 0.2.0 | `MIT` |
 | cargo | [is-wsl](https://github.com/TheLarkInn/is-wsl) | 0.4.0 | `MIT` |
 | cargo | [is_terminal_polyfill](https://github.com/polyfill-rs/is_terminal_polyfill) | 1.70.2 | `MIT OR Apache-2.0` |
-| cargo | [itertools](https://github.com/rust-itertools/itertools) | 0.10.5 | `MIT/Apache-2.0` |
 | cargo | [itertools](https://github.com/rust-itertools/itertools) | 0.14.0 | `MIT OR Apache-2.0` |
+| cargo | [itertools](https://github.com/rust-itertools/itertools) | 0.15.0 | `MIT OR Apache-2.0` |
 | cargo | [itoa](https://github.com/dtolnay/itoa) | 1.0.18 | `MIT OR Apache-2.0` |
 | cargo | [javascriptcore-rs](https://github.com/tauri-apps/javascriptcore-rs) | 1.1.2 | `MIT` |
 | cargo | [javascriptcore-rs-sys](https://github.com/tauri-apps/javascriptcore-rs) | 1.1.1 | `MIT` |
@@ -448,7 +453,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [jni-sys](https://github.com/jni-rs/jni-sys) | 0.4.1 | `MIT OR Apache-2.0` |
 | cargo | [jni-sys-macros](https://github.com/jni-rs/jni-sys) | 0.4.1 | `MIT OR Apache-2.0` |
 | cargo | [jobserver](https://github.com/rust-lang/jobserver-rs) | 0.1.35 | `MIT OR Apache-2.0` |
-| cargo | [js-sys](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys) | 0.3.104 | `MIT OR Apache-2.0` |
+| cargo | [js-sys](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys) | 0.3.107 | `MIT OR Apache-2.0` |
 | cargo | [js_int](https://github.com/ruma/js_int) | 0.2.2 | `MIT` |
 | cargo | [js_option](https://github.com/ruma/js_option) | 0.2.0 | `MIT` |
 | cargo | [json-patch](https://github.com/idubrov/json-patch) | 3.0.1 | `MIT/Apache-2.0` |
@@ -466,12 +471,12 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [lazy_static](https://github.com/rust-lang-nursery/lazy-static.rs) | 1.5.0 | `MIT OR Apache-2.0` |
 | cargo | [libappindicator](https://crates.io/crates/libappindicator/0.9.0) | 0.9.0 | `Apache-2.0 OR MIT` |
 | cargo | [libappindicator-sys](https://crates.io/crates/libappindicator-sys/0.9.0) | 0.9.0 | `Apache-2.0 OR MIT` |
-| cargo | [libc](https://github.com/rust-lang/libc) | 0.2.189 | `MIT OR Apache-2.0` |
+| cargo | [libc](https://github.com/rust-lang/libc) | 0.2.192 | `MIT OR Apache-2.0` |
 | cargo | [libdbus-sys](https://github.com/diwic/dbus-rs) | 0.2.7 | `Apache-2.0/MIT` |
 | cargo | [libloading](https://github.com/nagisa/rust_libloading/) | 0.7.4 | `ISC` |
 | cargo | [libm](https://github.com/rust-lang/compiler-builtins) | 0.2.16 | `MIT` |
 | cargo | [libredox](https://gitlab.redox-os.org/redox-os/libredox.git) | 0.1.20 | `MIT` |
-| cargo | [libsqlite3-sys](https://github.com/rusqlite/rusqlite) | 0.35.0 | `MIT` |
+| cargo | [libsqlite3-sys](https://github.com/rusqlite/rusqlite) | 0.40.0 | `MIT` |
 | cargo | [linux-raw-sys](https://github.com/sunfishcode/linux-raw-sys) | 0.12.1 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` |
 | cargo | [litemap](https://github.com/unicode-org/icu4x) | 0.8.3 | `Unicode-3.0` |
 | cargo | [lock_api](https://github.com/Amanieu/parking_lot) | 0.4.14 | `MIT OR Apache-2.0` |
@@ -494,13 +499,13 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [matchit](https://github.com/ibraheemdev/matchit) | 0.8.4 | `MIT AND BSD-3-Clause` |
 | cargo | [matrix-pickle](https://github.com/matrix-org/matrix-pickle) | 0.2.3 | `Apache-2.0` |
 | cargo | [matrix-pickle-derive](https://github.com/matrix-org/matrix-pickle) | 0.2.3 | `Apache-2.0` |
-| cargo | [matrix-sdk](https://github.com/matrix-org/matrix-rust-sdk) | 0.18.0 | `Apache-2.0` |
-| cargo | [matrix-sdk-base](https://github.com/matrix-org/matrix-rust-sdk) | 0.18.0 | `Apache-2.0` |
-| cargo | [matrix-sdk-common](https://github.com/matrix-org/matrix-rust-sdk) | 0.18.0 | `Apache-2.0` |
-| cargo | [matrix-sdk-crypto](https://github.com/matrix-org/matrix-rust-sdk) | 0.18.0 | `Apache-2.0` |
-| cargo | [matrix-sdk-indexeddb](https://github.com/matrix-org/matrix-rust-sdk) | 0.18.0 | `Apache-2.0` |
-| cargo | [matrix-sdk-sqlite](https://github.com/matrix-org/matrix-rust-sdk) | 0.18.0 | `Apache-2.0` |
-| cargo | [matrix-sdk-store-encryption](https://github.com/matrix-org/matrix-rust-sdk) | 0.18.0 | `Apache-2.0` |
+| cargo | [matrix-sdk](https://github.com/matrix-org/matrix-rust-sdk) | 0.21.0 | `Apache-2.0` |
+| cargo | [matrix-sdk-base](https://github.com/matrix-org/matrix-rust-sdk) | 0.21.0 | `Apache-2.0` |
+| cargo | [matrix-sdk-common](https://github.com/matrix-org/matrix-rust-sdk) | 0.21.0 | `Apache-2.0` |
+| cargo | [matrix-sdk-crypto](https://github.com/matrix-org/matrix-rust-sdk) | 0.21.0 | `Apache-2.0` |
+| cargo | [matrix-sdk-indexeddb](https://github.com/matrix-org/matrix-rust-sdk) | 0.21.0 | `Apache-2.0` |
+| cargo | [matrix-sdk-sqlite](https://github.com/matrix-org/matrix-rust-sdk) | 0.21.0 | `Apache-2.0` |
+| cargo | [matrix-sdk-store-encryption](https://github.com/matrix-org/matrix-rust-sdk) | 0.21.0 | `Apache-2.0` |
 | cargo | [matrix_indexed_db_futures](https://github.com/matrix-org/rust-indexed-db) | 0.7.0 | `MIT` |
 | cargo | [matrix_indexed_db_futures_macros_internal](https://github.com/matrix-org/rust-indexed-db) | 1.0.0 | `MIT` |
 | cargo | [maxminddb](https://github.com/oschwald/maxminddb-rust) | 0.32.0 | `ISC` |
@@ -508,11 +513,11 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [memchr](https://github.com/BurntSushi/memchr) | 2.8.3 | `Unlicense OR MIT` |
 | cargo | [memoffset](https://github.com/Gilnaa/memoffset) | 0.9.1 | `MIT` |
 | cargo | [micromap](https://github.com/yegor256/micromap) | 0.3.0 | `MIT` |
-| cargo | [mime](https://github.com/hyperium/mime) | 0.3.17 | `MIT OR Apache-2.0` |
+| cargo | [mime](https://github.com/hyperium/mime) | 0.3.18 | `MIT OR Apache-2.0` |
 | cargo | [mime2ext](https://github.com/blyxxyz/mime2ext) | 0.1.54 | `MIT` |
 | cargo | [minisign-verify](https://github.com/jedisct1/rust-minisign-verify) | 0.2.5 | `MIT` |
 | cargo | [miniz_oxide](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide) | 0.8.9 | `MIT OR Zlib OR Apache-2.0` |
-| cargo | [mio](https://github.com/tokio-rs/mio) | 1.2.2 | `MIT` |
+| cargo | [mio](https://github.com/tokio-rs/mio) | 1.2.6 | `MIT` |
 | cargo | [muda](https://github.com/tauri-apps/muda) | 0.19.3 | `Apache-2.0 OR MIT` |
 | cargo | [ndk](https://github.com/rust-mobile/ndk) | 0.9.0 | `MIT OR Apache-2.0` |
 | cargo | [ndk-sys](https://github.com/rust-mobile/ndk) | 0.6.0+11769913 | `MIT OR Apache-2.0` |
@@ -549,6 +554,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [objc2-io-surface](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [objc2-osa-kit](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [objc2-quartz-core](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
+| cargo | [objc2-system-configuration](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [objc2-ui-kit](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [objc2-user-notifications](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [objc2-web-kit](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
@@ -578,7 +584,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [parking_lot](https://github.com/Amanieu/parking_lot) | 0.12.5 | `MIT OR Apache-2.0` |
 | cargo | [parking_lot_core](https://github.com/Amanieu/parking_lot) | 0.9.12 | `MIT OR Apache-2.0` |
 | cargo | [pastey](https://github.com/as1100k/pastey) | 0.2.3 | `MIT OR Apache-2.0` |
-| cargo | [pbkdf2](https://github.com/RustCrypto/password-hashes/tree/master/pbkdf2) | 0.12.2 | `MIT OR Apache-2.0` |
+| cargo | [pbkdf2](https://github.com/RustCrypto/password-hashes) | 0.13.0 | `MIT OR Apache-2.0` |
 | cargo | [pem-rfc7468](https://github.com/RustCrypto/formats/tree/master/pem-rfc7468) | 0.7.0 | `Apache-2.0 OR MIT` |
 | cargo | [pem-rfc7468](https://github.com/RustCrypto/formats) | 1.0.0 | `Apache-2.0 OR MIT` |
 | cargo | [percent-encoding](https://github.com/servo/rust-url/) | 2.3.2 | `MIT OR Apache-2.0` |
@@ -601,6 +607,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [png](https://github.com/image-rs/image-png) | 0.18.1 | `MIT OR Apache-2.0` |
 | cargo | [polling](https://github.com/smol-rs/polling) | 3.11.0 | `Apache-2.0 OR MIT` |
 | cargo | [poly1305](https://github.com/RustCrypto/universal-hashes) | 0.8.0 | `Apache-2.0 OR MIT` |
+| cargo | [poly1305](https://github.com/RustCrypto/universal-hashes) | 0.9.1 | `Apache-2.0 OR MIT` |
 | cargo | [polycool](https://github.com/linebender/kurbo) | 0.4.0 | `MIT OR Apache-2.0` |
 | cargo | [polyval](https://github.com/RustCrypto/universal-hashes) | 0.6.2 | `Apache-2.0 OR MIT` |
 | cargo | [portable-atomic](https://github.com/taiki-e/portable-atomic) | 1.15.0 | `Apache-2.0 OR MIT` |
@@ -616,12 +623,10 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [proc-macro-crate](https://github.com/bkchr/proc-macro-crate) | 3.5.0 | `MIT OR Apache-2.0` |
 | cargo | [proc-macro-error](https://gitlab.com/CreepySkeleton/proc-macro-error) | 1.0.4 | `MIT OR Apache-2.0` |
 | cargo | [proc-macro-error-attr](https://gitlab.com/CreepySkeleton/proc-macro-error) | 1.0.4 | `MIT OR Apache-2.0` |
-| cargo | [proc-macro-error-attr2](https://github.com/GnomedDev/proc-macro-error-2) | 2.0.0 | `MIT OR Apache-2.0` |
-| cargo | [proc-macro-error2](https://github.com/GnomedDev/proc-macro-error-2) | 2.0.1 | `MIT OR Apache-2.0` |
 | cargo | [proc-macro2](https://github.com/dtolnay/proc-macro2) | 1.0.107 | `MIT OR Apache-2.0` |
 | cargo | [proptest](https://github.com/proptest-rs/proptest) | 1.11.0 | `MIT OR Apache-2.0` |
-| cargo | [prost](https://github.com/tokio-rs/prost) | 0.14.4 | `Apache-2.0` |
-| cargo | [prost-derive](https://github.com/tokio-rs/prost) | 0.14.4 | `Apache-2.0` |
+| cargo | [prost](https://github.com/tokio-rs/prost) | 0.14.6 | `Apache-2.0` |
+| cargo | [prost-derive](https://github.com/tokio-rs/prost) | 0.14.6 | `Apache-2.0` |
 | cargo | [quick-error](http://github.com/tailhook/quick-error) | 1.2.3 | `MIT/Apache-2.0` |
 | cargo | [quick-xml](https://github.com/tafia/quick-xml) | 0.41.0 | `MIT` |
 | cargo | [quinn](https://github.com/quinn-rs/quinn) | 0.11.11 | `MIT OR Apache-2.0` |
@@ -629,8 +634,8 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [quinn-udp](https://github.com/quinn-rs/quinn) | 0.5.15 | `MIT OR Apache-2.0` |
 | cargo | [quote](https://github.com/dtolnay/quote) | 1.0.47 | `MIT OR Apache-2.0` |
 | cargo | [r-efi](https://github.com/r-efi/r-efi) | 5.3.0 | `MIT OR Apache-2.0 OR LGPL-2.1-or-later` |
-| cargo | [r-efi](https://github.com/r-efi/r-efi) | 6.0.0 | `MIT OR Apache-2.0 OR LGPL-2.1-or-later` |
-| cargo | [rand](https://github.com/rust-random/rand) | 0.10.2 | `MIT OR Apache-2.0` |
+| cargo | [r-efi](https://github.com/r-efi/r-efi) | 7.2.0 | `MIT OR Apache-2.0 OR LGPL-2.1-or-later` |
+| cargo | [rand](https://github.com/rust-random/rand) | 0.10.5 | `MIT OR Apache-2.0` |
 | cargo | [rand](https://github.com/rust-random/rand) | 0.8.7 | `MIT OR Apache-2.0` |
 | cargo | [rand](https://github.com/rust-random/rand) | 0.9.5 | `MIT OR Apache-2.0` |
 | cargo | [rand_chacha](https://github.com/rust-random/rand) | 0.3.1 | `MIT OR Apache-2.0` |
@@ -652,12 +657,12 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [ref-cast](https://github.com/dtolnay/ref-cast) | 1.0.27 | `MIT OR Apache-2.0` |
 | cargo | [ref-cast-impl](https://github.com/dtolnay/ref-cast) | 1.0.27 | `MIT OR Apache-2.0` |
 | cargo | [referencing](https://github.com/Stranger6667/jsonschema) | 0.50.1 | `MIT` |
-| cargo | [regex](https://github.com/rust-lang/regex) | 1.13.1 | `MIT OR Apache-2.0` |
-| cargo | [regex-automata](https://github.com/rust-lang/regex) | 0.4.18 | `MIT OR Apache-2.0` |
+| cargo | [regex](https://github.com/rust-lang/regex) | 1.13.2 | `MIT OR Apache-2.0` |
+| cargo | [regex-automata](https://github.com/rust-lang/regex) | 0.4.19 | `MIT OR Apache-2.0` |
 | cargo | [regex-lite](https://github.com/rust-lang/regex) | 0.1.9 | `MIT OR Apache-2.0` |
-| cargo | [regex-syntax](https://github.com/rust-lang/regex) | 0.8.11 | `MIT OR Apache-2.0` |
+| cargo | [regex-syntax](https://github.com/rust-lang/regex) | 0.8.12 | `MIT OR Apache-2.0` |
 | cargo | [reqwest](https://github.com/seanmonstar/reqwest) | 0.12.28 | `MIT OR Apache-2.0` |
-| cargo | [reqwest](https://github.com/seanmonstar/reqwest) | 0.13.4 | `MIT OR Apache-2.0` |
+| cargo | [reqwest](https://github.com/seanmonstar/reqwest) | 0.13.5 | `MIT OR Apache-2.0` |
 | cargo | [resvg](https://github.com/linebender/resvg) | 0.50.0 | `Apache-2.0 OR MIT` |
 | cargo | [rfc6979](https://github.com/RustCrypto/signatures) | 0.6.0 | `Apache-2.0 OR MIT` |
 | cargo | [rgb](https://github.com/kornelski/rust-rgb) | 0.8.53 | `MIT` |
@@ -669,14 +674,17 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [roxmltree](https://github.com/RazrFalcon/roxmltree) | 0.21.2 | `MIT OR Apache-2.0` |
 | cargo | [rsa](https://github.com/RustCrypto/RSA) | 0.10.0 | `MIT OR Apache-2.0` |
 | cargo | [rsa](https://github.com/RustCrypto/RSA) | 0.9.10 | `MIT OR Apache-2.0` |
-| cargo | [ruma](https://github.com/ruma/ruma) | 0.16.0 | `MIT` |
-| cargo | [ruma-client-api](https://github.com/ruma/ruma) | 0.24.0 | `MIT` |
-| cargo | [ruma-common](https://github.com/ruma/ruma) | 0.19.0 | `MIT` |
-| cargo | [ruma-events](https://github.com/ruma/ruma) | 0.34.0 | `MIT` |
-| cargo | [ruma-html](https://github.com/ruma/ruma) | 0.8.0 | `MIT` |
-| cargo | [ruma-identifiers-validation](https://github.com/ruma/ruma) | 0.12.1 | `MIT` |
-| cargo | [ruma-macros](https://github.com/ruma/ruma) | 0.19.0 | `MIT` |
-| cargo | [rusqlite](https://github.com/rusqlite/rusqlite) | 0.37.0 | `MIT` |
+| cargo | [rsqlite-vfs](https://github.com/Spxg/sqlite-wasm-rs) | 0.2.0 | `MIT` |
+| cargo | [ruma](https://github.com/ruma/ruma) | 0.18.0 | `MIT` |
+| cargo | [ruma-client-api](https://github.com/ruma/ruma) | 0.26.0 | `MIT` |
+| cargo | [ruma-common](https://github.com/ruma/ruma) | 0.21.0 | `MIT` |
+| cargo | [ruma-events](https://github.com/ruma/ruma) | 0.36.0 | `MIT` |
+| cargo | [ruma-federation-api](https://github.com/ruma/ruma) | 0.17.0 | `MIT` |
+| cargo | [ruma-html](https://github.com/ruma/ruma) | 0.10.0 | `MIT` |
+| cargo | [ruma-identifiers-validation](https://github.com/ruma/ruma) | 0.14.1 | `MIT` |
+| cargo | [ruma-macros](https://github.com/ruma/ruma) | 0.20.3 | `MIT` |
+| cargo | [ruma-signatures](https://github.com/ruma/ruma) | 0.23.0 | `MIT` |
+| cargo | [rusqlite](https://github.com/rusqlite/rusqlite) | 0.43.0 | `MIT` |
 | cargo | [rust-ini](https://github.com/zonyitoo/rust-ini) | 0.21.3 | `MIT` |
 | cargo | [rustc-hash](https://github.com/rust-lang/rustc-hash) | 2.1.3 | `Apache-2.0 OR MIT` |
 | cargo | [rustc_version](https://github.com/djc/rustc-version-rs) | 0.4.1 | `MIT OR Apache-2.0` |
@@ -691,6 +699,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [rusty-fork](https://github.com/altsysrq/rusty-fork) | 0.3.1 | `MIT/Apache-2.0` |
 | cargo | [ryu](https://github.com/dtolnay/ryu) | 1.0.23 | `Apache-2.0 OR BSL-1.0` |
 | cargo | [ryu-js](https://github.com/boa-dev/ryu-js) | 0.2.2 | `Apache-2.0 OR BSL-1.0` |
+| cargo | [safe_arch](https://github.com/Lokathor/safe_arch) | 0.7.4 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [same-file](https://github.com/BurntSushi/same-file) | 1.0.6 | `Unlicense/MIT` |
 | cargo | [schannel](https://github.com/steffengy/schannel-rs) | 0.1.29 | `MIT` |
 | cargo | [schemars](https://github.com/GREsau/schemars) | 0.8.22 | `MIT` |
@@ -716,7 +725,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [serde_derive](https://github.com/serde-rs/serde) | 1.0.230 | `MIT OR Apache-2.0` |
 | cargo | [serde_derive_internals](https://github.com/serde-rs/serde) | 0.29.1 | `MIT OR Apache-2.0` |
 | cargo | [serde_derive_internals](https://github.com/serde-rs/serde) | 0.30.0 | `MIT OR Apache-2.0` |
-| cargo | [serde_html_form](https://codeberg.org/jplatte/serde_html_form) | 0.4.1 | `MIT` |
+| cargo | [serde_html_form](https://codeberg.org/jplatte/serde_html_form) | 0.4.2 | `MIT` |
 | cargo | [serde_jcs](https://github.com/l1h3r/serde_jcs) | 0.2.0 | `MIT OR Apache-2.0` |
 | cargo | [serde_json](https://github.com/serde-rs/json) | 1.0.157 | `MIT OR Apache-2.0` |
 | cargo | [serde_path_to_error](https://github.com/dtolnay/path-to-error) | 0.1.20 | `MIT OR Apache-2.0` |
@@ -733,7 +742,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [servo_arc](https://github.com/servo/stylo) | 0.4.3 | `MIT OR Apache-2.0` |
 | cargo | [sha1](https://github.com/RustCrypto/hashes) | 0.11.0 | `MIT OR Apache-2.0` |
 | cargo | [sha2](https://github.com/RustCrypto/hashes) | 0.10.9 | `MIT OR Apache-2.0` |
-| cargo | [sha2](https://github.com/RustCrypto/hashes) | 0.11.0 | `MIT OR Apache-2.0` |
+| cargo | [sha2](https://github.com/RustCrypto/hashes) | 0.11.3 | `MIT OR Apache-2.0` |
 | cargo | [sharded-slab](https://github.com/hawkw/sharded-slab) | 0.1.7 | `MIT` |
 | cargo | [shared_child](https://github.com/oconnor663/shared_child.rs) | 1.1.1 | `MIT` |
 | cargo | [shlex](https://github.com/comex/rust-shlex) | 2.0.1 | `MIT OR Apache-2.0` |
@@ -759,13 +768,14 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [spin](https://github.com/mvdnes/spin-rs.git) | 0.9.9 | `MIT` |
 | cargo | [spki](https://github.com/RustCrypto/formats/tree/master/spki) | 0.7.3 | `Apache-2.0 OR MIT` |
 | cargo | [spki](https://github.com/RustCrypto/formats) | 0.8.1 | `Apache-2.0 OR MIT` |
-| cargo | [sqlx](https://github.com/launchbadge/sqlx) | 0.9.0 | `MIT OR Apache-2.0` |
-| cargo | [sqlx-core](https://github.com/launchbadge/sqlx) | 0.9.0 | `MIT OR Apache-2.0` |
-| cargo | [sqlx-macros](https://github.com/launchbadge/sqlx) | 0.9.0 | `MIT OR Apache-2.0` |
-| cargo | [sqlx-macros-core](https://github.com/launchbadge/sqlx) | 0.9.0 | `MIT OR Apache-2.0` |
-| cargo | [sqlx-mysql](https://github.com/launchbadge/sqlx) | 0.9.0 | `MIT OR Apache-2.0` |
-| cargo | [sqlx-postgres](https://github.com/launchbadge/sqlx) | 0.9.0 | `MIT OR Apache-2.0` |
-| cargo | [sqlx-sqlite](https://github.com/launchbadge/sqlx) | 0.9.0 | `MIT OR Apache-2.0` |
+| cargo | [sqlite-wasm-rs](https://github.com/Spxg/sqlite-wasm-rs) | 0.6.3 | `MIT` |
+| cargo | [sqlx](https://github.com/launchbadge/sqlx) | 0.9.1 | `MIT OR Apache-2.0` |
+| cargo | [sqlx-core](https://github.com/launchbadge/sqlx) | 0.9.1 | `MIT OR Apache-2.0` |
+| cargo | [sqlx-macros](https://github.com/launchbadge/sqlx) | 0.9.1 | `MIT OR Apache-2.0` |
+| cargo | [sqlx-macros-core](https://github.com/launchbadge/sqlx) | 0.9.1 | `MIT OR Apache-2.0` |
+| cargo | [sqlx-mysql](https://github.com/launchbadge/sqlx) | 0.9.1 | `MIT OR Apache-2.0` |
+| cargo | [sqlx-postgres](https://github.com/launchbadge/sqlx) | 0.9.1 | `MIT OR Apache-2.0` |
+| cargo | [sqlx-sqlite](https://github.com/launchbadge/sqlx) | 0.9.1 | `MIT OR Apache-2.0` |
 | cargo | [sse-stream](https://github.com/4t145/sse-stream/) | 0.2.6 | `MIT OR Apache-2.0` |
 | cargo | [stable_deref_trait](https://github.com/storyyeller/stable_deref_trait) | 1.2.1 | `MIT OR Apache-2.0` |
 | cargo | [strict-num](https://github.com/RazrFalcon/strict-num) | 0.1.1 | `MIT` |
@@ -808,9 +818,9 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [tempfile](https://github.com/Stebalien/tempfile) | 3.27.0 | `MIT OR Apache-2.0` |
 | cargo | [tendril](https://github.com/servo/html5ever) | 0.5.1 | `MIT OR Apache-2.0` |
 | cargo | [thiserror](https://github.com/dtolnay/thiserror) | 1.0.69 | `MIT OR Apache-2.0` |
-| cargo | [thiserror](https://github.com/dtolnay/thiserror) | 2.0.20 | `MIT OR Apache-2.0` |
+| cargo | [thiserror](https://github.com/dtolnay/thiserror) | 2.0.24 | `MIT OR Apache-2.0` |
 | cargo | [thiserror-impl](https://github.com/dtolnay/thiserror) | 1.0.69 | `MIT OR Apache-2.0` |
-| cargo | [thiserror-impl](https://github.com/dtolnay/thiserror) | 2.0.20 | `MIT OR Apache-2.0` |
+| cargo | [thiserror-impl](https://github.com/dtolnay/thiserror) | 2.0.24 | `MIT OR Apache-2.0` |
 | cargo | [thread_local](https://github.com/Amanieu/thread_local-rs) | 1.1.10 | `MIT OR Apache-2.0` |
 | cargo | [time](https://github.com/time-rs/time) | 0.3.55 | `MIT OR Apache-2.0` |
 | cargo | [time-core](https://github.com/time-rs/time) | 0.1.9 | `MIT OR Apache-2.0` |
@@ -821,11 +831,11 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [tinystr](https://github.com/unicode-org/icu4x) | 0.8.4 | `Unicode-3.0` |
 | cargo | [tinyvec](https://github.com/Lokathor/tinyvec) | 1.12.0 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [tinyvec_macros](https://github.com/Soveu/tinyvec_macros) | 0.1.1 | `MIT OR Apache-2.0 OR Zlib` |
-| cargo | [tokio](https://github.com/tokio-rs/tokio) | 1.53.3 | `MIT` |
+| cargo | [tokio](https://github.com/tokio-rs/tokio) | 1.55.0 | `MIT` |
 | cargo | [tokio-macros](https://github.com/tokio-rs/tokio) | 2.7.2 | `MIT` |
 | cargo | [tokio-rustls](https://github.com/rustls/tokio-rustls) | 0.26.4 | `MIT OR Apache-2.0` |
 | cargo | [tokio-stream](https://github.com/tokio-rs/tokio) | 0.1.19 | `MIT` |
-| cargo | [tokio-util](https://github.com/tokio-rs/tokio) | 0.7.19 | `MIT` |
+| cargo | [tokio-util](https://github.com/tokio-rs/tokio) | 0.7.20 | `MIT` |
 | cargo | [toml](https://github.com/toml-rs/toml) | 0.8.2 | `MIT OR Apache-2.0` |
 | cargo | [toml](https://github.com/toml-rs/toml) | 0.9.12+spec-1.1.0 | `MIT OR Apache-2.0` |
 | cargo | [toml](https://github.com/toml-rs/toml) | 1.1.4+spec-1.1.0 | `MIT OR Apache-2.0` |
@@ -855,7 +865,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [typenum](https://github.com/paholg/typenum) | 1.20.1 | `MIT OR Apache-2.0` |
 | cargo | [typewit](https://github.com/rodrimati1992/typewit/) | 1.15.2 | `Zlib` |
 | cargo | [uds_windows](https://github.com/haraldh/rust_uds_windows) | 1.2.1 | `MIT` |
-| cargo | [ulid](https://github.com/dylanhart/ulid-rs) | 1.2.1 | `MIT` |
+| cargo | [ulid](https://github.com/dylanhart/ulid-rs) | 3.0.0 | `MIT` |
 | cargo | [unarray](https://github.com/cameron1024/unarray) | 0.1.4 | `MIT OR Apache-2.0` |
 | cargo | [unic-char-property](https://github.com/open-i18n/rust-unic/) | 0.9.0 | `MIT/Apache-2.0` |
 | cargo | [unic-char-range](https://github.com/open-i18n/rust-unic/) | 0.9.0 | `MIT/Apache-2.0` |
@@ -865,27 +875,28 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [unicode-bidi](https://github.com/servo/unicode-bidi) | 0.3.18 | `MIT OR Apache-2.0` |
 | cargo | [unicode-general-category](https://github.com/yeslogic/unicode-general-category) | 1.1.0 | `Apache-2.0` |
 | cargo | [unicode-ident](https://github.com/dtolnay/unicode-ident) | 1.0.24 | `(MIT OR Apache-2.0) AND Unicode-3.0` |
-| cargo | [unicode-normalization](https://github.com/unicode-rs/unicode-normalization) | 0.1.25 | `MIT OR Apache-2.0` |
+| cargo | [unicode-normalization](https://github.com/unicode-rs/unicode-normalization) | 0.1.26 | `(MIT OR Apache-2.0) AND Unicode-3.0` |
 | cargo | [unicode-properties](https://github.com/unicode-rs/unicode-properties) | 0.1.4 | `MIT/Apache-2.0` |
 | cargo | [unicode-script](https://github.com/unicode-rs/unicode-script) | 0.5.9 | `MIT OR Apache-2.0` |
 | cargo | [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation) | 1.13.3 | `MIT OR Apache-2.0` |
 | cargo | [unicode-vo](https://github.com/RazrFalcon/unicode-vo) | 0.1.0 | `MIT/Apache-2.0` |
 | cargo | [unicode-xid](https://github.com/unicode-rs/unicode-xid) | 0.2.6 | `MIT OR Apache-2.0` |
 | cargo | [universal-hash](https://github.com/RustCrypto/traits) | 0.5.1 | `MIT OR Apache-2.0` |
+| cargo | [universal-hash](https://github.com/RustCrypto/traits) | 0.6.1 | `MIT OR Apache-2.0` |
 | cargo | [untrusted](https://github.com/briansmith/untrusted) | 0.9.0 | `ISC` |
 | cargo | [url](https://github.com/servo/rust-url) | 2.5.9 | `MIT OR Apache-2.0` |
-| cargo | [urlencoding](https://github.com/kornelski/rust_urlencoding) | 2.1.3 | `MIT` |
 | cargo | [urlpattern](https://github.com/denoland/rust-urlpattern) | 0.3.0 | `MIT` |
 | cargo | [usvg](https://github.com/linebender/resvg) | 0.50.0 | `Apache-2.0 OR MIT` |
 | cargo | [utf8_iter](https://github.com/hsivonen/utf8_iter) | 1.0.4 | `Apache-2.0 OR MIT` |
 | cargo | [utf8parse](https://github.com/alacritty/vte) | 0.2.2 | `Apache-2.0 OR MIT` |
-| cargo | [uuid](https://github.com/uuid-rs/uuid) | 1.25.0 | `Apache-2.0 OR MIT` |
+| cargo | [uuid](https://github.com/uuid-rs/uuid) | 1.30.0 | `Apache-2.0 OR MIT` |
+| cargo | [uuid-rng-internal](https://github.com/uuid-rs/uuid) | 1.30.0 | `Apache-2.0 OR MIT` |
 | cargo | [uuid-simd](https://github.com/Nugine/simd) | 0.8.0 | `MIT` |
 | cargo | [valuable](https://github.com/tokio-rs/valuable) | 0.1.1 | `MIT` |
 | cargo | [vcpkg](https://github.com/mcgoo/vcpkg-rs) | 0.2.15 | `MIT/Apache-2.0` |
 | cargo | [version-compare](https://gitlab.com/timvisee/version-compare) | 0.2.1 | `MIT` |
 | cargo | [version_check](https://github.com/SergioBenitez/version_check) | 0.9.5 | `MIT/Apache-2.0` |
-| cargo | [vodozemac](https://github.com/matrix-org/vodozemac) | 0.10.0 | `Apache-2.0` |
+| cargo | [vodozemac](https://github.com/matrix-org/vodozemac) | 0.12.0 | `Apache-2.0` |
 | cargo | [vsimd](https://github.com/Nugine/simd) | 0.8.0 | `MIT` |
 | cargo | [vswhom](https://github.com/nabijaczleweli/vswhom.rs) | 0.1.0 | `MIT` |
 | cargo | [vswhom-sys](https://github.com/nabijaczleweli/vswhom-sys.rs) | 0.1.3 | `MIT` |
@@ -894,14 +905,14 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [want](https://github.com/seanmonstar/want) | 0.3.1 | `MIT` |
 | cargo | [wasi](https://github.com/bytecodealliance/wasi) | 0.11.1+wasi-snapshot-preview1 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` |
 | cargo | [wasip2](https://github.com/bytecodealliance/wasi-rs) | 1.0.4+wasi-0.2.12 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` |
-| cargo | [wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | 0.2.127 | `MIT OR Apache-2.0` |
-| cargo | [wasm-bindgen-futures](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures) | 0.4.77 | `MIT OR Apache-2.0` |
-| cargo | [wasm-bindgen-macro](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro) | 0.2.127 | `MIT OR Apache-2.0` |
-| cargo | [wasm-bindgen-macro-support](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro-support) | 0.2.127 | `MIT OR Apache-2.0` |
-| cargo | [wasm-bindgen-shared](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared) | 0.2.127 | `MIT OR Apache-2.0` |
+| cargo | [wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | 0.2.130 | `MIT OR Apache-2.0` |
+| cargo | [wasm-bindgen-futures](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures) | 0.4.80 | `MIT OR Apache-2.0` |
+| cargo | [wasm-bindgen-macro](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro) | 0.2.130 | `MIT OR Apache-2.0` |
+| cargo | [wasm-bindgen-macro-support](https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/macro-support) | 0.2.130 | `MIT OR Apache-2.0` |
+| cargo | [wasm-bindgen-shared](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared) | 0.2.130 | `MIT OR Apache-2.0` |
 | cargo | [wasm-streams](https://github.com/MattiasBuelens/wasm-streams/) | 0.5.0 | `MIT OR Apache-2.0` |
 | cargo | [wasm_evt_listener](https://github.com/Alorel/wasm-evt-listener-rs.git) | 0.1.0 | `MIT` |
-| cargo | [web-sys](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys) | 0.3.104 | `MIT OR Apache-2.0` |
+| cargo | [web-sys](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys) | 0.3.107 | `MIT OR Apache-2.0` |
 | cargo | [web-time](https://github.com/daxpedda/web-time) | 1.1.0 | `MIT OR Apache-2.0` |
 | cargo | [web_atoms](https://github.com/servo/html5ever) | 0.2.6 | `MIT OR Apache-2.0` |
 | cargo | [webkit2gtk](https://github.com/tauri-apps/webkit2gtk-rs) | 2.0.2 | `MIT` |
@@ -912,6 +923,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [webview2-com-macros](https://github.com/wravery/webview2-rs) | 0.8.1 | `MIT` |
 | cargo | [webview2-com-sys](https://github.com/wravery/webview2-rs) | 0.38.2 | `MIT` |
 | cargo | [whoami](https://github.com/ardaku/whoami) | 2.1.3 | `Apache-2.0 OR BSL-1.0 OR MIT` |
+| cargo | [wide](https://github.com/Lokathor/wide) | 0.7.33 | `Zlib OR Apache-2.0 OR MIT` |
 | cargo | [widestring](https://github.com/VoidStarKat/widestring-rs) | 1.2.1 | `MIT OR Apache-2.0` |
 | cargo | [wildmatch](https://github.com/becheran/wildmatch) | 2.6.1 | `MIT` |
 | cargo | [win-security-identifier](https://github.com/mveril/win-security-identifier) | 0.2.0 | `MIT OR Apache-2.0` |
@@ -929,6 +941,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [windows-implement](https://github.com/microsoft/windows-rs) | 0.60.2 | `MIT OR Apache-2.0` |
 | cargo | [windows-interface](https://github.com/microsoft/windows-rs) | 0.59.3 | `MIT OR Apache-2.0` |
 | cargo | [windows-link](https://github.com/microsoft/windows-rs) | 0.1.3 | `MIT OR Apache-2.0` |
+| cargo | [windows-link](https://github.com/microsoft/windows-rs) | 0.101.0 | `MIT OR Apache-2.0` |
 | cargo | [windows-link](https://github.com/microsoft/windows-rs) | 0.2.1 | `MIT OR Apache-2.0` |
 | cargo | [windows-native-keyring-store](https://github.com/open-source-cooperative/windows-native-keyring-store.git) | 1.1.0 | `MIT OR Apache-2.0` |
 | cargo | [windows-numerics](https://github.com/microsoft/windows-rs) | 0.2.0 | `MIT OR Apache-2.0` |
@@ -937,6 +950,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [windows-result](https://github.com/microsoft/windows-rs) | 0.4.1 | `MIT OR Apache-2.0` |
 | cargo | [windows-strings](https://github.com/microsoft/windows-rs) | 0.4.2 | `MIT OR Apache-2.0` |
 | cargo | [windows-strings](https://github.com/microsoft/windows-rs) | 0.5.1 | `MIT OR Apache-2.0` |
+| cargo | [windows-sys](https://github.com/microsoft/windows-rs) | 0.101.0 | `MIT OR Apache-2.0` |
 | cargo | [windows-sys](https://github.com/microsoft/windows-rs) | 0.45.0 | `MIT OR Apache-2.0` |
 | cargo | [windows-sys](https://github.com/microsoft/windows-rs) | 0.52.0 | `MIT OR Apache-2.0` |
 | cargo | [windows-sys](https://github.com/microsoft/windows-rs) | 0.59.0 | `MIT OR Apache-2.0` |
@@ -981,7 +995,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [wry](https://github.com/tauri-apps/wry) | 0.55.1 | `Apache-2.0 OR MIT` |
 | cargo | [x11](https://github.com/AltF02/x11-rs.git) | 2.21.0 | `MIT` |
 | cargo | [x11-dl](https://github.com/AltF02/x11-rs.git) | 2.21.0 | `MIT` |
-| cargo | [x25519-dalek](https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek) | 2.0.1 | `BSD-3-Clause` |
+| cargo | [x25519-dalek](https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek) | 3.0.0 | `BSD-3-Clause` |
 | cargo | [xattr](https://github.com/Stebalien/xattr) | 1.6.1 | `MIT OR Apache-2.0` |
 | cargo | [xmlparser](https://github.com/RazrFalcon/xmlparser) | 0.13.6 | `MIT/Apache-2.0` |
 | cargo | [xmlwriter](https://github.com/RazrFalcon/xmlwriter) | 0.1.0 | `MIT` |
@@ -997,7 +1011,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [zerocopy-derive](https://github.com/google/zerocopy) | 0.8.56 | `BSD-2-Clause OR Apache-2.0 OR MIT` |
 | cargo | [zerofrom](https://github.com/unicode-org/icu4x) | 0.1.8 | `Unicode-3.0` |
 | cargo | [zerofrom-derive](https://github.com/unicode-org/icu4x) | 0.1.7 | `Unicode-3.0` |
-| cargo | [zeroize](https://github.com/RustCrypto/utils) | 1.9.0 | `Apache-2.0 OR MIT` |
+| cargo | [zeroize](https://github.com/RustCrypto/utils) | 1.9.2 | `Apache-2.0 OR MIT` |
 | cargo | [zeroize_derive](https://github.com/RustCrypto/utils) | 1.5.0 | `Apache-2.0 OR MIT` |
 | cargo | [zerotrie](https://github.com/unicode-org/icu4x) | 0.2.5 | `Unicode-3.0` |
 | cargo | [zerovec](https://github.com/unicode-org/icu4x) | 0.11.8 | `Unicode-3.0` |
@@ -1284,7 +1298,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [crypto-random-string](https://www.npmjs.com/package/crypto-random-string/v/2.0.0) | 2.0.0 | `MIT` |
 | npm | [css-select](https://www.npmjs.com/package/css-select/v/5.2.2) | 5.2.2 | `BSD-2-Clause` |
 | npm | [css-tree](https://www.npmjs.com/package/css-tree/v/3.2.1) | 3.2.1 | `MIT` |
-| npm | [css-what](https://www.npmjs.com/package/css-what/v/6.2.2) | 6.2.2 | `BSD-2-Clause` |
+| npm | [css-what](https://www.npmjs.com/package/css-what/v/8.1.0) | 8.1.0 | `BSD-2-Clause` |
 | npm | [css.escape](https://www.npmjs.com/package/css.escape/v/1.5.1) | 1.5.1 | `MIT` |
 | npm | [csstype](https://www.npmjs.com/package/csstype/v/3.2.3) | 3.2.3 | `MIT` |
 | npm | [data-urls](https://www.npmjs.com/package/data-urls/v/7.0.0) | 7.0.0 | `MIT` |
@@ -1576,8 +1590,8 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [saxes](https://www.npmjs.com/package/saxes/v/6.0.0) | 6.0.0 | `ISC` |
 | npm | [scheduler](https://www.npmjs.com/package/scheduler/v/0.27.0) | 0.27.0 | `MIT` |
 | npm | [sdp-transform](https://www.npmjs.com/package/sdp-transform/v/3.0.0) | 3.0.0 | `MIT` |
-| npm | [semver](https://www.npmjs.com/package/semver/v/6.3.1) | 6.3.1 | `ISC` |
-| npm | [semver](https://www.npmjs.com/package/semver/v/7.8.5) | 7.8.5 | `ISC` |
+| npm | [semver](https://www.npmjs.com/package/semver/v/6.3.2) | 6.3.2 | `ISC` |
+| npm | [semver](https://www.npmjs.com/package/semver/v/7.8.6) | 7.8.6 | `ISC` |
 | npm | [serialize-javascript](https://www.npmjs.com/package/serialize-javascript/v/7.1.4) | 7.1.4 | `BSD-3-Clause` |
 | npm | [seroval](https://www.npmjs.com/package/seroval/v/1.6.12) | 1.6.12 | `MIT` |
 | npm | [seroval-plugins](https://www.npmjs.com/package/seroval-plugins/v/1.6.12) | 1.6.12 | `MIT` |

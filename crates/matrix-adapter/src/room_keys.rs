@@ -325,7 +325,7 @@ async fn requesting_device(
     Ok(device)
 }
 
-/// matrix-sdk 0.18 只能把房间密钥导出成加密文件，所以写到临时目录、再用同一个随机口令读回来。
+/// matrix-sdk 只能把房间密钥导出成加密文件，所以写到临时目录、再用同一个随机口令读回来。
 /// 口令只在内存里，文件读完就随目录删掉；万一没删掉，里面也是加密的。
 async fn export_own_sessions(
     encryption: &Encryption,
