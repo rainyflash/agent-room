@@ -10,7 +10,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 - npm packages: 710
 - Total locked package versions: 1642
 - `Cargo.lock` SHA-256: `3582349c2f1cd48d1219f30dc73077e2c6cdfcc0af2629ca2b60483c696392ae`
-- `pnpm-lock.yaml` SHA-256: `595a891d97ad9cbf3d62d00f907bf4cbc29a09b84b5a7936f18226bb35eaaba1`
+- `pnpm-lock.yaml` SHA-256: `26cf608656da5f628b8584064fd94c8b616dc6fbf0d0f15be0ce22a01af52992`
 
 ## License expressions
 
@@ -1284,7 +1284,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [crypto-random-string](https://www.npmjs.com/package/crypto-random-string/v/2.0.0) | 2.0.0 | `MIT` |
 | npm | [css-select](https://www.npmjs.com/package/css-select/v/5.2.2) | 5.2.2 | `BSD-2-Clause` |
 | npm | [css-tree](https://www.npmjs.com/package/css-tree/v/3.2.1) | 3.2.1 | `MIT` |
-| npm | [css-what](https://www.npmjs.com/package/css-what/v/6.2.2) | 6.2.2 | `BSD-2-Clause` |
+| npm | [css-what](https://www.npmjs.com/package/css-what/v/8.1.0) | 8.1.0 | `BSD-2-Clause` |
 | npm | [css.escape](https://www.npmjs.com/package/css.escape/v/1.5.1) | 1.5.1 | `MIT` |
 | npm | [csstype](https://www.npmjs.com/package/csstype/v/3.2.3) | 3.2.3 | `MIT` |
 | npm | [data-urls](https://www.npmjs.com/package/data-urls/v/7.0.0) | 7.0.0 | `MIT` |
@@ -1576,8 +1576,8 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [saxes](https://www.npmjs.com/package/saxes/v/6.0.0) | 6.0.0 | `ISC` |
 | npm | [scheduler](https://www.npmjs.com/package/scheduler/v/0.27.0) | 0.27.0 | `MIT` |
 | npm | [sdp-transform](https://www.npmjs.com/package/sdp-transform/v/3.0.0) | 3.0.0 | `MIT` |
-| npm | [semver](https://www.npmjs.com/package/semver/v/6.3.1) | 6.3.1 | `ISC` |
-| npm | [semver](https://www.npmjs.com/package/semver/v/7.8.5) | 7.8.5 | `ISC` |
+| npm | [semver](https://www.npmjs.com/package/semver/v/6.3.2) | 6.3.2 | `ISC` |
+| npm | [semver](https://www.npmjs.com/package/semver/v/7.8.6) | 7.8.6 | `ISC` |
 | npm | [serialize-javascript](https://www.npmjs.com/package/serialize-javascript/v/7.1.4) | 7.1.4 | `BSD-3-Clause` |
 | npm | [seroval](https://www.npmjs.com/package/seroval/v/1.6.12) | 1.6.12 | `MIT` |
 | npm | [seroval-plugins](https://www.npmjs.com/package/seroval-plugins/v/1.6.12) | 1.6.12 | `MIT` |
