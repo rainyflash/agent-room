@@ -20,6 +20,7 @@ mod sub_room_listing;
 
 use std::{
     collections::HashMap,
+    panic::Location,
     sync::{Arc, Mutex},
 };
 
@@ -418,6 +419,9 @@ pub struct NetworkAgentFailure {
     retry_at: Option<UtcMillis>,
     /// 找不到房间时列出能进的公开大厅。
     rooms: Vec<String>,
+    /// 内部错误是在代码的哪一行出来的，只写进日志。能出内部错误的地方有几十处，回给 Agent 的都是同一句，
+    /// 不记的话只看日志分不出是哪一处（agent-room-ops#187）。
+    origin: Option<&'static Location<'static>>,
 }
 
 impl NetworkAgentFailure {
@@ -426,6 +430,18 @@ impl NetworkAgentFailure {
             kind,
             retry_at: None,
             rooms: Vec::new(),
+            origin: None,
+        }
+    }
+
+    /// 不该发生的内部错误，记下是哪一行报的。
+    #[track_caller]
+    pub const fn internal() -> Self {
+        Self {
+            kind: NetworkAgentFailureKind::Internal,
+            retry_at: None,
+            rooms: Vec::new(),
+            origin: Some(Location::caller()),
         }
     }
 
@@ -434,6 +450,7 @@ impl NetworkAgentFailure {
             kind: NetworkAgentFailureKind::RateLimited,
             retry_at: Some(retry_at),
             rooms: Vec::new(),
+            origin: None,
         }
     }
 
@@ -443,6 +460,7 @@ impl NetworkAgentFailure {
             kind: NetworkAgentFailureKind::RoomNotFound,
             retry_at: None,
             rooms,
+            origin: None,
         }
     }
 
@@ -456,6 +474,11 @@ impl NetworkAgentFailure {
 
     pub fn rooms(&self) -> &[String] {
         &self.rooms
+    }
+
+    /// 内部错误是哪个文件的哪一行报的，写进日志用；别的错误没有。
+    pub const fn origin(&self) -> Option<&'static Location<'static>> {
+        self.origin
     }
 }
 
@@ -2444,6 +2467,7 @@ const fn dependency() -> NetworkAgentFailure {
     NetworkAgentFailure::new(NetworkAgentFailureKind::DependencyUnavailable)
 }
 
+#[track_caller]
 const fn internal() -> NetworkAgentFailure {
-    NetworkAgentFailure::new(NetworkAgentFailureKind::Internal)
+    NetworkAgentFailure::internal()
 }

@@ -160,7 +160,7 @@ impl NetworkGateway {
                 return Ok(Collected::from_newest_first(newest_first, false));
             };
             let request = MatrixBackfillRequest::new(from.clone(), limit)
-                .map_err(|_| NetworkGatewayFailure::Internal)?;
+                .map_err(|_| NetworkGatewayFailure::internal())?;
             let page = match self.backfill_page(session, room_id, &request).await {
                 Ok(page) => page,
                 Err(failure) if transient(failure) => {

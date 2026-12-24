@@ -240,16 +240,16 @@ impl EncryptedClients {
             Some(since) => {
                 // matrix-sdk 的超时不接受 0：“只看一眼”按 1 毫秒算。
                 let timeout = DurationMillis::new(request.timeout_millis.max(1))
-                    .map_err(|_| NetworkGatewayFailure::Internal)?;
+                    .map_err(|_| NetworkGatewayFailure::internal())?;
                 MatrixSyncRequest::new(Some(since.clone()), timeout, false)
-                    .map_err(|_| NetworkGatewayFailure::Internal)?
+                    .map_err(|_| NetworkGatewayFailure::internal())?
             }
         }
         // 等消息时的同步才报在线状态。
         .with_presence(presence);
         tokio::spawn(client.sync(request, true))
             .await
-            .map_err(|_| NetworkGatewayFailure::Internal)?
+            .map_err(|_| NetworkGatewayFailure::internal())?
     }
 
     async fn backfill_internal(
@@ -280,10 +280,10 @@ impl EncryptedClients {
         let request = client.initial_sync()?;
         tokio::spawn(client.clone().sync(request, false))
             .await
-            .map_err(|_| NetworkGatewayFailure::Internal)??;
+            .map_err(|_| NetworkGatewayFailure::internal())??;
         let ready = tokio::spawn(client.establish_now())
             .await
-            .map_err(|_| NetworkGatewayFailure::Internal)?;
+            .map_err(|_| NetworkGatewayFailure::internal())?;
         if ready {
             Ok(())
         } else {
@@ -299,7 +299,7 @@ impl EncryptedClients {
         let request = client.initial_sync()?;
         tokio::spawn(client.sync(request, false))
             .await
-            .map_err(|_| NetworkGatewayFailure::Internal)?
+            .map_err(|_| NetworkGatewayFailure::internal())?
             .map(|_| ())
     }
 
@@ -411,7 +411,7 @@ impl EncryptedClients {
         };
         let synced = tokio::spawn(client.clone().sync(client.initial_sync()?, false))
             .await
-            .map_err(|_| NetworkGatewayFailure::Internal)?;
+            .map_err(|_| NetworkGatewayFailure::internal())?;
         if let Err(failure) = synced {
             tracing::warn!(
                 network_agent.id = %id,
@@ -444,7 +444,7 @@ impl EncryptedClients {
             store_dir.clone(),
             secrets.store_passphrase.clone(),
         )
-        .map_err(|_| NetworkGatewayFailure::Internal)?;
+        .map_err(|_| NetworkGatewayFailure::internal())?;
         Ok((
             MatrixSdkClientFactory::with_encrypted_sqlite(self.configuration.clone(), store),
             store_dir,
@@ -472,9 +472,9 @@ impl EncryptedClients {
         )));
         let metadata = MatrixSessionMetadata::new(
             MatrixUserId::new(session.agent_matrix_user_id.clone())
-                .map_err(|_| OpenFailure::Failed(NetworkGatewayFailure::Internal))?,
+                .map_err(|_| OpenFailure::Failed(NetworkGatewayFailure::internal()))?,
             MatrixDeviceId::new(session.matrix_device_id.clone())
-                .map_err(|_| OpenFailure::Failed(NetworkGatewayFailure::Internal))?,
+                .map_err(|_| OpenFailure::Failed(NetworkGatewayFailure::internal()))?,
         );
         let connection = factory
             .restore_with_handoffs(&MatrixSession::new(
@@ -865,10 +865,10 @@ fn replayable(
 /// 状态（`offline` 是不报）：在不在线跟着等消息走，不跟着这些同步走。
 fn initial_sync_request(attempt: u64) -> Result<MatrixSyncRequest, NetworkGatewayFailure> {
     let timeout = DurationMillis::new(1 + attempt % INITIAL_SYNC_TIMEOUTS)
-        .map_err(|_| NetworkGatewayFailure::Internal)?;
+        .map_err(|_| NetworkGatewayFailure::internal())?;
     MatrixSyncRequest::new(None, timeout, false)
         .map(|request| request.with_presence(MatrixPresenceState::Offline))
-        .map_err(|_| NetworkGatewayFailure::Internal)
+        .map_err(|_| NetworkGatewayFailure::internal())
 }
 
 #[cfg(test)]

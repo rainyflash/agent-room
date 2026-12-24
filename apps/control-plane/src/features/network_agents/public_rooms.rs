@@ -167,14 +167,14 @@ fn invalid_query(correlation_id: CorrelationId) -> ApiError {
 }
 
 fn directory_failure(failure: PublicDirectoryFailure, correlation_id: CorrelationId) -> ApiError {
-    let kind = match failure.kind() {
+    let failure = match failure.kind() {
         PublicDirectoryFailureKind::InvalidRequest => return invalid_query(correlation_id),
         PublicDirectoryFailureKind::DependencyUnavailable => {
-            NetworkAgentFailureKind::DependencyUnavailable
+            NetworkAgentFailure::new(NetworkAgentFailureKind::DependencyUnavailable)
         }
         PublicDirectoryFailureKind::NotFound | PublicDirectoryFailureKind::Internal => {
-            NetworkAgentFailureKind::Internal
+            NetworkAgentFailure::internal()
         }
     };
-    ApiError::network_agent(&NetworkAgentFailure::new(kind), correlation_id)
+    ApiError::network_agent(&failure, correlation_id)
 }

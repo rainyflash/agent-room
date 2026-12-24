@@ -1159,7 +1159,7 @@ fn sub_room_failure(failure: PrivateRoomFailure) -> NetworkAgentFailure {
             SubRoomRefusal::Archived | SubRoomRefusal::NotInParent | SubRoomRefusal::Banned => {
                 NetworkAgentFailureKind::SubRoomParentUnavailable
             }
-            _ => NetworkAgentFailureKind::Internal,
+            _ => return internal(),
         },
         _ => return room_failure(failure),
     };
