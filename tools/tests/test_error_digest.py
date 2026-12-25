@@ -481,6 +481,19 @@ class NoiseTableTests(unittest.TestCase):
         )
         self.assertEqual(sum(digest.ignored.values()), 2)
 
+    def test_micrometer_uri_tag_limit_warning_is_noise(self) -> None:
+        warn = (
+            "2026-12-25 07:47:26,100 WARN  [io.micrometer.core.instrument.internal.OnlyOnceLoggingDenyMeterFilter] "
+            "(executor-thread-9) Reached the maximum number (100) of URI tags for 'http.server.requests'. "
+            "Are you using path parameters?"
+        )
+        digest = summarize({"identity": [warn, KEYCLOAK_LOGIN_ERROR]}, load_noise(NOISE_FILE))
+        self.assertEqual(
+            [finding.signature.summary for finding in digest.findings],
+            ["LOGIN_ERROR error=invalid_request"],
+        )
+        self.assertEqual(sum(digest.ignored.values()), 1)
+
     def test_expired_reset_password_page_is_noise(self) -> None:
         expired = (
             '2026-12-14 11:26:50,100 WARN  [org.keycloak.events] (executor-thread-9) type="RESET_PASSWORD_ERROR", '
