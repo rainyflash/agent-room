@@ -9,8 +9,8 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 - Cargo packages: 945
 - npm packages: 710
 - Total locked package versions: 1655
-- `Cargo.lock` SHA-256: `320e97466f3e7a34e9845ac69f1a2b5a22dd5dd5ce6a36c6fe7cd65614fac226`
-- `pnpm-lock.yaml` SHA-256: `26cf608656da5f628b8584064fd94c8b616dc6fbf0d0f15be0ce22a01af52992`
+- `Cargo.lock` SHA-256: `9e9a4c81e06bfa85702d94382b53508fce09d707709ad8cd3b9324c0010cdfd0`
+- `pnpm-lock.yaml` SHA-256: `d4daa2885097a8629659c0347794c55810c866417da50510aa19cb3bb420dd72`
 
 ## License expressions
 
@@ -1002,9 +1002,9 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [xxhash-rust](https://github.com/DoumanAsh/xxhash-rust) | 0.8.18 | `BSL-1.0` |
 | cargo | [yoke](https://github.com/unicode-org/icu4x) | 0.8.3 | `Unicode-3.0` |
 | cargo | [yoke-derive](https://github.com/unicode-org/icu4x) | 0.8.2 | `Unicode-3.0` |
-| cargo | [zbus](https://github.com/z-galaxy/zbus/) | 5.19.0 | `MIT` |
+| cargo | [zbus](https://github.com/z-galaxy/zbus/) | 5.19.2 | `MIT` |
 | cargo | [zbus-secret-service-keyring-store](https://github.com/open-source-cooperative/zbus-secret-service-keyring-store.git) | 1.0.1 | `MIT OR Apache-2.0` |
-| cargo | [zbus_macros](https://github.com/z-galaxy/zbus/) | 5.19.0 | `MIT` |
+| cargo | [zbus_macros](https://github.com/z-galaxy/zbus/) | 5.19.2 | `MIT` |
 | cargo | [zbus_names](https://github.com/z-galaxy/zbus/) | 4.3.4 | `MIT` |
 | cargo | [zcheapstr](https://github.com/z-galaxy/zcheapstr/) | 1.1.0 | `MIT` |
 | cargo | [zerocopy](https://github.com/google/zerocopy) | 0.8.56 | `BSD-2-Clause OR Apache-2.0 OR MIT` |
@@ -1017,9 +1017,9 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | cargo | [zerovec](https://github.com/unicode-org/icu4x) | 0.11.8 | `Unicode-3.0` |
 | cargo | [zerovec-derive](https://github.com/unicode-org/icu4x) | 0.11.6 | `Unicode-3.0` |
 | cargo | [zmij](https://github.com/dtolnay/zmij) | 1.0.23 | `MIT` |
-| cargo | [zvariant](https://github.com/z-galaxy/zbus/) | 5.15.0 | `MIT` |
+| cargo | [zvariant](https://github.com/z-galaxy/zbus/) | 5.15.2 | `MIT` |
 | cargo | [zvariant_derive](https://github.com/z-galaxy/zbus/) | 5.15.0 | `MIT` |
-| cargo | [zvariant_utils](https://github.com/z-galaxy/zbus/) | 4.2.0 | `MIT` |
+| cargo | [zvariant_utils](https://github.com/z-galaxy/zbus/) | 4.2.1 | `MIT` |
 | npm | [@adobe/css-tools](https://www.npmjs.com/package/@adobe/css-tools/v/4.5.0) | 4.5.0 | `MIT` |
 | npm | [@apideck/better-ajv-errors](https://www.npmjs.com/package/@apideck/better-ajv-errors/v/0.3.7) | 0.3.7 | `MIT` |
 | npm | [@appthreat/atom](https://www.npmjs.com/package/@appthreat/atom/v/2.5.6) | 2.5.6 | `MIT` |
@@ -1635,7 +1635,7 @@ Agent Room source code is licensed under the MIT License. The dependencies below
 | npm | [symbol-tree](https://www.npmjs.com/package/symbol-tree/v/3.2.4) | 3.2.4 | `MIT` |
 | npm | [tailwindcss](https://www.npmjs.com/package/tailwindcss/v/4.3.3) | 4.3.3 | `MIT` |
 | npm | [tapable](https://www.npmjs.com/package/tapable/v/2.3.3) | 2.3.3 | `MIT` |
-| npm | [tar](https://www.npmjs.com/package/tar/v/8.0.4) | 8.0.4 | `BlueOak-1.0.0` |
+| npm | [tar](https://www.npmjs.com/package/tar/v/8.1.9) | 8.1.9 | `BlueOak-1.0.0` |
 | npm | [temp-dir](https://www.npmjs.com/package/temp-dir/v/2.0.0) | 2.0.0 | `MIT` |
 | npm | [tempy](https://www.npmjs.com/package/tempy/v/0.6.0) | 0.6.0 | `MIT` |
 | npm | [terser](https://www.npmjs.com/package/terser/v/5.51.4) | 5.51.4 | `BSD-2-Clause` |
