@@ -93,6 +93,8 @@ struct Lobby {
 struct FakeReader {
     lobby: Mutex<Lobby>,
     failing: Mutex<bool>,
+    /// 有的话，读消息要等它放行。
+    gate: Mutex<Option<Arc<tokio::sync::Semaphore>>>,
     reads: AtomicUsize,
     state_reads: AtomicUsize,
     /// 读过哪些分片，按先后。
@@ -121,6 +123,13 @@ impl FakeReader {
         *self.failing.lock().unwrap() = failing;
     }
 
+    /// 之后读消息都停在半路，直到往返回的信号量里放许可。
+    fn hold(&self) -> Arc<tokio::sync::Semaphore> {
+        let gate = Arc::new(tokio::sync::Semaphore::new(0));
+        *self.gate.lock().unwrap() = Some(gate.clone());
+        gate
+    }
+
     fn answer<T>(&self, pick: impl FnOnce(&Lobby) -> T) -> MatrixResult<T> {
         if *self.failing.lock().unwrap() {
             return Err(MatrixFailure::new(
@@ -142,7 +151,13 @@ impl PublicLobbyMatrixReader for FakeReader {
         self.reads.fetch_add(1, Ordering::SeqCst);
         self.rooms.lock().unwrap().push(room_id.as_str().to_owned());
         let events = self.answer(|lobby| lobby.events.clone());
-        Box::pin(async move { events })
+        let gate = self.gate.lock().unwrap().clone();
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                gate.acquire().await.unwrap().forget();
+            }
+            events
+        })
     }
 
     fn current_state<'a>(
@@ -1153,6 +1168,29 @@ async fn 三秒内再来直接给快照_过了三秒才重读() {
     assert_eq!(harness.reader.reads.load(Ordering::SeqCst), 2);
     // 目录 30 秒内只查一次。
     assert_eq!(harness.directory.listings.load(Ordering::SeqCst), 1);
+}
+
+/// agent-room-ops#96：前一个人刚开始读，3 秒内后来的人以前直接被说成“暂时看不了”。
+#[tokio::test]
+async fn 还没有快照时_后来的人等前一个人读完_不说看不了() {
+    let harness = Setup::new(&[]).build();
+    harness.reader.set(Lobby {
+        events: Vec::new(),
+        state: room_state(&[]),
+    });
+    let gate = harness.reader.hold();
+
+    let (first, second, ()) = tokio::join!(
+        harness.watch.watch("default", None),
+        harness.watch.watch("default", None),
+        async {
+            tokio::task::yield_now().await;
+            gate.add_permits(1);
+        }
+    );
+
+    assert_eq!(second.unwrap(), first.unwrap());
+    assert_eq!(harness.reader.reads.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test]

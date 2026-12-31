@@ -1230,15 +1230,14 @@ class NoiseTableTests(unittest.TestCase):
         self.assertEqual(sum(digest.ignored.values()), 1)
 
     def test_noise_from_2026_12_15_look(self) -> None:
-        def warn(target: str, fields: dict[str, str], path: str | None = None) -> str:
+        def warn(target: str, fields: dict[str, str], path: str, method: str = "POST") -> str:
             entry: dict[str, object] = {
                 "timestamp": "2026-12-11T22:11:01.376502Z",
                 "level": "WARN",
                 "fields": {"correlation.id": CORRELATION_ID, **fields},
                 "target": target,
+                "span": {"http.request.method": method, "url.path": path},
             }
-            if path is not None:
-                entry["span"] = {"http.request.method": "POST", "url.path": path}
             return json.dumps(entry, ensure_ascii=False)
 
         entry_path = f"/agents/{CATALOG_ID}/instances/{CATALOG_ID}/lobbies/{CATALOG_ID}/entry"
@@ -1260,6 +1259,8 @@ class NoiseTableTests(unittest.TestCase):
                             "operation": "ReadRoomState",
                             "failure": "Timeout",
                         },
+                        "/public-lobbies/default/watch",
+                        "GET",
                     ),
                     # 别的接口上的 InvalidToken、读消息超时照常报。
                     warn(
@@ -1275,6 +1276,8 @@ class NoiseTableTests(unittest.TestCase):
                             "operation": "ReadMessages",
                             "failure": "Timeout",
                         },
+                        "/public-lobbies/default/watch",
+                        "GET",
                     ),
                 ],
                 "identity": [
