@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "inputs": {
-    "Cargo.lock": "320e97466f3e7a34e9845ac69f1a2b5a22dd5dd5ce6a36c6fe7cd65614fac226",
-    "pnpm-lock.yaml": "26cf608656da5f628b8584064fd94c8b616dc6fbf0d0f15be0ce22a01af52992"
+    "Cargo.lock": "9e9a4c81e06bfa85702d94382b53508fce09d707709ad8cd3b9324c0010cdfd0",
+    "pnpm-lock.yaml": "d4daa2885097a8629659c0347794c55810c866417da50510aa19cb3bb420dd72"
   },
   "dependencies": [
     {
@@ -6497,7 +6497,7 @@
     {
       "ecosystem": "cargo",
       "name": "zbus",
-      "version": "5.19.0",
+      "version": "5.19.2",
       "license": "MIT",
       "source": "https://github.com/z-galaxy/zbus/"
     },
@@ -6511,7 +6511,7 @@
     {
       "ecosystem": "cargo",
       "name": "zbus_macros",
-      "version": "5.19.0",
+      "version": "5.19.2",
       "license": "MIT",
       "source": "https://github.com/z-galaxy/zbus/"
     },
@@ -6602,7 +6602,7 @@
     {
       "ecosystem": "cargo",
       "name": "zvariant",
-      "version": "5.15.0",
+      "version": "5.15.2",
       "license": "MIT",
       "source": "https://github.com/z-galaxy/zbus/"
     },
@@ -6616,7 +6616,7 @@
     {
       "ecosystem": "cargo",
       "name": "zvariant_utils",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "MIT",
       "source": "https://github.com/z-galaxy/zbus/"
     },
@@ -10928,9 +10928,9 @@
     {
       "ecosystem": "npm",
       "name": "tar",
-      "version": "8.0.4",
+      "version": "8.1.9",
       "license": "BlueOak-1.0.0",
-      "source": "https://www.npmjs.com/package/tar/v/8.0.4"
+      "source": "https://www.npmjs.com/package/tar/v/8.1.9"
     },
     {
       "ecosystem": "npm",

@@ -22,7 +22,7 @@ overrides:
   seroval-plugins@<1.6.8: 1.6.12
   seroval@<1.6.8: 1.6.12
   source-map-js@>=1.0.0 <1.2.2: 1.2.2
-  tar@>=7.5.22 <8.0.0: 8.0.4
+  tar@>=7.5.22 <8.1.5: 8.1.9
   terser@>=5.0.0 <5.51.3: 5.51.4
   undici@>=7.0.0 <7.30.1: 7.30.1
   undici@>=8.0.0 <8.12.2: 8.12.2
@@ -3673,8 +3673,8 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@8.0.4:
-    resolution: {integrity: sha512-efl2GHJOnqAV5jVrxbM8T3KrLyCAdcwtqF7tJOEJAe1S8rUJSkGrPu6nSZLJP6/KE7U2hDpMcktnKLx3iPwcZQ==}
+  tar@8.1.9:
+    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
     engines: {node: '>=22'}
 
   temp-dir@2.0.0:
@@ -4998,7 +4998,7 @@ snapshots:
       read-package-json-fast: 5.0.0
       semver: 7.8.6
       ssri: 13.0.1
-      tar: 8.0.4
+      tar: 8.1.9
       treeverse: 3.0.0
       undici: 7.30.1
       walk-up-path: 4.0.0
@@ -7693,7 +7693,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@8.0.4: {}
+  tar@8.1.9: {}
 
   temp-dir@2.0.0: {}
 
