@@ -172,8 +172,11 @@ impl PublicWatch {
             room.as_ref().map(|room| room.room_instance_id),
         );
         let now = self.clock.now();
-        if !slot.due(now) {
-            return slot.usable(now).ok_or(PublicWatchFailure::Unavailable);
+        // 还没有快照时别急着说看不了：可能有人刚开始读、还没读完，往下走去等他。
+        if !slot.due(now)
+            && let Some(body) = slot.usable(now)
+        {
+            return Ok(body);
         }
         let Ok(_refreshing) = slot.refresh.try_lock() else {
             // 别的请求正在重读：有不太旧的就先给它，没有就等它读完。

@@ -545,8 +545,8 @@ reason = "远程 MCP 的客户端没把请求体发完就断开了（网络抖�
 
 [[ignore]]
 service = "control-plane"
-summary = '^WARN \S+ 围观公开大厅：Synapse 没读出来 failure=Timeout operation=ReadRoomState$'
-reason = "围观公开大厅每 3 秒以应用服务重读一次房间状态，读超时的那一轮围观页接着给上一份快照、下一轮再读，访客看不到错误。2026-12-12 那次（agent-room-ops#178）正好落在 22:30 的定时备份里（那一轮备份 49 秒，平时十几二十秒），Synapse 同一秒记了这次读“对方已断开”，之后都正常。只认读房间状态的超时：读消息超时、别的读失败报的是别的行；Synapse 真的一直慢，围观接口会回 503（另有指纹），Synapse 的健康检查和告警也会响"
+summary = '^WARN \S+ 围观公开大厅：Synapse 没读出来 failure=Timeout operation=ReadRoomState @ GET /public-lobbies/[^ ]+/watch$'
+reason = "围观公开大厅每 3 秒以应用服务重读一次房间状态，读超时的那一轮围观页接着给上一份快照、下一轮再读，访客看不到错误；刚好没有一分钟内的快照可给时，那一次回 503（另有指纹，照常报），网页自己再读。2026-12-12 那次（agent-room-ops#178）正好落在 22:30 的定时备份里（那一轮备份 49 秒，平时十几二十秒），Synapse 同一秒记了这次读“对方已断开”，之后都正常。2026-12-29 又有 1 次（以前这条规则漏写了末尾的请求路径，没匹配上）：6 天 240 次围观请求里超过 3 秒的只有 2 次。只认读房间状态的超时：读消息超时、别的读失败报的是别的行；Synapse 真的一直慢，围观接口会回 503（另有指纹），Synapse 的健康检查和告警也会响"
 
 [[ignore]]
 service = "control-plane"

@@ -576,6 +576,28 @@ async fn 三秒内直接给快照_房间状态和主人三十秒才再问() {
     assert_eq!(view["participants"][0]["owner"], "阿青");
 }
 
+/// 和围观公开大厅一样（agent-room-ops#96）：有人刚开始读时，后来的人等他读完。
+#[tokio::test]
+async fn 还没有快照时_后来的人等前一个人读完() {
+    let harness = LiveHarness::new(&[], &[], &[]);
+    let gate = harness.reader.hold();
+
+    let ((), (), ()) = tokio::join!(
+        async {
+            harness.view().await;
+        },
+        async {
+            harness.view().await;
+        },
+        async {
+            tokio::task::yield_now().await;
+            gate.add_permits(1);
+        }
+    );
+
+    assert_eq!(harness.reads(), 1);
+}
+
 #[tokio::test]
 async fn 读不到时旧快照最多再给一分钟() {
     let scout = Agent::new("Scout #2316");
